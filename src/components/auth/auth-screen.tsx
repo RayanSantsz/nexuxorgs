@@ -21,7 +21,7 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 
 export function AuthScreen() {
-  const { signIn, signUp, signInLocally, signUpLocally } = useAuth();
+  const { signIn, signUp } = useAuth();
 
   const [activeTab, setActiveTab] = useState<"login" | "register">("register");
   const [showPassword, setShowPassword] = useState(false);
@@ -119,38 +119,6 @@ export function AuthScreen() {
     }
 
     toast.success("Acesso autorizado! Carregando seu espaço de trabalho...");
-  };
-
-  const handleLocalFallback = async () => {
-    if (isConfigured && !import.meta.env.DEV) {
-      toast.error("O acesso local rápido está desabilitado em ambiente de produção.");
-      return;
-    }
-    setLoading(true);
-    const targetEmail = email.trim() || "admin@nexusos.dev";
-    const targetName = fullName.trim() || "Rayan Santos (Admin)";
-    const targetPass = password || "nexusAdmin123";
-
-    if (activeTab === "register") {
-      const res = await signUpLocally(targetEmail, targetPass, targetName);
-      setLoading(false);
-      if (res.error) {
-        toast.error(res.error);
-      } else {
-        toast.success("Conta de administrador ativada com sucesso! Acessando painel...");
-      }
-    } else {
-      let res = await signInLocally(targetEmail, targetPass);
-      if (res.error) {
-        res = await signUpLocally(targetEmail, targetPass, targetName);
-      }
-      setLoading(false);
-      if (res.error) {
-        toast.error(res.error);
-      } else {
-        toast.success("Sessão de administrador autorizada com sucesso!");
-      }
-    }
   };
 
   return (
@@ -437,20 +405,6 @@ export function AuthScreen() {
                 </button>
               </div>
             </form>
-          )}
-
-          {/* Quick Direct Admin Entry (Apenas em desenvolvimento local quando Supabase não configurado) */}
-          {import.meta.env.DEV && !isConfigured && (
-            <div className="mt-5 border-t border-border/40 pt-3 text-center">
-              <button
-                type="button"
-                onClick={() => void handleLocalFallback()}
-                disabled={loading}
-                className="text-[11px] text-muted-foreground hover:text-accent transition-colors underline-offset-4 hover:underline"
-              >
-                🔒 Dev Mode: Acessar como Administrador Local
-              </button>
-            </div>
           )}
         </div>
 
