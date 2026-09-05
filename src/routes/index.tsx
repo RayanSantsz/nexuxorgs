@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   AlertTriangle,
@@ -13,10 +14,19 @@ import {
 } from "lucide-react";
 import { useStore, useMetrics, projectProgress } from "@/lib/store";
 import { useUI } from "@/components/ui-context";
+import { useAuth } from "@/lib/auth-context";
 import { brl, shortDate, timeAgo } from "@/lib/format";
 import { Pill, projectStatusMeta, PriorityDot } from "@/components/kit";
 import { CashflowChart } from "@/components/dashboard/cashflow-chart";
 import { Button } from "@/components/ui/button";
+
+function getGreeting(): string {
+  if (typeof window === "undefined") return "Boa noite";
+  const hour = new Date().getHours();
+  if (hour >= 5 && hour < 12) return "Bom dia";
+  if (hour >= 12 && hour < 18) return "Boa tarde";
+  return "Boa noite";
+}
 
 export const Route = createFileRoute("/")({
   component: DashboardPage,
@@ -27,7 +37,19 @@ function DashboardPage() {
   const { revenue, expenses, profit, outstanding, activeProjects, openTasks, overdueTasks } =
     useMetrics();
   const { openCreate, openTask, period } = useUI();
+  const { userDisplayName } = useAuth();
   const navigate = useNavigate();
+
+  const firstName = userDisplayName?.trim().split(" ")[0] || "Rayan";
+  const [greeting, setGreeting] = useState(() => getGreeting());
+
+  useEffect(() => {
+    setGreeting(getGreeting());
+    const interval = setInterval(() => {
+      setGreeting(getGreeting());
+    }, 60000);
+    return () => clearInterval(interval);
+  }, []);
 
   // Dicionário de clientes
   const clientMap = new Map(data.clients.map((c) => [c.id, c]));
@@ -83,7 +105,7 @@ function DashboardPage() {
             <span className="inline-flex size-2 rounded-full bg-success" />
           </div>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            Bom dia, Rayan
+            {greeting}, {firstName}
           </h1>
           <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
             Aqui está o resumo operacional do seu negócio.

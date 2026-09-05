@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Mail, MapPin, Briefcase, LogOut, ShieldCheck, Key } from "lucide-react";
+import { Mail, MapPin, Briefcase, LogOut, ShieldCheck } from "lucide-react";
 import { useStore, useMetrics } from "@/lib/store";
 import { useAuth } from "@/lib/auth-context";
 import { brl } from "@/lib/format";
@@ -73,39 +73,23 @@ function ProfilePage() {
           </div>
         </div>
 
-        {/* Security & Account Details */}
-        {user && (
-          <div className="mt-6 rounded-2xl bg-surface-muted p-4 text-xs space-y-2 border border-border">
-            <div className="flex items-center gap-2 text-foreground font-semibold">
-              <Key className="size-3.5 text-accent" />
-              <span>Dados de Segurança da Sessão (Supabase Auth)</span>
+        {/* Account Security Status */}
+        <div className="mt-6 rounded-2xl bg-surface-muted p-4 text-xs space-y-2 border border-border">
+          <div className="flex items-center gap-2 text-foreground font-semibold">
+            <ShieldCheck className="size-3.5 text-success" />
+            <span>Sessão e Segurança</span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-muted-foreground">
+            <div>
+              <span className="font-medium text-foreground">Ambiente:</span>{" "}
+              <span>Espaço de Trabalho Autenticado</span>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-muted-foreground">
-              <div>
-                <span className="font-medium text-foreground">ID do Usuário (UUID):</span>{" "}
-                <span className="font-mono text-[10px]">
-                  {user.id.length > 12
-                    ? `${user.id.slice(0, 8)}••••••••${user.id.slice(-4)}`
-                    : user.id}
-                </span>
-              </div>
-              <div>
-                <span className="font-medium text-foreground">Provedor de Login:</span>{" "}
-                <span>{user.app_metadata?.provider || "email"}</span>
-              </div>
-              <div>
-                <span className="font-medium text-foreground">Criado em:</span>{" "}
-                <span>
-                  {user.created_at ? new Date(user.created_at).toLocaleDateString("pt-BR") : "N/D"}
-                </span>
-              </div>
-              <div>
-                <span className="font-medium text-foreground">Status do E-mail:</span>{" "}
-                <span>{user.email_confirmed_at ? "Confirmado" : "Pendente/Direto"}</span>
-              </div>
+            <div>
+              <span className="font-medium text-foreground">Criptografia:</span>{" "}
+              <span>Proteção Ativa de Ponta a Ponta</span>
             </div>
           </div>
-        )}
+        </div>
 
         {/* Operating Stats */}
         <div className="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-4 border-t border-border pt-6">

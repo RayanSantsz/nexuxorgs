@@ -47,10 +47,10 @@ export function UIProvider({ children }: { children: ReactNode }) {
       const saved = localStorage.getItem("nexus_theme") as ThemePreference | null;
       if (saved === "light" || saved === "dark" || saved === "system") return saved;
     }
-    return "dark";
+    return "light";
   });
 
-  const [effectiveTheme, setEffectiveTheme] = useState<"light" | "dark">("dark");
+  const [effectiveTheme, setEffectiveTheme] = useState<"light" | "dark">("light");
 
   const setTheme = useCallback((t: ThemePreference) => {
     setThemeState(t);
@@ -70,7 +70,7 @@ export function UIProvider({ children }: { children: ReactNode }) {
     const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
 
     const applyTheme = () => {
-      let resolved: "light" | "dark" = "dark";
+      let resolved: "light" | "dark" = "light";
       if (theme === "system") {
         resolved = mediaQuery.matches ? "dark" : "light";
       } else {
