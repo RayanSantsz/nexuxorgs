@@ -8,9 +8,11 @@ import {
   FolderPlus,
   Globe,
   Menu,
+  Moon,
   Plus,
   Receipt,
   Search,
+  Sun,
   UserPlus,
   AlertTriangle,
   X,
@@ -36,7 +38,16 @@ import { Button } from "@/components/ui/button";
 const PERIODS = ["Hoje", "7 dias", "Este mês", "Este ano"];
 
 export function TopBar() {
-  const { setSearchOpen, openCreate, setMobileNavOpen, period, setPeriod, openTask } = useUI();
+  const {
+    setSearchOpen,
+    openCreate,
+    setMobileNavOpen,
+    period,
+    setPeriod,
+    openTask,
+    effectiveTheme,
+    toggleTheme,
+  } = useUI();
   const { userDisplayName, userEmail, userInitials, signOut } = useAuth();
 
   const { data, toggleTaskDone } = useStore();
@@ -185,6 +196,21 @@ export function TopBar() {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+
+        {/* Theme Mode Toggle */}
+        <button
+          type="button"
+          onClick={toggleTheme}
+          aria-label={`Alternar para tema ${effectiveTheme === "dark" ? "claro" : "escuro"}`}
+          title={`Alternar tema (atual: ${effectiveTheme === "dark" ? "escuro" : "claro"})`}
+          className="relative flex size-8 items-center justify-center rounded-full border border-border bg-card text-foreground transition-all duration-200 hover:bg-secondary hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {effectiveTheme === "dark" ? (
+            <Sun className="size-3.5 text-warning transition-transform duration-200 hover:rotate-45" />
+          ) : (
+            <Moon className="size-3.5 text-accent transition-transform duration-200 hover:-rotate-12" />
+          )}
+        </button>
 
         {/* Notifications Popover */}
         <Popover open={notifOpen} onOpenChange={setNotifOpen}>

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { ShieldCheck, Command, Globe, Sliders, Check } from "lucide-react";
+import { ShieldCheck, Command, Globe, Sliders, Check, Moon, Sun, Laptop } from "lucide-react";
+import { useUI } from "@/components/ui-context";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 
@@ -9,6 +10,7 @@ export const Route = createFileRoute("/settings")({
 });
 
 function SettingsPage() {
+  const { theme, setTheme } = useUI();
   const [currency, setCurrency] = useState("BRL");
   const [dateFormat, setDateFormat] = useState("DD/MM/YYYY");
   const [autoSaveToast, setAutoSaveToast] = useState(true);
@@ -106,52 +108,132 @@ function SettingsPage() {
         </div>
       </div>
 
-      {/* Interface & Notifications Card */}
+      {/* Interface & Theme Selection Card */}
       <div className="surface-card p-6 space-y-5 border-border">
         <div className="flex items-center gap-2">
           <Sliders className="size-4 text-accent" />
           <h2 className="text-base font-semibold tracking-tight text-foreground">
-            Interface & Experiência
+            Interface & Tema Visual
           </h2>
         </div>
+        <p className="metadata -mt-2">
+          Escolha entre o modo escuro obsidian de alto contraste ou o modo claro editorial em tons
+          quentes de papel.
+        </p>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-          <div className="rounded-2xl border border-border bg-card p-4 flex items-center justify-between">
-            <div className="space-y-0.5">
-              <span className="text-xs font-semibold text-foreground">Tema Visual</span>
-              <p className="text-[11px] text-muted-foreground">
-                Warm Off-White Editorial (#F6F5F2)
+        {/* Theme Selectors */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+          {/* Dark Mode */}
+          <button
+            type="button"
+            onClick={() => setTheme("dark")}
+            className={`flex flex-col items-start gap-2.5 rounded-2xl border p-4 text-left transition-all cursor-pointer ${
+              theme === "dark"
+                ? "border-accent bg-accent-soft/50 ring-2 ring-accent/30 shadow-soft"
+                : "border-border bg-card hover:bg-surface-muted/50 hover:border-border-strong"
+            }`}
+          >
+            <div className="flex w-full items-center justify-between">
+              <div className="flex size-8 items-center justify-center rounded-xl bg-card border border-border text-accent">
+                <Moon className="size-4" />
+              </div>
+              {theme === "dark" && (
+                <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold text-accent-foreground">
+                  Ativo
+                </span>
+              )}
+            </div>
+            <div>
+              <p className="text-xs font-bold text-foreground">Tema Escuro</p>
+              <p className="text-[11px] text-muted-foreground mt-0.5">
+                Obsidian charcoal de alto contraste com cartões suaves.
               </p>
             </div>
-            <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-[10px] font-bold text-accent">
-              Padrão Ativo
+          </button>
+
+          {/* Light Mode */}
+          <button
+            type="button"
+            onClick={() => setTheme("light")}
+            className={`flex flex-col items-start gap-2.5 rounded-2xl border p-4 text-left transition-all cursor-pointer ${
+              theme === "light"
+                ? "border-accent bg-accent-soft/50 ring-2 ring-accent/30 shadow-soft"
+                : "border-border bg-card hover:bg-surface-muted/50 hover:border-border-strong"
+            }`}
+          >
+            <div className="flex w-full items-center justify-between">
+              <div className="flex size-8 items-center justify-center rounded-xl bg-card border border-border text-warning">
+                <Sun className="size-4" />
+              </div>
+              {theme === "light" && (
+                <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold text-accent-foreground">
+                  Ativo
+                </span>
+              )}
+            </div>
+            <div>
+              <p className="text-xs font-bold text-foreground">Tema Claro</p>
+              <p className="text-[11px] text-muted-foreground mt-0.5">
+                Warm off-white (#F6F5F2) editorial com cartões nítidos.
+              </p>
+            </div>
+          </button>
+
+          {/* System Mode */}
+          <button
+            type="button"
+            onClick={() => setTheme("system")}
+            className={`flex flex-col items-start gap-2.5 rounded-2xl border p-4 text-left transition-all cursor-pointer ${
+              theme === "system"
+                ? "border-accent bg-accent-soft/50 ring-2 ring-accent/30 shadow-soft"
+                : "border-border bg-card hover:bg-surface-muted/50 hover:border-border-strong"
+            }`}
+          >
+            <div className="flex w-full items-center justify-between">
+              <div className="flex size-8 items-center justify-center rounded-xl bg-card border border-border text-foreground">
+                <Laptop className="size-4" />
+              </div>
+              {theme === "system" && (
+                <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold text-accent-foreground">
+                  Ativo
+                </span>
+              )}
+            </div>
+            <div>
+              <p className="text-xs font-bold text-foreground">Sistema (Automático)</p>
+              <p className="text-[11px] text-muted-foreground mt-0.5">
+                Sincroniza automaticamente com o sistema operacional.
+              </p>
+            </div>
+          </button>
+        </div>
+
+        {/* Operational notifications switch */}
+        <div className="rounded-2xl border border-border bg-card p-4 flex items-center justify-between text-xs">
+          <div className="space-y-0.5">
+            <span className="text-xs font-semibold text-foreground">
+              Avisos Operacionais na Tela
             </span>
+            <p className="text-[11px] text-muted-foreground">
+              Exibir confirmações visuais e notificações ao salvar alterações
+            </p>
           </div>
-
-          <div className="rounded-2xl border border-border bg-card p-4 flex items-center justify-between">
-            <div className="space-y-0.5">
-              <span className="text-xs font-semibold text-foreground">Avisos Operacionais</span>
-              <p className="text-[11px] text-muted-foreground">
-                Exibir confirmações visuais ao salvar
-              </p>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={autoSaveToast}
-              aria-label="Alternar avisos operacionais na tela"
-              onClick={() => setAutoSaveToast(!autoSaveToast)}
-              className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-                autoSaveToast ? "bg-accent" : "bg-muted"
+          <button
+            type="button"
+            role="switch"
+            aria-checked={autoSaveToast}
+            aria-label="Alternar avisos operacionais na tela"
+            onClick={() => setAutoSaveToast(!autoSaveToast)}
+            className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+              autoSaveToast ? "bg-accent" : "bg-muted"
+            }`}
+          >
+            <span
+              className={`pointer-events-none inline-block size-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
+                autoSaveToast ? "translate-x-4" : "translate-x-0"
               }`}
-            >
-              <span
-                className={`pointer-events-none inline-block size-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
-                  autoSaveToast ? "translate-x-4" : "translate-x-0"
-                }`}
-              />
-            </button>
-          </div>
+            />
+          </button>
         </div>
 
         <div className="border-t border-border pt-3 flex justify-end">
