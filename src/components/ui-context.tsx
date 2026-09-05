@@ -8,7 +8,8 @@ import {
   type ReactNode,
 } from "react";
 
-export type CreateKind = "project" | "task" | "client" | "transaction" | "event" | null;
+export type CreateKind =
+  "project" | "task" | "client" | "transaction" | "event" | "showcase" | null;
 
 interface UIValue {
   sidebarExpanded: boolean;
@@ -22,7 +23,7 @@ interface UIValue {
   closeCreate: () => void;
   activeTaskId: string | null;
   openTask: (id: string | null) => void;
-  theme: "light" | "dark";
+  theme: "dark";
   toggleTheme: () => void;
   period: string;
   setPeriod: (p: string) => void;
@@ -36,13 +37,12 @@ export function UIProvider({ children }: { children: ReactNode }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [createKind, setCreateKind] = useState<CreateKind>(null);
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
-  const [theme, setTheme] = useState<"light" | "dark">("light");
   const [period, setPeriod] = useState("This month");
 
   useEffect(() => {
     const root = document.documentElement;
-    root.classList.toggle("dark", theme === "dark");
-  }, [theme]);
+    root.classList.add("dark");
+  }, []);
 
   const openCreate = useCallback((k: Exclude<CreateKind, null>) => setCreateKind(k), []);
 
@@ -97,12 +97,12 @@ export function UIProvider({ children }: { children: ReactNode }) {
       closeCreate: () => setCreateKind(null),
       activeTaskId,
       openTask: setActiveTaskId,
-      theme,
-      toggleTheme: () => setTheme((t) => (t === "light" ? "dark" : "light")),
+      theme: "dark",
+      toggleTheme: () => {},
       period,
       setPeriod,
     }),
-    [sidebarExpanded, mobileNavOpen, searchOpen, createKind, activeTaskId, theme, period, openCreate],
+    [sidebarExpanded, mobileNavOpen, searchOpen, createKind, activeTaskId, period, openCreate],
   );
 
   return <UIContext.Provider value={value}>{children}</UIContext.Provider>;

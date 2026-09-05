@@ -9,29 +9,29 @@ export const brlExact = (v: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v);
 
 export const shortDate = (d: string) =>
-  new Date(d.length <= 10 ? `${d}T12:00:00` : d).toLocaleDateString("en-US", {
-    month: "short",
+  new Date(d.length <= 10 ? `${d}T12:00:00` : d).toLocaleDateString("pt-BR", {
     day: "numeric",
+    month: "short",
   });
 
 export const fullDate = (d: string) =>
-  new Date(d.length <= 10 ? `${d}T12:00:00` : d).toLocaleDateString("en-US", {
-    month: "long",
+  new Date(d.length <= 10 ? `${d}T12:00:00` : d).toLocaleDateString("pt-BR", {
     day: "numeric",
+    month: "long",
     year: "numeric",
   });
 
 export function timeAgo(iso: string) {
   const diff = Date.now() - new Date(iso).getTime();
   const min = Math.round(diff / 60000);
-  if (min < 1) return "just now";
-  if (min < 60) return `${min}m ago`;
+  if (min < 1) return "agora mesmo";
+  if (min < 60) return `há ${min}m`;
   const h = Math.round(min / 60);
-  if (h < 24) return `${h}h ago`;
+  if (h < 24) return `há ${h}h`;
   const d = Math.round(h / 24);
-  if (d === 1) return "yesterday";
-  if (d < 30) return `${d}d ago`;
-  return `${Math.round(d / 30)}mo ago`;
+  if (d === 1) return "ontem";
+  if (d < 30) return `há ${d}d`;
+  return `há ${Math.round(d / 30)} meses`;
 }
 
 export const daysUntil = (d: string) =>

@@ -2,6 +2,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import {
   CalendarDays,
   FolderKanban,
+  Globe,
   LayoutDashboard,
   ListChecks,
   Paperclip,
@@ -14,16 +15,17 @@ import { cn } from "@/lib/utils";
 import { useUI } from "./ui-context";
 
 const primary = [
-  { label: "Dashboard", to: "/", icon: LayoutDashboard },
-  { label: "Projects", to: "/projects", icon: FolderKanban },
-  { label: "Tasks", to: "/tasks", icon: ListChecks },
-  { label: "Clients", to: "/clients", icon: Users },
-  { label: "Finance", to: "/finance", icon: Wallet },
+  { label: "Painel", to: "/", icon: LayoutDashboard },
+  { label: "Projetos", to: "/projects", icon: FolderKanban },
+  { label: "Portfólio", to: "/portfolio", icon: Globe },
+  { label: "Tarefas", to: "/tasks", icon: ListChecks },
+  { label: "Clientes", to: "/clients", icon: Users },
+  { label: "Financeiro", to: "/finance", icon: Wallet },
 ] as const;
 
 const secondary = [
   { label: "Agenda", to: "/agenda", icon: CalendarDays },
-  { label: "Files", to: "/files", icon: Paperclip },
+  { label: "Arquivos", to: "/files", icon: Paperclip },
 ] as const;
 
 function NavItem({
@@ -39,7 +41,7 @@ function NavItem({
   icon: typeof LayoutDashboard;
   expanded: boolean;
   active: boolean;
-  onNavigate?: () => void;
+  onNavigate?: (() => void) | undefined;
 }) {
   return (
     <Link
@@ -73,7 +75,9 @@ export function AppSidebar({ onNavigate }: { onNavigate?: () => void }) {
         expanded ? "w-[228px]" : "w-[80px]",
       )}
     >
-      <div className={cn("flex h-[68px] items-center gap-2 px-4", !expanded && "justify-center px-0")}>
+      <div
+        className={cn("flex h-[68px] items-center gap-2 px-4", !expanded && "justify-center px-0")}
+      >
         <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-ink text-[13px] font-bold text-ink-foreground">
           N
         </span>
@@ -87,18 +91,30 @@ export function AppSidebar({ onNavigate }: { onNavigate?: () => void }) {
 
       <nav className="flex flex-1 flex-col gap-1 px-3">
         {primary.map((i) => (
-          <NavItem key={i.to} {...i} expanded={expanded} active={isActive(i.to)} onNavigate={onNavigate} />
+          <NavItem
+            key={i.to}
+            {...i}
+            expanded={expanded}
+            active={isActive(i.to)}
+            onNavigate={onNavigate}
+          />
         ))}
         <div className="my-3 h-px bg-sidebar-border" />
         {secondary.map((i) => (
-          <NavItem key={i.to} {...i} expanded={expanded} active={isActive(i.to)} onNavigate={onNavigate} />
+          <NavItem
+            key={i.to}
+            {...i}
+            expanded={expanded}
+            active={isActive(i.to)}
+            onNavigate={onNavigate}
+          />
         ))}
       </nav>
 
       <div className="flex flex-col gap-1 px-3 pb-3">
         <NavItem
           to="/settings"
-          label="Settings"
+          label="Configurações"
           icon={Settings}
           expanded={expanded}
           active={isActive("/settings")}
@@ -118,7 +134,7 @@ export function AppSidebar({ onNavigate }: { onNavigate?: () => void }) {
           {expanded ? (
             <span className="min-w-0">
               <span className="block truncate text-[13px] font-medium">Rayan Santos</span>
-              <span className="metadata block truncate">Independent dev</span>
+              <span className="metadata block truncate">Dev independente</span>
             </span>
           ) : null}
         </Link>
@@ -130,7 +146,7 @@ export function AppSidebar({ onNavigate }: { onNavigate?: () => void }) {
           )}
         >
           <PanelLeft className="size-4" strokeWidth={1.75} />
-          {expanded ? <span>Collapse</span> : null}
+          {expanded ? <span>Recolher</span> : null}
         </button>
       </div>
     </aside>

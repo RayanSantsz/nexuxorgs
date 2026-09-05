@@ -1,64 +1,185 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
-import { buildMockData } from "./mock-data";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import { toast } from "sonner";
+import { buildMockData, EMPTY_DATA } from "./mock-data";
 import type {
   ActivityEntry,
   AppData,
   CalendarEvent,
   Client,
+  FileItem,
   Project,
+  ShowcaseProject,
   Task,
   TaskStatus,
   Transaction,
 } from "./types";
 
 const uid = () => Math.random().toString(36).slice(2, 10);
+const STORAGE_KEY = "nexus_business_os_data_v1";
 
 interface StoreValue {
   data: AppData;
+  isLoaded: boolean;
   addClient: (c: Omit<Client, "id" | "createdAt">) => void;
+  updateClient: (id: string, patch: Partial<Client>) => void;
+  deleteClient: (id: string) => void;
   addProject: (p: Omit<Project, "id" | "members">) => void;
+  updateProject: (id: string, patch: Partial<Project>) => void;
+  deleteProject: (id: string) => void;
   addTask: (t: Pick<Task, "title" | "projectId" | "priority" | "dueDate"> & Partial<Task>) => void;
   addTransaction: (t: Omit<Transaction, "id">) => void;
+  deleteTransaction: (id: string) => void;
   addEvent: (e: Omit<CalendarEvent, "id">) => void;
+  deleteEvent: (id: string) => void;
   updateTask: (id: string, patch: Partial<Task>) => void;
   moveTask: (id: string, status: TaskStatus) => void;
   toggleTaskDone: (id: string) => void;
   deleteTask: (id: string) => void;
   addComment: (taskId: string, body: string) => void;
   toggleChecklist: (taskId: string, itemId: string) => void;
+  addChecklistItem: (taskId: string, label: string) => void;
   markTransactionPaid: (id: string) => void;
+  addFile: (f: Omit<FileItem, "id" | "uploadedAt">) => void;
+  deleteFile: (id: string) => void;
+  addShowcaseProject: (p: Omit<ShowcaseProject, "id">) => void;
+  updateShowcaseProject: (id: string, patch: Partial<ShowcaseProject>) => void;
+  deleteShowcaseProject: (id: string) => void;
+  loadDemoData: () => void;
+  clearAllData: () => void;
+  resetToDefault: () => void;
 }
 
 const StoreContext = createContext<StoreValue | null>(null);
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [data, setData] = useState<AppData>(() => buildMockData());
+  // Starts with clean empty data by default (no mock data preloaded)
+  const [data, setData] = useState<AppData>(EMPTY_DATA);
+  const [isLoaded, setIsLoaded] = useState(false);
+
+  // Safe SSR hydration from localStorage on client mount
+  useEffect(() => {
+    try {
+      if (typeof window !== "undefined") {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object") {
+            setData({
+              clients: Array.isArray(parsed.clients) ? parsed.clients : [],
+              projects: Array.isArray(parsed.projects) ? parsed.projects : [],
+              tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
+              transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
+              events: Array.isArray(parsed.events) ? parsed.events : [],
+              activity: Array.isArray(parsed.activity) ? parsed.activity : [],
+              files: Array.isArray(parsed.files) ? parsed.files : [],
+              showcase: Array.isArray(parsed.showcase) ? parsed.showcase : [],
+            });
+          }
+        }
+      }
+    } catch (err) {
+      console.error("Nexus OS: Erro ao carregar dados do armazenamento local", err);
+    } finally {
+      setIsLoaded(true);
+    }
+  }, []);
+
+  // Persist state changes to localStorage
+  useEffect(() => {
+    if (!isLoaded || typeof window === "undefined") return;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    } catch (err) {
+      console.error("Nexus OS: Erro ao persistir dados no armazenamento local", err);
+    }
+  }, [data, isLoaded]);
+
+  const loadDemoData = useCallback(() => {
+    const demo = buildMockData();
+    setData(demo);
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(demo));
+      } catch (err) {
+        console.error(err);
+      }
+    }
+    toast.success("Dados de demonstração carregados com sucesso!");
+  }, []);
+
+  const clearAllData = useCallback(() => {
+    setData(EMPTY_DATA);
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+    toast.success("Todos os dados foram apagados com sucesso!");
+  }, []);
 
   const value = useMemo<StoreValue>(() => {
-    const log = (entry: Omit<ActivityEntry, "id" | "createdAt">) => (d: AppData): AppData => ({
-      ...d,
-      activity: [{ ...entry, id: uid(), createdAt: new Date().toISOString() }, ...d.activity],
-    });
+    const log =
+      (entry: Omit<ActivityEntry, "id" | "createdAt">) =>
+      (d: AppData): AppData => ({
+        ...d,
+        activity: [{ ...entry, id: uid(), createdAt: new Date().toISOString() }, ...d.activity],
+      });
 
     return {
       data,
+      isLoaded,
+      loadDemoData,
+      clearAllData,
+      resetToDefault: loadDemoData,
       addClient: (c) =>
         setData((d) =>
-          log({ actor: "You", action: "added client", target: c.name, kind: "client" })({
+          log({ actor: "Você", action: "adicionou cliente", target: c.name, kind: "client" })({
             ...d,
             clients: [{ ...c, id: uid(), createdAt: new Date().toISOString() }, ...d.clients],
           }),
         ),
+      updateClient: (id, patch) =>
+        setData((d) => ({
+          ...d,
+          clients: d.clients.map((c) => (c.id === id ? { ...c, ...patch } : c)),
+        })),
+      deleteClient: (id) =>
+        setData((d) => ({
+          ...d,
+          clients: d.clients.filter((c) => c.id !== id),
+        })),
       addProject: (p) =>
         setData((d) =>
-          log({ actor: "You", action: "created", target: p.name, kind: "project" })({
+          log({ actor: "Você", action: "criou projeto", target: p.name, kind: "project" })({
             ...d,
             projects: [{ ...p, id: uid(), members: ["RS"] }, ...d.projects],
           }),
         ),
+      updateProject: (id, patch) =>
+        setData((d) => ({
+          ...d,
+          projects: d.projects.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+        })),
+      deleteProject: (id) =>
+        setData((d) => ({
+          ...d,
+          projects: d.projects.filter((p) => p.id !== id),
+          tasks: d.tasks.filter((t) => t.projectId !== id),
+          transactions: d.transactions.filter((t) => t.projectId !== id),
+        })),
       addTask: (t) =>
         setData((d) =>
-          log({ actor: "You", action: "created task", target: t.title, kind: "task" })({
+          log({ actor: "Você", action: "criou tarefa", target: t.title, kind: "task" })({
             ...d,
             tasks: [
               {
@@ -78,13 +199,27 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       addTransaction: (t) =>
         setData((d) =>
           log({
-            actor: t.type === "income" ? "Payment" : "Expense",
-            action: t.type === "income" ? "recorded" : "logged",
+            actor: t.type === "income" ? "Receita" : "Despesa",
+            action: t.type === "income" ? "registrada" : "lançada",
             target: t.description,
             kind: "payment",
           })({ ...d, transactions: [{ ...t, id: uid() }, ...d.transactions] }),
         ),
-      addEvent: (e) => setData((d) => ({ ...d, events: [...d.events, { ...e, id: uid() }] })),
+      deleteTransaction: (id) =>
+        setData((d) => ({
+          ...d,
+          transactions: d.transactions.filter((t) => t.id !== id),
+        })),
+      addEvent: (e) =>
+        setData((d) => ({
+          ...d,
+          events: [...d.events, { ...e, id: uid() }],
+        })),
+      deleteEvent: (id) =>
+        setData((d) => ({
+          ...d,
+          events: d.events.filter((e) => e.id !== id),
+        })),
       updateTask: (id, patch) =>
         setData((d) => ({
           ...d,
@@ -99,9 +234,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           };
           return task
             ? log({
-                actor: "You",
-                action: status === "done" ? "completed" : "moved",
-                target: status === "done" ? task.title : `${task.title} to ${status.replace("_", " ")}`,
+                actor: "Você",
+                action: status === "done" ? "concluiu" : "moveu",
+                target:
+                  status === "done" ? task.title : `${task.title} para ${status.replace("_", " ")}`,
                 kind: "task",
               })(next)
             : next;
@@ -116,7 +252,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             tasks: d.tasks.map((x) => (x.id === id ? { ...x, status } : x)),
           };
           return status === "done"
-            ? log({ actor: "You", action: "completed", target: task.title, kind: "task" })(next)
+            ? log({ actor: "Você", action: "concluiu", target: task.title, kind: "task" })(next)
             : next;
         }),
       deleteTask: (id) => setData((d) => ({ ...d, tasks: d.tasks.filter((x) => x.id !== id) })),
@@ -129,7 +265,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
                   ...x,
                   comments: [
                     ...x.comments,
-                    { id: uid(), author: "Rayan Santos", body, createdAt: new Date().toISOString() },
+                    {
+                      id: uid(),
+                      author: "Rayan Santos",
+                      body,
+                      createdAt: new Date().toISOString(),
+                    },
                   ],
                 }
               : x,
@@ -149,6 +290,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               : x,
           ),
         })),
+      addChecklistItem: (taskId, label) =>
+        setData((d) => ({
+          ...d,
+          tasks: d.tasks.map((x) =>
+            x.id === taskId
+              ? {
+                  ...x,
+                  checklist: [...x.checklist, { id: uid(), label, done: false }],
+                }
+              : x,
+          ),
+        })),
       markTransactionPaid: (id) =>
         setData((d) => ({
           ...d,
@@ -156,8 +309,51 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             x.id === id ? { ...x, status: "paid" as const } : x,
           ),
         })),
+      addFile: (f) =>
+        setData((d) =>
+          log({ actor: "Você", action: "enviou arquivo", target: f.name, kind: "file" })({
+            ...d,
+            files: [{ ...f, id: uid(), uploadedAt: new Date().toISOString() }, ...d.files],
+          }),
+        ),
+      deleteFile: (id) =>
+        setData((d) => ({
+          ...d,
+          files: d.files.filter((f) => f.id !== id),
+        })),
+      addShowcaseProject: (p) =>
+        setData((d) =>
+          log({
+            actor: "Você",
+            action: "adicionou ao portfólio",
+            target: p.name,
+            kind: "showcase",
+          })({
+            ...d,
+            showcase: [
+              {
+                ...p,
+                id: uid(),
+                price: Number(p.price) || 0,
+                completedAt: p.completedAt || new Date().toISOString().slice(0, 10),
+                technologies: Array.isArray(p.technologies) ? p.technologies : [],
+              },
+              ...d.showcase,
+            ],
+          }),
+        ),
+      updateShowcaseProject: (id, patch) =>
+        setData((d) => ({
+          ...d,
+          showcase: d.showcase.map((s) => (s.id === id ? { ...s, ...patch } : s)),
+        })),
+      deleteShowcaseProject: (id) =>
+        setData((d) => ({
+          ...d,
+          showcase: d.showcase.filter((s) => s.id !== id),
+        })),
     };
-  }, [data]);
+  }, [data, isLoaded, loadDemoData, clearAllData]);
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
@@ -183,9 +379,7 @@ export function useMetrics() {
     const expenses = data.transactions.filter((t) => t.type === "expense");
     const revenue = income.filter((t) => t.status === "paid").reduce((s, t) => s + t.amount, 0);
     const expenseTotal = expenses.reduce((s, t) => s + t.amount, 0);
-    const outstanding = income
-      .filter((t) => t.status !== "paid")
-      .reduce((s, t) => s + t.amount, 0);
+    const outstanding = income.filter((t) => t.status !== "paid").reduce((s, t) => s + t.amount, 0);
     const activeProjects = data.projects.filter((p) => p.status !== "completed");
     const openTasks = data.tasks.filter((t) => t.status !== "done");
     const today = new Date().toISOString().slice(0, 10);

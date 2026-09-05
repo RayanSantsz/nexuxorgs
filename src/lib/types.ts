@@ -26,7 +26,7 @@ export interface Project {
   dueDate: string;
   priority: Priority;
   members: string[];
-  description?: string;
+  description?: string | undefined;
 }
 
 export interface ChecklistItem {
@@ -51,7 +51,7 @@ export interface TaskAttachment {
 export interface Task {
   id: ID;
   title: string;
-  description?: string;
+  description?: string | undefined;
   projectId: ID;
   status: TaskStatus;
   priority: Priority;
@@ -67,10 +67,10 @@ export interface Transaction {
   id: ID;
   description: string;
   category: string;
-  clientId?: ID;
-  projectId?: ID;
+  clientId?: ID | undefined;
+  projectId?: ID | undefined;
   date: string;
-  dueDate?: string;
+  dueDate?: string | undefined;
   amount: number;
   type: TxType;
   status: TxStatus;
@@ -82,8 +82,8 @@ export interface CalendarEvent {
   date: string;
   time: string;
   durationMin: number;
-  clientId?: ID;
-  projectId?: ID;
+  clientId?: ID | undefined;
+  projectId?: ID | undefined;
   kind: "meeting" | "review" | "delivery" | "focus";
 }
 
@@ -93,7 +93,7 @@ export interface ActivityEntry {
   action: string;
   target: string;
   createdAt: string;
-  kind: "task" | "file" | "payment" | "project" | "client";
+  kind: "task" | "file" | "payment" | "project" | "client" | "showcase";
 }
 
 export interface FileItem {
@@ -101,8 +101,22 @@ export interface FileItem {
   name: string;
   size: string;
   kind: string;
-  projectId?: ID;
+  projectId?: ID | undefined;
   uploadedAt: string;
+}
+
+export interface ShowcaseProject {
+  id: ID;
+  name: string;
+  description: string;
+  category: string;
+  price: number;
+  liveUrl?: string | undefined;
+  repoUrl?: string | undefined;
+  imageUrl?: string | undefined;
+  technologies: string[];
+  completedAt: string;
+  featured?: boolean | undefined;
 }
 
 export interface AppData {
@@ -113,4 +127,5 @@ export interface AppData {
   events: CalendarEvent[];
   activity: ActivityEntry[];
   files: FileItem[];
+  showcase: ShowcaseProject[];
 }

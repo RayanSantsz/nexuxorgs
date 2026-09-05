@@ -72,8 +72,7 @@ gradientes genéricos;
 
 glassmorphism exagerado.
 
-============================================================
-2. LAYOUT
+============================================================ 2. LAYOUT
 
 A composição deve utilizar uma estrutura de aplicação moderna.
 
@@ -114,8 +113,7 @@ Possibilidade de expandir para aproximadamente 220-240px.
 
 Conteúdo principal deve ocupar a maior parte da tela.
 
-============================================================
-3. FUNDO
+============================================================ 3. FUNDO
 
 Não utilizar branco puro como fundo principal.
 
@@ -142,8 +140,7 @@ preto quase absoluto
 
 A interface precisa ter profundidade sem depender de sombras pesadas.
 
-============================================================
-4. CARDS
+============================================================ 4. CARDS
 
 Os cards são uma das características principais da interface.
 
@@ -179,8 +176,7 @@ Os cards devem parecer "soft".
 
 Não criar cards com aparência de componentes Bootstrap.
 
-============================================================
-5. TIPOGRAFIA
+============================================================ 5. TIPOGRAFIA
 
 Utilizar uma tipografia moderna e sofisticada.
 
@@ -212,8 +208,7 @@ número grande
 título médio
 metadata pequena.
 
-============================================================
-6. PALETA
+============================================================ 6. PALETA
 
 A paleta deve ser neutra e sofisticada.
 
@@ -249,8 +244,7 @@ pequenos detalhes.
 
 Não pintar os cards inteiros.
 
-============================================================
-7. DASHBOARD
+============================================================ 7. DASHBOARD
 
 O dashboard deve ser visualmente parecido com uma página editorial de produto financeiro.
 
@@ -308,8 +302,7 @@ A composição deve parecer intencional.
 
 Evitar grid rígido com todos os componentes iguais.
 
-============================================================
-8. HEADER DO DASHBOARD
+============================================================ 8. HEADER DO DASHBOARD
 
 Header minimalista.
 
@@ -346,8 +339,7 @@ New Client
 New Transaction
 New Event
 
-============================================================
-9. CARD DE RECEITA
+============================================================ 9. CARD DE RECEITA
 
 Criar um card visualmente forte.
 
@@ -367,8 +359,7 @@ O número deve dominar visualmente o card.
 
 Não adicionar cinco informações secundárias.
 
-============================================================
-10. GRÁFICO FINANCEIRO
+============================================================ 10. GRÁFICO FINANCEIRO
 
 Criar um gráfico grande e elegante.
 
@@ -399,8 +390,7 @@ Períodos:
 
 A aparência deve ser semelhante a dashboards financeiros premium.
 
-============================================================
-11. PROJETOS
+============================================================ 11. PROJETOS
 
 A seção de projetos deve ser visualmente muito sofisticada.
 
@@ -435,8 +425,7 @@ status
 
 Adicionar pequenos avatars quando houver membros.
 
-============================================================
-12. PROJECT OVERVIEW
+============================================================ 12. PROJECT OVERVIEW
 
 Ao abrir um projeto, criar uma página visualmente premium.
 
@@ -465,8 +454,7 @@ Não criar dezenas de tabs.
 
 Cada tab deve possuir somente informações relevantes.
 
-============================================================
-13. TAREFAS
+============================================================ 13. TAREFAS
 
 O gerenciamento de tarefas é uma das funções principais.
 
@@ -505,8 +493,7 @@ Priority
 Status
 Due date
 
-============================================================
-14. TASK DRAWER
+============================================================ 14. TASK DRAWER
 
 Ao clicar em uma tarefa:
 
@@ -548,8 +535,7 @@ Delete
 
 A experiência deve ser rápida.
 
-============================================================
-15. CLIENTES
+============================================================ 15. CLIENTES
 
 Não criar CRM tradicional.
 
@@ -585,8 +571,7 @@ R$ 24.500
 
 Last activity 2h ago
 
-============================================================
-16. CLIENT DETAIL
+============================================================ 16. CLIENT DETAIL
 
 Ao abrir um cliente:
 
@@ -613,8 +598,7 @@ Last activity
 
 Não criar campos desnecessários.
 
-============================================================
-17. FINANCEIRO
+============================================================ 17. FINANCEIRO
 
 O módulo financeiro deve seguir a estética das referências de finance dashboard.
 
@@ -660,8 +644,7 @@ Date
 Amount
 Status
 
-============================================================
-18. CONTAS A RECEBER
+============================================================ 18. CONTAS A RECEBER
 
 Criar uma seção:
 
@@ -685,8 +668,7 @@ Utilizar pequenos badges.
 
 Não utilizar grandes caixas coloridas.
 
-============================================================
-19. AGENDA
+============================================================ 19. AGENDA
 
 Agenda simples.
 
@@ -711,8 +693,7 @@ Day
 Week
 Month
 
-============================================================
-20. ACTIVITY
+============================================================ 20. ACTIVITY
 
 Criar um feed minimalista.
 
@@ -735,8 +716,7 @@ Yesterday
 
 Utilizar avatars/ícones pequenos.
 
-============================================================
-21. "NEEDS ATTENTION"
+============================================================ 21. "NEEDS ATTENTION"
 
 Criar um pequeno bloco inteligente.
 
@@ -762,8 +742,7 @@ Não criar radar.
 
 Não criar analytics excessivo.
 
-============================================================
-22. RESPONSIVIDADE
+============================================================ 22. RESPONSIVIDADE
 
 A estética precisa ser preservada em:
 
@@ -788,8 +767,7 @@ Nunca simplesmente reduzir todos os cards.
 
 No mobile, a hierarquia deve ser preservada.
 
-============================================================
-23. MICROINTERAÇÕES
+============================================================ 23. MICROINTERAÇÕES
 
 Utilizar microinterações sofisticadas.
 
@@ -823,8 +801,7 @@ Utilizar animações de aproximadamente:
 
 Evitar animações chamativas.
 
-============================================================
-24. DARK MODE
+============================================================ 24. DARK MODE
 
 Criar Dark Mode inspirado na mesma linguagem visual.
 
@@ -843,8 +820,7 @@ accent colors.
 
 Dark mode deve parecer uma versão projetada especificamente para o tema escuro.
 
-============================================================
-25. EMPTY STATES
+============================================================ 25. EMPTY STATES
 
 Criar empty states premium.
 
@@ -860,8 +836,7 @@ Utilizar ilustração extremamente minimalista ou apenas tipografia/ícone.
 
 Não utilizar ilustrações genéricas de banco de imagens.
 
-============================================================
-26. MODAIS
+============================================================ 26. MODAIS
 
 Todos os formulários devem ser simples.
 
@@ -892,8 +867,7 @@ Priority
 
 [Create project]
 
-============================================================
-27. SISTEMA DE CORES DE STATUS
+============================================================ 27. SISTEMA DE CORES DE STATUS
 
 Utilizar cores sutis.
 
@@ -911,8 +885,7 @@ Completed
 
 Não utilizar badges excessivamente coloridos.
 
-============================================================
-28. SEARCH
+============================================================ 28. SEARCH
 
 Adicionar busca global.
 
@@ -931,8 +904,7 @@ Interface da busca deve ser premium.
 
 Resultados agrupados.
 
-============================================================
-29. ATALHOS
+============================================================ 29. ATALHOS
 
 Adicionar:
 
@@ -951,8 +923,7 @@ New client
 Esc
 Close
 
-============================================================
-30. BANCO DE DADOS
+============================================================ 30. BANCO DE DADOS
 
 Criar arquitetura relacional.
 
@@ -996,8 +967,7 @@ Client
 ActivityLog
 → entidades relacionadas
 
-============================================================
-31. DADOS REAIS NO DASHBOARD
+============================================================ 31. DADOS REAIS NO DASHBOARD
 
 O dashboard NÃO deve ser apenas visual.
 
@@ -1032,8 +1002,7 @@ Quando um pagamento for registrado:
 
 o financeiro deve atualizar.
 
-============================================================
-32. FUNCIONALIDADES PRINCIPAIS
+============================================================ 32. FUNCIONALIDADES PRINCIPAIS
 
 Prioridade máxima:
 
@@ -1059,8 +1028,7 @@ Activity log
 
 Não criar outros módulos.
 
-============================================================
-33. REGRA DE UX
+============================================================ 33. REGRA DE UX
 
 O usuário deve conseguir executar as ações principais em poucos segundos.
 
@@ -1084,8 +1052,7 @@ drawer.
 
 Não obrigar o usuário a navegar por várias páginas.
 
-============================================================
-34. O QUE NÃO FAZER
+============================================================ 34. O QUE NÃO FAZER
 
 NÃO criar:
 
@@ -1109,8 +1076,7 @@ Módulo de contratos complexo
 
 O sistema precisa continuar enxuto.
 
-============================================================
-35. RESULTADO VISUAL ESPERADO
+============================================================ 35. RESULTADO VISUAL ESPERADO
 
 O resultado final deve transmitir:
 
@@ -1160,8 +1126,7 @@ quais tarefas precisam ser executadas.
 
 Sem precisar ler dezenas de informações.
 
-============================================================
-36. IMPLEMENTAÇÃO
+============================================================ 36. IMPLEMENTAÇÃO
 
 Primeiro implemente:
 
@@ -1207,8 +1172,7 @@ NÃO transforme todos os elementos em cards iguais.
 
 O DESIGN É PARTE FUNDAMENTAL DO PRODUTO.
 
-============================================================
-37. CRITÉRIO FINAL
+============================================================ 37. CRITÉRIO FINAL
 
 Se uma pessoa abrir o sistema sem conhecer o projeto, ela deve perceber imediatamente que é um produto premium de gestão financeira + projetos.
 

@@ -1,0 +1,346 @@
+import { useState, useMemo } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import {
+  CalendarDays,
+  Clock,
+  Plus,
+  ChevronLeft,
+  ChevronRight,
+  Trash2,
+  Calendar as CalendarIcon,
+} from "lucide-react";
+import { useStore } from "@/lib/store";
+import { useUI } from "@/components/ui-context";
+import { fullDate, shortDate } from "@/lib/format";
+import type { CalendarEvent } from "@/lib/types";
+import { Button } from "@/components/ui/button";
+
+export const Route = createFileRoute("/agenda")({
+  component: AgendaPage,
+});
+
+type AgendaView = "day" | "week" | "month";
+
+const KIND_COLORS: Record<CalendarEvent["kind"], { bg: string; text: string }> = {
+  meeting: { bg: "bg-blue-500/10 border-blue-500/30", text: "text-blue-500" },
+  review: { bg: "bg-purple-500/10 border-purple-500/30", text: "text-purple-500" },
+  delivery: { bg: "bg-success-soft border-success/30", text: "text-success" },
+  focus: { bg: "bg-warning-soft border-warning/30", text: "text-warning" },
+};
+
+function AgendaPage() {
+  const { data, deleteEvent } = useStore();
+  const { openCreate } = useUI();
+
+  const [view, setView] = useState<AgendaView>("day");
+  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
+
+  const clientMap = useMemo(() => {
+    return new Map(data.clients.map((c) => [c.id, c]));
+  }, [data.clients]);
+
+  const projectMap = useMemo(() => {
+    return new Map(data.projects.map((p) => [p.id, p]));
+  }, [data.projects]);
+
+  const selectedDateStr = selectedDate.toISOString().slice(0, 10);
+
+  // Filter events for selected day
+  const dayEvents = useMemo(() => {
+    return data.events
+      .filter((e) => e.date === selectedDateStr)
+      .sort((a, b) => a.time.localeCompare(b.time));
+  }, [data.events, selectedDateStr]);
+
+  // Navigate dates
+  const handleNav = (direction: "prev" | "next" | "today") => {
+    if (direction === "today") {
+      setSelectedDate(new Date());
+      return;
+    }
+    const offset = direction === "next" ? 1 : -1;
+    const newDate = new Date(selectedDate);
+    if (view === "day") {
+      newDate.setDate(newDate.getDate() + offset);
+    } else if (view === "week") {
+      newDate.setDate(newDate.getDate() + offset * 7);
+    } else {
+      newDate.setMonth(newDate.getMonth() + offset);
+    }
+    setSelectedDate(newDate);
+  };
+
+  // Week days
+  const weekDays = useMemo(() => {
+    const startOfWeek = new Date(selectedDate);
+    const day = startOfWeek.getDay();
+    startOfWeek.setDate(startOfWeek.getDate() - day);
+
+    return Array.from({ length: 7 }).map((_, i) => {
+      const d = new Date(startOfWeek);
+      d.setDate(d.getDate() + i);
+      const iso = d.toISOString().slice(0, 10);
+      return {
+        date: d,
+        iso,
+        events: data.events.filter((e) => e.date === iso),
+      };
+    });
+  }, [selectedDate, data.events]);
+
+  const VIEW_LABELS: Record<AgendaView, string> = {
+    day: "Dia",
+    week: "Semana",
+    month: "Mês",
+  };
+
+  const KIND_LABELS: Record<CalendarEvent["kind"], string> = {
+    meeting: "Reunião",
+    review: "Revisão",
+    delivery: "Entrega",
+    focus: "Foco",
+  };
+
+  return (
+    <div className="space-y-6 pb-12 animate-in fade-in-50 duration-300">
+      {/* Top Header */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Cronograma • Calendário
+          </p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            Agenda
+          </h1>
+          <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
+            Reuniões, marcos de projetos, entregas de clientes e blocos de foco profundo.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-3">
+          {/* View switcher */}
+          <div className="flex items-center rounded-xl bg-surface-muted p-1 text-xs">
+            {(["day", "week", "month"] as AgendaView[]).map((v) => (
+              <button
+                key={v}
+                onClick={() => setView(v)}
+                className={`rounded-lg px-3 py-1 font-medium transition-all ${
+                  view === v
+                    ? "bg-card text-foreground shadow-sm font-semibold"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {VIEW_LABELS[v]}
+              </button>
+            ))}
+          </div>
+
+          <Button
+            onClick={() => openCreate("event")}
+            className="rounded-full bg-ink px-4 text-xs font-semibold text-ink-foreground shadow-sm hover:opacity-90"
+          >
+            <Plus className="size-3.5 mr-1.5 stroke-[2.5]" />
+            Novo Evento
+          </Button>
+        </div>
+      </div>
+
+      {/* Date Navigation Strip */}
+      <div className="surface-card p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => handleNav("prev")}
+            className="flex size-8 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground hover:text-foreground hover:bg-secondary"
+          >
+            <ChevronLeft className="size-4" />
+          </button>
+          <button
+            onClick={() => handleNav("today")}
+            className="h-8 rounded-xl border border-border bg-card px-3 text-xs font-semibold text-foreground hover:bg-secondary"
+          >
+            Hoje
+          </button>
+          <button
+            onClick={() => handleNav("next")}
+            className="flex size-8 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground hover:text-foreground hover:bg-secondary"
+          >
+            <ChevronRight className="size-4" />
+          </button>
+
+          <span className="ml-2 text-sm font-bold text-foreground capitalize">
+            {view === "day"
+              ? fullDate(selectedDateStr)
+              : selectedDate.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}
+          </span>
+        </div>
+
+        {/* Legend */}
+        <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
+          <span className="flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-blue-500" /> Reunião
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-purple-500" /> Revisão
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-success" /> Entrega
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-warning" /> Foco
+          </span>
+        </div>
+      </div>
+
+      {/* VIEW 1: Day View */}
+      {view === "day" && (
+        <div className="surface-card p-6">
+          <h2 className="text-base font-semibold tracking-tight mb-4">
+            Eventos Agendados ({dayEvents.length})
+          </h2>
+
+          {dayEvents.length === 0 ? (
+            <div className="py-12 text-center text-xs text-muted-foreground">
+              Nenhum evento agendado para {shortDate(selectedDateStr)}.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {dayEvents.map((evt) => {
+                const client = evt.clientId ? clientMap.get(evt.clientId) : null;
+                const project = evt.projectId ? projectMap.get(evt.projectId) : null;
+                const color = KIND_COLORS[evt.kind];
+
+                return (
+                  <div
+                    key={evt.id}
+                    className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border p-4 transition-all ${color.bg}`}
+                  >
+                    <div className="flex items-start gap-3 min-w-0">
+                      <div className="rounded-xl bg-card border border-border/80 px-2.5 py-1.5 text-center shadow-xs">
+                        <span className="numeric text-sm font-extrabold text-foreground block">
+                          {evt.time}
+                        </span>
+                        <span className="text-[10px] text-muted-foreground">
+                          {evt.durationMin}m
+                        </span>
+                      </div>
+
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h3 className="font-bold text-foreground text-sm">{evt.title}</h3>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${color.text} bg-card`}
+                          >
+                            {KIND_LABELS[evt.kind]}
+                          </span>
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          {client && `${client.company} • `}
+                          {project && `${project.name}`}
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      onClick={() => deleteEvent(evt.id)}
+                      className="text-muted-foreground hover:text-danger p-1 self-end sm:self-center"
+                      title="Remover evento"
+                    >
+                      <Trash2 className="size-3.5" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* VIEW 2: Week View */}
+      {view === "week" && (
+        <div className="grid grid-cols-1 sm:grid-cols-7 gap-3">
+          {weekDays.map((w, idx) => {
+            const isSelected = w.iso === selectedDateStr;
+            const isToday = w.iso === new Date().toISOString().slice(0, 10);
+
+            return (
+              <div
+                key={idx}
+                onClick={() => setSelectedDate(w.date)}
+                className={`surface-card p-3 flex flex-col justify-between min-h-[350px] cursor-pointer transition-all ${
+                  isSelected ? "ring-2 ring-accent" : ""
+                }`}
+              >
+                <div className="border-b border-border pb-2 mb-2 flex items-center justify-between">
+                  <div>
+                    <span className="text-[11px] font-semibold text-muted-foreground uppercase block">
+                      {w.date.toLocaleDateString("pt-BR", { weekday: "short" })}
+                    </span>
+                    <span
+                      className={`numeric font-extrabold text-sm ${
+                        isToday ? "text-accent font-black" : "text-foreground"
+                      }`}
+                    >
+                      {w.date.getDate()}
+                    </span>
+                  </div>
+                  {w.events.length > 0 && (
+                    <span className="rounded-full bg-surface-muted px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground">
+                      {w.events.length}
+                    </span>
+                  )}
+                </div>
+
+                <div className="space-y-1.5 flex-1">
+                  {w.events.map((e) => {
+                    const color = KIND_COLORS[e.kind];
+                    return (
+                      <div key={e.id} className={`rounded-xl border p-2 text-[11px] ${color.bg}`}>
+                        <p className="font-bold text-foreground truncate">{e.title}</p>
+                        <p className="text-[10px] text-muted-foreground">{e.time}</p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* VIEW 3: Month View */}
+      {view === "month" && (
+        <div className="surface-card p-6">
+          <div className="grid grid-cols-7 gap-2 text-center text-xs font-bold text-muted-foreground mb-3">
+            {["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map((day) => (
+              <div key={day} className="py-1">
+                {day}
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-7 gap-2">
+            {Array.from({ length: 35 }).map((_, i) => {
+              const dayNum = (i % 31) + 1;
+              const hasEvents = dayNum % 3 === 0;
+
+              return (
+                <div
+                  key={i}
+                  className="h-20 rounded-2xl border border-border/70 p-2 flex flex-col justify-between hover:bg-secondary/40 transition-colors"
+                >
+                  <span className="text-xs font-semibold text-muted-foreground">{dayNum}</span>
+                  {hasEvents && (
+                    <div className="flex gap-1">
+                      <span className="size-1.5 rounded-full bg-accent" />
+                      <span className="size-1.5 rounded-full bg-success" />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

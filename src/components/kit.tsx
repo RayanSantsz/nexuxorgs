@@ -71,37 +71,46 @@ export function Pill({
   );
 }
 
-export const projectStatusMeta: Record<ProjectStatus, { label: string; tone: keyof typeof statusTone }> = {
-  planning: { label: "Planning", tone: "neutral" },
-  in_progress: { label: "In progress", tone: "success" },
-  review: { label: "Review", tone: "warning" },
-  blocked: { label: "Blocked", tone: "danger" },
-  completed: { label: "Completed", tone: "accent" },
+export const projectStatusMeta: Record<
+  ProjectStatus,
+  { label: string; tone: keyof typeof statusTone }
+> = {
+  planning: { label: "Planejamento", tone: "neutral" },
+  in_progress: { label: "Em andamento", tone: "success" },
+  review: { label: "Em revisão", tone: "warning" },
+  blocked: { label: "Bloqueado", tone: "danger" },
+  completed: { label: "Concluído", tone: "accent" },
 };
 
-export const taskStatusMeta: Record<TaskStatus, { label: string; tone: keyof typeof statusTone }> = {
-  backlog: { label: "Backlog", tone: "neutral" },
-  todo: { label: "To do", tone: "neutral" },
-  in_progress: { label: "In progress", tone: "success" },
-  review: { label: "Review", tone: "warning" },
-  done: { label: "Done", tone: "accent" },
-};
+export const taskStatusMeta: Record<TaskStatus, { label: string; tone: keyof typeof statusTone }> =
+  {
+    backlog: { label: "Backlog", tone: "neutral" },
+    todo: { label: "A fazer", tone: "neutral" },
+    in_progress: { label: "Em andamento", tone: "success" },
+    review: { label: "Em revisão", tone: "warning" },
+    done: { label: "Concluída", tone: "accent" },
+  };
 
 export const txStatusMeta: Record<TxStatus, { label: string; tone: keyof typeof statusTone }> = {
-  paid: { label: "Paid", tone: "success" },
-  pending: { label: "Due soon", tone: "warning" },
-  overdue: { label: "Overdue", tone: "danger" },
+  paid: { label: "Pago", tone: "success" },
+  pending: { label: "A vencer", tone: "warning" },
+  overdue: { label: "Atrasado", tone: "danger" },
 };
 
 export const priorityMeta: Record<Priority, { label: string; className: string }> = {
-  low: { label: "Low", className: "text-muted-foreground" },
-  medium: { label: "Medium", className: "text-warning" },
-  high: { label: "High", className: "text-danger" },
+  low: { label: "Baixa", className: "text-muted-foreground" },
+  medium: { label: "Média", className: "text-warning" },
+  high: { label: "Alta", className: "text-danger" },
 };
 
 export function PriorityDot({ priority }: { priority: Priority }) {
   return (
-    <span className={cn("inline-flex items-center gap-1.5 text-[11px]", priorityMeta[priority].className)}>
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 text-[11px]",
+        priorityMeta[priority].className,
+      )}
+    >
       <span className="size-1.5 rounded-full bg-current" />
       {priorityMeta[priority].label}
     </span>
@@ -210,7 +219,9 @@ export function PageHeader({
             {eyebrow}
           </p>
         ) : null}
-        <h1 className="mt-1.5 text-[28px] font-semibold tracking-[-0.03em] md:text-[34px]">{title}</h1>
+        <h1 className="mt-1.5 text-[28px] font-semibold tracking-[-0.03em] md:text-[34px]">
+          {title}
+        </h1>
         {description ? <p className="mt-1 text-sm text-muted-foreground">{description}</p> : null}
       </div>
       {action}
