@@ -307,10 +307,10 @@ function FinancePage() {
               return (
                 <div
                   key={tx.id}
-                  className="flex items-center justify-between gap-4 py-3.5 text-xs hover:bg-secondary/40 px-2 rounded-xl transition-colors"
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 py-3.5 text-xs hover:bg-secondary/40 px-2 rounded-xl transition-colors"
                 >
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <p className="font-semibold text-foreground truncate">{tx.description}</p>
                       <span className="rounded-md border border-border bg-surface-muted px-1.5 py-0.2 text-[10px] text-muted-foreground">
                         {tx.category}
@@ -321,7 +321,7 @@ function FinancePage() {
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-4 shrink-0">
+                  <div className="flex items-center justify-between sm:justify-end gap-3 sm:gap-4 shrink-0 w-full sm:w-auto">
                     <span
                       className={`font-bold numeric text-sm ${
                         tx.type === "income" ? "text-success" : "text-foreground"
@@ -331,18 +331,20 @@ function FinancePage() {
                       {brl(tx.amount)}
                     </span>
 
-                    <Pill tone={meta.tone} dot className="text-[10px]">
-                      {meta.label}
-                    </Pill>
+                    <div className="flex items-center gap-2">
+                      <Pill tone={meta.tone} dot className="text-[10px]">
+                        {meta.label}
+                      </Pill>
 
-                    {tx.status !== "paid" && (
-                      <button
-                        onClick={() => markTransactionPaid(tx.id)}
-                        className="rounded-lg border border-border bg-secondary px-2.5 py-1 text-[10px] font-semibold text-foreground hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        Pagar
-                      </button>
-                    )}
+                      {tx.status !== "paid" && (
+                        <button
+                          onClick={() => markTransactionPaid(tx.id)}
+                          className="rounded-lg border border-border bg-secondary px-2.5 py-1 text-[10px] font-semibold text-foreground hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          Pagar
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               );

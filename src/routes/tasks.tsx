@@ -201,7 +201,7 @@ function TasksPage() {
                 key={col.id}
                 onDragOver={handleDragOver}
                 onDrop={(e) => handleDrop(e, col.id)}
-                className="flex flex-col rounded-3xl border border-border/80 bg-surface-muted/40 p-3 min-h-[500px]"
+                className="flex flex-col rounded-3xl border border-border/80 bg-surface-muted/40 p-3 min-h-[140px] sm:min-h-[500px]"
               >
                 {/* Column Header */}
                 <div className="flex items-center justify-between px-2 py-2 mb-2">
@@ -268,9 +268,9 @@ function TasksPage() {
                           </div>
                         </div>
 
-                        {/* Quick column mover buttons on hover */}
+                        {/* Quick column mover buttons on hover & mobile visible */}
                         <div
-                          className="opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-between pt-1 text-[10px]"
+                          className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity flex items-center justify-between pt-1 text-[10px]"
                           onClick={(e) => e.stopPropagation()}
                         >
                           <button

@@ -125,9 +125,9 @@ function FilesPage() {
           />
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap overflow-x-auto max-w-full pb-1">
           {/* File Kind Tabs */}
-          <div className="flex items-center rounded-2xl bg-surface-muted p-1 text-xs">
+          <div className="flex items-center rounded-2xl bg-surface-muted p-1 text-xs shrink-0">
             {(
               [
                 { id: "all", label: "Todos" },
@@ -140,7 +140,7 @@ function FilesPage() {
               <button
                 key={tab.id}
                 onClick={() => setActiveFilter(tab.id)}
-                className={`rounded-xl px-3 py-1 font-medium capitalize transition-all ${
+                className={`rounded-xl px-3 py-1 font-medium capitalize transition-all shrink-0 ${
                   activeFilter === tab.id
                     ? "bg-card text-foreground shadow-sm font-semibold"
                     : "text-muted-foreground hover:text-foreground"
@@ -156,7 +156,7 @@ function FilesPage() {
             value={selectedProject}
             onChange={(e) => setSelectedProject(e.target.value)}
             aria-label="Filtrar arquivos por projeto"
-            className="h-9 rounded-xl border border-border bg-card px-3 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-9 rounded-xl border border-border bg-card px-3 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring w-full sm:w-auto shrink-0"
           >
             <option value="all">Todos os Projetos</option>
             {data.projects.map((p) => (

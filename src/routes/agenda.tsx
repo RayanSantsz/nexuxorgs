@@ -181,7 +181,7 @@ function AgendaPage() {
         </div>
 
         {/* Legend */}
-        <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
+        <div className="flex items-center gap-3 text-[11px] text-muted-foreground flex-wrap">
           <span className="flex items-center gap-1.5">
             <span className="size-2 rounded-full bg-blue-500" /> Reunião
           </span>
@@ -199,7 +199,7 @@ function AgendaPage() {
 
       {/* VIEW 1: Day View */}
       {view === "day" && (
-        <div className="surface-card p-6">
+        <div className="surface-card p-4 sm:p-6">
           <h2 className="text-base font-semibold tracking-tight mb-4">
             Eventos Agendados ({dayEvents.length})
           </h2>
@@ -221,7 +221,7 @@ function AgendaPage() {
                     className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border p-4 transition-all ${color.bg}`}
                   >
                     <div className="flex items-start gap-3 min-w-0">
-                      <div className="rounded-xl bg-card border border-border/80 px-2.5 py-1.5 text-center shadow-xs">
+                      <div className="rounded-xl bg-card border border-border/80 px-2.5 py-1.5 text-center shadow-xs shrink-0">
                         <span className="numeric text-sm font-extrabold text-foreground block">
                           {evt.time}
                         </span>
@@ -230,8 +230,8 @@ function AgendaPage() {
                         </span>
                       </div>
 
-                      <div>
-                        <div className="flex items-center gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <h3 className="font-bold text-foreground text-sm">{evt.title}</h3>
                           <span
                             className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${color.text} bg-card`}
@@ -239,7 +239,7 @@ function AgendaPage() {
                             {KIND_LABELS[evt.kind]}
                           </span>
                         </div>
-                        <p className="text-xs text-muted-foreground mt-0.5">
+                        <p className="text-xs text-muted-foreground mt-0.5 truncate">
                           {client && `${client.company} • `}
                           {project && `${project.name}`}
                         </p>
@@ -272,7 +272,7 @@ function AgendaPage() {
               <div
                 key={idx}
                 onClick={() => setSelectedDate(w.date)}
-                className={`surface-card p-3 flex flex-col justify-between min-h-[350px] cursor-pointer transition-all ${
+                className={`surface-card p-3 flex flex-col justify-between min-h-[120px] sm:min-h-[350px] cursor-pointer transition-all ${
                   isSelected ? "ring-2 ring-accent" : ""
                 }`}
               >
@@ -315,8 +315,8 @@ function AgendaPage() {
 
       {/* VIEW 3: Month View */}
       {view === "month" && (
-        <div className="surface-card p-6">
-          <div className="grid grid-cols-7 gap-2 text-center text-xs font-bold text-muted-foreground mb-3">
+        <div className="surface-card p-3 sm:p-6">
+          <div className="grid grid-cols-7 gap-1 sm:gap-2 text-center text-[11px] sm:text-xs font-bold text-muted-foreground mb-3">
             {["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map((day) => (
               <div key={day} className="py-1">
                 {day}
@@ -324,7 +324,7 @@ function AgendaPage() {
             ))}
           </div>
 
-          <div className="grid grid-cols-7 gap-2">
+          <div className="grid grid-cols-7 gap-1 sm:gap-2">
             {Array.from({ length: 35 }).map((_, i) => {
               const dayNum = (i % 31) + 1;
               const hasEvents = dayNum % 3 === 0;
@@ -332,9 +332,11 @@ function AgendaPage() {
               return (
                 <div
                   key={i}
-                  className="h-20 rounded-2xl border border-border/70 p-2 flex flex-col justify-between hover:bg-secondary/40 transition-colors"
+                  className="h-14 sm:h-20 rounded-xl sm:rounded-2xl border border-border/70 p-1.5 sm:p-2 flex flex-col justify-between hover:bg-secondary/40 transition-colors"
                 >
-                  <span className="text-xs font-semibold text-muted-foreground">{dayNum}</span>
+                  <span className="text-[10px] sm:text-xs font-semibold text-muted-foreground">
+                    {dayNum}
+                  </span>
                   {hasEvents && (
                     <div className="flex gap-1">
                       <span className="size-1.5 rounded-full bg-accent" />

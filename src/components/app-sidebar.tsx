@@ -65,7 +65,7 @@ function NavItem({
 export function AppSidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { sidebarExpanded, toggleSidebar } = useUI();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const expanded = sidebarExpanded;
+  const expanded = onNavigate ? true : sidebarExpanded;
   const isActive = (to: string) => (to === "/" ? pathname === "/" : pathname.startsWith(to));
 
   return (

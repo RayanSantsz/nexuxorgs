@@ -273,12 +273,12 @@ export function PortfolioPage() {
         </div>
 
         {/* Category Pills */}
-        <div className="flex items-center gap-1 overflow-x-auto rounded-2xl bg-surface-muted p-1 text-xs">
+        <div className="flex items-center gap-1 overflow-x-auto max-w-full pb-1 rounded-2xl bg-surface-muted p-1 text-xs">
           {CATEGORIES.map((cat) => (
             <button
               key={cat}
               onClick={() => setActiveCategory(cat)}
-              className={`rounded-xl px-3 py-1 font-medium transition-all ${
+              className={`rounded-xl px-3 py-1 font-medium transition-all shrink-0 ${
                 activeCategory === cat
                   ? "bg-card text-foreground shadow-sm font-semibold"
                   : "text-muted-foreground hover:text-foreground"

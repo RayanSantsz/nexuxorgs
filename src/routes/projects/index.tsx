@@ -206,9 +206,9 @@ function ProjectsPage() {
                 </div>
 
                 {/* Right: Progress bar, Due date, Budget, Team avatars */}
-                <div className="flex flex-wrap items-center gap-6 justify-between md:justify-end shrink-0">
+                <div className="flex flex-wrap items-center gap-4 sm:gap-6 justify-between md:justify-end shrink-0 w-full md:w-auto pt-2 md:pt-0 border-t border-border/50 md:border-t-0">
                   {/* Progress */}
-                  <div className="w-36">
+                  <div className="w-full sm:w-36">
                     <div className="flex justify-between text-[11px] text-muted-foreground mb-1">
                       <span>Conclusão</span>
                       <span className="font-semibold text-foreground">{progress}%</span>
@@ -222,7 +222,7 @@ function ProjectsPage() {
                   </div>
 
                   {/* Due Date */}
-                  <div className="text-left md:text-right min-w-[90px]">
+                  <div className="text-left md:text-right min-w-[80px] sm:min-w-[90px]">
                     <span className="text-[10px] uppercase font-semibold text-muted-foreground block">
                       Prazo
                     </span>
@@ -232,7 +232,7 @@ function ProjectsPage() {
                   </div>
 
                   {/* Budget */}
-                  <div className="text-left md:text-right min-w-[100px]">
+                  <div className="text-left md:text-right min-w-[90px] sm:min-w-[100px]">
                     <span className="text-[10px] uppercase font-semibold text-muted-foreground block">
                       Orçamento
                     </span>
@@ -247,7 +247,7 @@ function ProjectsPage() {
                   </div>
 
                   {/* Arrow Icon */}
-                  <div className="flex size-8 items-center justify-center rounded-full bg-secondary text-muted-foreground group-hover:bg-accent group-hover:text-accent-foreground transition-all">
+                  <div className="hidden sm:flex size-8 items-center justify-center rounded-full bg-secondary text-muted-foreground group-hover:bg-accent group-hover:text-accent-foreground transition-all">
                     <ArrowUpRight className="size-4" />
                   </div>
                 </div>

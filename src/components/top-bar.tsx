@@ -1,7 +1,6 @@
 import { useState, useMemo } from "react";
 import { Link } from "@tanstack/react-router";
 import {
-  Bell,
   CalendarPlus,
   CheckCircle2,
   Clock,
@@ -32,7 +31,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 
 const PERIODS = ["Hoje", "7 dias", "Este mês", "Este ano"];
@@ -49,12 +47,7 @@ export function TopBar() {
     toggleTheme,
   } = useUI();
   const { userDisplayName, userEmail, userInitials, signOut } = useAuth();
-
   const { data, toggleTaskDone } = useStore();
-  const { overdueTasks, overdueInvoices } = useMetrics();
-  const [notifOpen, setNotifOpen] = useState(false);
-
-  const unreadCount = overdueTasks.length + overdueInvoices.length + 2;
 
   // Detect OS for shortcut hint
   const isMac = useMemo(() => {
@@ -83,16 +76,17 @@ export function TopBar() {
       </div>
 
       {/* Center: Global Search Trigger Pill */}
-      <div className="flex max-w-md flex-1 justify-center px-3">
+      <div className="flex max-w-md flex-1 justify-center px-2 sm:px-3">
         <button
           type="button"
           onClick={() => setSearchOpen(true)}
           aria-label="Abrir busca global (Ctrl+K ou Cmd+K)"
-          className="group flex h-9 w-full max-w-sm items-center justify-between rounded-full border border-border bg-card px-3.5 text-xs text-muted-foreground transition-all duration-200 hover:border-border-strong hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="group flex h-9 w-full max-w-sm items-center justify-between rounded-full border border-border bg-card px-2.5 sm:px-3.5 text-xs text-muted-foreground transition-all duration-200 hover:border-border-strong hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <span className="flex items-center gap-2">
-            <Search className="size-3.5 text-muted-foreground group-hover:text-foreground transition-colors" />
-            <span className="truncate">Buscar projetos, tarefas, clientes…</span>
+          <span className="flex items-center gap-2 truncate">
+            <Search className="size-3.5 shrink-0 text-muted-foreground group-hover:text-foreground transition-colors" />
+            <span className="hidden xs:inline truncate">Buscar projetos, tarefas, clientes…</span>
+            <span className="xs:hidden truncate">Buscar…</span>
           </span>
           <kbd className="pointer-events-none hidden select-none items-center gap-0.5 rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground sm:inline-flex">
             <span>{isMac ? "⌘" : "Ctrl"}</span>K
@@ -211,111 +205,6 @@ export function TopBar() {
             <Moon className="size-3.5 text-accent transition-transform duration-200 hover:-rotate-12" />
           )}
         </button>
-
-        {/* Notifications Popover */}
-        <Popover open={notifOpen} onOpenChange={setNotifOpen}>
-          <PopoverTrigger asChild>
-            <button
-              className="relative flex size-8 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label="Abrir notificações"
-            >
-              <Bell className="size-3.5" />
-              {unreadCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 flex size-2.5">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-danger opacity-75" />
-                  <span className="relative inline-flex size-2.5 rounded-full bg-danger" />
-                </span>
-              )}
-            </button>
-          </PopoverTrigger>
-          <PopoverContent
-            align="end"
-            className="w-80 rounded-2xl p-0 shadow-lift overflow-hidden border-border"
-          >
-            <div className="flex items-center justify-between border-b border-border bg-surface-muted/50 px-4 py-3">
-              <div>
-                <p className="text-xs font-semibold">Notificações</p>
-                <p className="text-[11px] text-muted-foreground">
-                  {unreadCount} itens precisam de atenção
-                </p>
-              </div>
-              <button
-                onClick={() => setNotifOpen(false)}
-                className="rounded-full p-1 text-muted-foreground hover:bg-secondary hover:text-foreground"
-              >
-                <X className="size-3.5" />
-              </button>
-            </div>
-
-            <div className="max-h-80 overflow-y-auto divide-y divide-border">
-              {overdueTasks.map((t) => (
-                <div
-                  key={t.id}
-                  className="flex items-start gap-2.5 p-3 hover:bg-surface-muted/40 transition-colors"
-                >
-                  <AlertTriangle className="mt-0.5 size-4 shrink-0 text-danger" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-medium text-foreground">{t.title}</p>
-                    <p className="text-[10px] text-danger">Atrasada desde {t.dueDate}</p>
-                    <div className="mt-1.5 flex items-center gap-2">
-                      <button
-                        onClick={() => {
-                          toggleTaskDone(t.id);
-                          setNotifOpen(false);
-                        }}
-                        className="text-[10px] font-semibold text-accent hover:underline"
-                      >
-                        Concluir
-                      </button>
-                      <button
-                        onClick={() => {
-                          openTask(t.id);
-                          setNotifOpen(false);
-                        }}
-                        className="text-[10px] text-muted-foreground hover:underline"
-                      >
-                        Ver detalhes
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-
-              {overdueInvoices.map((inv) => (
-                <div
-                  key={inv.id}
-                  className="flex items-start gap-2.5 p-3 hover:bg-surface-muted/40 transition-colors"
-                >
-                  <Receipt className="mt-0.5 size-4 shrink-0 text-warning" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-medium text-foreground">
-                      {inv.description}
-                    </p>
-                    <p className="text-[10px] text-warning font-semibold">
-                      {brl(inv.amount)} aguardando pagamento
-                    </p>
-                  </div>
-                </div>
-              ))}
-
-              {data.activity.slice(0, 3).map((act) => (
-                <div
-                  key={act.id}
-                  className="flex items-start gap-2.5 p-3 hover:bg-surface-muted/40 transition-colors"
-                >
-                  <Clock className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs text-foreground">
-                      <span className="font-medium">{act.actor}</span> {act.action}{" "}
-                      <span className="font-semibold">{act.target}</span>
-                    </p>
-                    <p className="text-[10px] text-muted-foreground">{timeAgo(act.createdAt)}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </PopoverContent>
-        </Popover>
 
         {/* Profile & Account Dropdown */}
         <DropdownMenu>
