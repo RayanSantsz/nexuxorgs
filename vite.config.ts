@@ -12,7 +12,7 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
-  ...(process.env["VERCEL"] || process.env["NITRO_PRESET"] === "vercel"
+  ...(process.env["VERCEL"] || process.env["VERCEL_ENV"] || process.env["NITRO_PRESET"] === "vercel"
     ? {
         nitro: {
           preset: "vercel",
