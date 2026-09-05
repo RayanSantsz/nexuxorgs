@@ -50,7 +50,7 @@ export function TopBar() {
     effectiveTheme,
     toggleTheme,
   } = useUI();
-  const { userDisplayName, userEmail, userInitials, signOut } = useAuth();
+  const { userDisplayName, userEmail, userInitials, userAvatarUrl, signOut } = useAuth();
   const { data, toggleTaskDone } = useStore();
   const { canInstall, isInstalled, isOnline } = usePWA();
   const [installDialogOpen, setInstallDialogOpen] = useState(false);
@@ -77,7 +77,9 @@ export function TopBar() {
           <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
             Espaço de Trabalho
           </p>
-          <p className="text-sm font-semibold tracking-tight text-foreground">Nexus Business OS</p>
+          <p className="text-sm font-semibold tracking-tight text-foreground">
+            Nexus Sistema de Gerenciamento
+          </p>
         </div>
       </div>
 
@@ -213,8 +215,8 @@ export function TopBar() {
           <button
             type="button"
             onClick={() => setInstallDialogOpen(true)}
-            title="Instalar Nexus Business OS como Aplicativo"
-            aria-label="Instalar Nexus Business OS como Aplicativo"
+            title="Instalar Nexus Sistema de Gerenciamento como Aplicativo"
+            aria-label="Instalar Nexus Sistema de Gerenciamento como Aplicativo"
             className="flex h-8 items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 text-xs font-semibold text-primary transition-all duration-200 hover:bg-primary/20 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Download className="size-3.5" />
@@ -242,11 +244,21 @@ export function TopBar() {
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-bold text-accent transition-all hover:scale-105 hover:ring-2 hover:ring-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-accent-soft text-xs font-bold text-accent transition-all hover:scale-105 hover:ring-2 hover:ring-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ring-1 ring-border"
               title={`${userDisplayName} (${userEmail})`}
               aria-label={`Menu do usuário: ${userDisplayName}`}
             >
-              {userInitials}
+              <img
+                src={userAvatarUrl}
+                alt={userDisplayName}
+                className="size-full object-cover"
+                onError={(e) => {
+                  (e.currentTarget as HTMLElement).style.display = "none";
+                }}
+              />
+              <span className="absolute inset-0 -z-10 flex items-center justify-center">
+                {userInitials}
+              </span>
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56 rounded-2xl p-1.5 shadow-lift">

@@ -39,6 +39,7 @@ export interface AuthContextType {
   userDisplayName: string;
   userEmail: string;
   userInitials: string;
+  userAvatarUrl: string;
   isConfigured: boolean;
   isLocalSession: boolean;
 }
@@ -436,6 +437,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return userDisplayName.slice(0, 2).toUpperCase();
   }, [userDisplayName]);
 
+  const userAvatarUrl = useMemo(() => {
+    const meta = user?.user_metadata as Record<string, unknown> | undefined;
+    const metaAvatar = meta?.["avatar_url"] || meta?.["picture"];
+    if (typeof metaAvatar === "string" && metaAvatar.trim()) {
+      return metaAvatar.trim();
+    }
+    // Default to the user's authentic Gmail photo
+    return "/avatars/user-avatar.jpg";
+  }, [user]);
+
   return (
     <AuthContext.Provider
       value={{
@@ -450,6 +461,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         userDisplayName,
         userEmail,
         userInitials,
+        userAvatarUrl,
         isConfigured: isSupabaseConfigured,
         isLocalSession,
       }}

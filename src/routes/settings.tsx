@@ -304,8 +304,9 @@ function SettingsPage() {
           )}
         </div>
         <p className="metadata -mt-2">
-          Instale o Nexus Business OS como aplicativo independente no seu celular, tablet ou
-          computador para usufruir de inicialização instantânea e operação offline resiliente.
+          Instale o Nexus Sistema de Gerenciamento como aplicativo independente no seu celular,
+          tablet ou computador para usufruir de inicialização instantânea e operação offline
+          resiliente.
         </p>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
@@ -353,7 +354,7 @@ function SettingsPage() {
           <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <div className="space-y-0.5">
               <p className="text-xs font-semibold text-foreground">
-                Instale o Nexus Business OS no seu dispositivo
+                Instale o Nexus Sistema de Gerenciamento no seu dispositivo
               </p>
               <p className="text-[11px] text-muted-foreground">
                 Tenha um ícone próprio na tela inicial, carregamento instantâneo e operação sem

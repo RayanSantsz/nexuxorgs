@@ -1,8 +1,8 @@
 {
   "$schema": "https://json.schemastore.org/web-manifest-combined.json",
-  "name": "Nexus Business OS",
+  "name": "Nexus Sistema de Gerenciamento",
   "short_name": "Nexus OS",
-  "description": "Sistema operacional profissional de gestão de projetos, tarefas, finanças e operações.",
+  "description": "Sistema de gerenciamento profissional de projetos, tarefas, finanças e operações.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

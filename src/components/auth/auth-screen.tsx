@@ -134,7 +134,7 @@ export function AuthScreen() {
             <ShieldCheck className="size-6 text-accent" />
           </div>
           <h1 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
-            Nexus Business OS
+            Nexus Sistema de Gerenciamento
           </h1>
           <div className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-0.5 text-[11px] font-medium text-foreground">

@@ -102,7 +102,7 @@ export function PWAProvider({ children }: { children: ReactNode }) {
       setCanInstall(false);
       setIsInstalled(true);
       setDeferredPrompt(null);
-      toast.success("Nexus Business OS instalado com sucesso no seu dispositivo!");
+      toast.success("Nexus Sistema de Gerenciamento instalado com sucesso no seu dispositivo!");
     };
 
     window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);

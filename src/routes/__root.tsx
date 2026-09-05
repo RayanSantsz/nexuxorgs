@@ -84,16 +84,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Nexus Business OS" },
+      { title: "Nexus Sistema de Gerenciamento" },
       {
         name: "description",
-        content: "Sistema operacional minimalista de gestão para profissionais independentes.",
+        content: "Sistema de gerenciamento minimalista de gestão para profissionais independentes.",
       },
       { name: "author", content: "Nexus OS" },
-      { property: "og:title", content: "Nexus Business OS" },
+      { property: "og:title", content: "Nexus Sistema de Gerenciamento" },
       {
         property: "og:description",
-        content: "Sistema operacional minimalista de gestão para profissionais independentes.",
+        content: "Sistema de gerenciamento minimalista de gestão para profissionais independentes.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -102,7 +102,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
       { name: "apple-mobile-web-app-title", content: "Nexus OS" },
-      { name: "application-name", content: "Nexus Business OS" },
+      { name: "application-name", content: "Nexus Sistema de Gerenciamento" },
       { name: "msapplication-TileColor", content: "#090d16" },
     ],
     links: [

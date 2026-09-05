@@ -161,9 +161,23 @@ export function AvatarStack({ members }: { members: string[] }) {
       {members.slice(0, 3).map((m) => (
         <span
           key={m}
-          className="inline-flex size-6 items-center justify-center rounded-full border border-card bg-secondary text-[10px] font-semibold text-secondary-foreground"
+          className="relative inline-flex size-6 items-center justify-center overflow-hidden rounded-full border border-card bg-secondary text-[10px] font-semibold text-secondary-foreground"
         >
-          {m}
+          {m === "RS" ? (
+            <img
+              src="/avatars/user-avatar.jpg"
+              alt="RS"
+              className="size-full object-cover"
+              onError={(e) => {
+                (e.currentTarget as HTMLElement).style.display = "none";
+              }}
+            />
+          ) : null}
+          <span
+            className={m === "RS" ? "absolute inset-0 -z-10 flex items-center justify-center" : ""}
+          >
+            {m}
+          </span>
         </span>
       ))}
       {members.length > 3 ? (

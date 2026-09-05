@@ -84,7 +84,7 @@ export function AppSidebar({ onNavigate }: { onNavigate?: () => void }) {
         {expanded ? (
           <div className="min-w-0">
             <p className="truncate text-[14px] font-semibold tracking-tight">Nexus</p>
-            <p className="metadata truncate">Business OS</p>
+            <p className="metadata truncate">Sistema de Gerenciamento</p>
           </div>
         ) : null}
       </div>
@@ -128,8 +128,16 @@ export function AppSidebar({ onNavigate }: { onNavigate?: () => void }) {
             !expanded && "justify-center px-0",
           )}
         >
-          <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[11px] font-semibold text-accent">
-            RS
+          <span className="relative inline-flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-accent-soft text-[11px] font-semibold text-accent ring-1 ring-border">
+            <img
+              src="/avatars/user-avatar.jpg"
+              alt="Rayan Santos"
+              className="size-full object-cover"
+              onError={(e) => {
+                (e.currentTarget as HTMLElement).style.display = "none";
+              }}
+            />
+            <span className="absolute inset-0 -z-10 flex items-center justify-center">RS</span>
           </span>
           {expanded ? (
             <span className="min-w-0">

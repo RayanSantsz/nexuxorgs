@@ -14,7 +14,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
             <ShieldCheck className="size-7 text-accent" />
           </div>
           <div className="text-center space-y-1">
-            <h2 className="text-lg font-bold tracking-tight">Nexus Business OS</h2>
+            <h2 className="text-lg font-bold tracking-tight">Nexus Sistema de Gerenciamento</h2>
             <p className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
               <Loader2 className="size-3.5 animate-spin text-accent" />
               Verificando credenciais de acesso seguro...

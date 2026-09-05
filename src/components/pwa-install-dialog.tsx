@@ -50,7 +50,7 @@ export function PWAInstallDialog({ open, onOpenChange }: PWAInstallDialogProps) 
             </div>
             <div>
               <DialogTitle className="text-lg font-bold tracking-tight text-foreground">
-                Nexus Business OS
+                Nexus Sistema de Gerenciamento
               </DialogTitle>
               <DialogDescription className="text-xs text-muted-foreground">
                 Instale como aplicativo nativo no seu dispositivo
@@ -66,8 +66,8 @@ export function PWAInstallDialog({ open, onOpenChange }: PWAInstallDialogProps) 
               Aplicativo Já Instalado
             </div>
             <p className="text-muted-foreground text-[11px] leading-relaxed">
-              O Nexus Business OS já está configurado e pronto na sua tela inicial ou barra de
-              tarefas com suporte a uso offline integral.
+              O Nexus Sistema de Gerenciamento já está configurado e pronto na sua tela inicial ou
+              barra de tarefas com suporte a uso offline integral.
             </p>
           </div>
         ) : isIOS ? (
@@ -170,7 +170,7 @@ export function PWAInstallDialog({ open, onOpenChange }: PWAInstallDialogProps) 
             {!canInstall && (
               <p className="text-center text-[10px] text-muted-foreground">
                 Se o botão não disparar, use o menu do navegador (⋮ ou ⚙️) e selecione "Instalar
-                Nexus Business OS".
+                Nexus Sistema de Gerenciamento".
               </p>
             )}
           </div>

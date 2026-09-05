@@ -12,7 +12,7 @@ export const Route = createFileRoute("/profile")({
 function ProfilePage() {
   const { data } = useStore();
   const { revenue, activeProjects } = useMetrics();
-  const { user, userDisplayName, userEmail, userInitials, signOut } = useAuth();
+  const { user, userDisplayName, userEmail, userInitials, userAvatarUrl, signOut } = useAuth();
 
   const completedTasks = data.tasks.filter((t) => t.status === "done").length;
 
@@ -43,8 +43,18 @@ function ProfilePage() {
       {/* Profile Card */}
       <div className="surface-card p-6 md:p-8">
         <div className="flex flex-col sm:flex-row sm:items-center gap-6">
-          <div className="flex size-20 items-center justify-center rounded-3xl bg-ink text-2xl font-extrabold text-ink-foreground shadow-sm">
-            {userInitials}
+          <div className="relative flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-3xl bg-ink text-2xl font-extrabold text-ink-foreground shadow-md ring-2 ring-border">
+            <img
+              src={userAvatarUrl}
+              alt={userDisplayName}
+              className="size-full object-cover"
+              onError={(e) => {
+                (e.currentTarget as HTMLElement).style.display = "none";
+              }}
+            />
+            <span className="absolute inset-0 -z-10 flex items-center justify-center">
+              {userInitials}
+            </span>
           </div>
 
           <div className="space-y-1 flex-1">

@@ -1,5 +1,5 @@
 /**
- * Nexus Business OS - Progressive Web App Service Worker
+ * Nexus Sistema de Gerenciamento - Progressive Web App Service Worker
  * Version: 1.0.0
  */
 
@@ -10,6 +10,7 @@ const PRECACHE_ASSETS = [
   "/manifest.webmanifest",
   "/manifest.json",
   "/favicon.ico",
+  "/avatars/user-avatar.jpg",
   "/icons/icon.svg",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
