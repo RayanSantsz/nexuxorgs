@@ -15,7 +15,7 @@ import {
 import { useStore, useMetrics } from "@/lib/store";
 import { useUI } from "@/components/ui-context";
 import { brl, shortDate } from "@/lib/format";
-import { Pill, txStatusMeta } from "@/components/kit";
+import { Pill, txStatusMeta, EmptyState } from "@/components/kit";
 import type { TxType, TxStatus } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 
@@ -180,9 +180,13 @@ function FinancePage() {
         </div>
 
         {outstandingInvoices.length === 0 ? (
-          <p className="text-xs text-muted-foreground italic py-4">
-            Nenhum valor pendente a receber!
-          </p>
+          <div className="py-8 text-center text-xs text-muted-foreground border border-dashed border-border rounded-2xl">
+            <CheckCircle2 className="size-6 text-success mx-auto mb-2" />
+            <p className="font-semibold text-foreground">Nenhuma fatura em aberto</p>
+            <p className="text-[11px] mt-0.5">
+              Todas as cobranças e faturas de clientes estão liquidadas.
+            </p>
+          </div>
         ) : (
           <div className="divide-y divide-border">
             {outstandingInvoices.map((inv) => {
@@ -218,7 +222,7 @@ function FinancePage() {
                     </span>
                     <button
                       onClick={() => markTransactionPaid(inv.id)}
-                      className="rounded-full bg-secondary hover:bg-success hover:text-white px-3 py-1.5 text-xs font-semibold text-foreground transition-colors"
+                      className="rounded-full bg-secondary hover:bg-success hover:text-white px-3 py-1.5 text-xs font-semibold text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       Marcar como Pago
                     </button>
@@ -232,88 +236,119 @@ function FinancePage() {
 
       {/* SECTION 3: TRANSACTIONS LEDGER TABLE */}
       <div className="surface-card p-6 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold tracking-tight">Livro-Caixa de Transações</h2>
             <p className="metadata">Registro contábil de todas as receitas e despesas</p>
           </div>
 
-          {/* Type filters */}
-          <div className="flex items-center gap-1 overflow-x-auto rounded-2xl bg-surface-muted p-1">
-            {(
-              [
-                { id: "all", label: "Todas" },
-                { id: "income", label: "Receitas" },
-                { id: "expense", label: "Despesas" },
-                { id: "pending", label: "Pendentes" },
-                { id: "overdue", label: "Atrasadas" },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setFilterType(tab.id)}
-                className={`rounded-xl px-3 py-1 text-xs font-medium transition-all ${
-                  filterType === tab.id
-                    ? "bg-card text-foreground shadow-sm font-semibold"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Search */}
+            <div className="relative w-full sm:w-56">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Buscar lançamentos…"
+                aria-label="Buscar lançamentos no livro-caixa por descrição, categoria ou cliente"
+                className="h-8 w-full rounded-full border border-border bg-card pl-9 pr-3 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+            </div>
+
+            {/* Type filters */}
+            <div className="flex items-center gap-1 overflow-x-auto rounded-2xl bg-surface-muted p-1">
+              {(
+                [
+                  { id: "all", label: "Todas" },
+                  { id: "income", label: "Receitas" },
+                  { id: "expense", label: "Despesas" },
+                  { id: "pending", label: "Pendentes" },
+                  { id: "overdue", label: "Atrasadas" },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setFilterType(tab.id)}
+                  className={`rounded-xl px-3 py-1 text-xs font-medium transition-all ${
+                    filterType === tab.id
+                      ? "bg-card text-foreground shadow-sm font-semibold"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
         {/* Ledger Table */}
-        <div className="divide-y divide-border">
-          {filteredTransactions.map((tx) => {
-            const client = tx.clientId ? clientMap.get(tx.clientId) : null;
-            const meta = txStatusMeta[tx.status];
-
-            return (
-              <div
-                key={tx.id}
-                className="flex items-center justify-between gap-4 py-3.5 text-xs hover:bg-secondary/40 px-2 rounded-xl transition-colors"
+        {filteredTransactions.length === 0 ? (
+          <EmptyState
+            title="Nenhum lançamento encontrado"
+            description="Nenhuma transação financeira corresponde ao filtro ou termo buscado."
+            action={
+              <Button
+                size="sm"
+                onClick={() => openCreate("transaction")}
+                className="rounded-full bg-ink px-4 text-xs font-semibold text-ink-foreground"
               >
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <p className="font-semibold text-foreground truncate">{tx.description}</p>
-                    <span className="rounded-md border border-border bg-surface-muted px-1.5 py-0.2 text-[10px] text-muted-foreground">
-                      {tx.category}
-                    </span>
+                <Plus className="size-3.5 mr-1" /> Nova Transação
+              </Button>
+            }
+          />
+        ) : (
+          <div className="divide-y divide-border">
+            {filteredTransactions.map((tx) => {
+              const client = tx.clientId ? clientMap.get(tx.clientId) : null;
+              const meta = txStatusMeta[tx.status];
+
+              return (
+                <div
+                  key={tx.id}
+                  className="flex items-center justify-between gap-4 py-3.5 text-xs hover:bg-secondary/40 px-2 rounded-xl transition-colors"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <p className="font-semibold text-foreground truncate">{tx.description}</p>
+                      <span className="rounded-md border border-border bg-surface-muted px-1.5 py-0.2 text-[10px] text-muted-foreground">
+                        {tx.category}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                      {client ? client.company : "Operação Geral"} • {shortDate(tx.date)}
+                    </p>
                   </div>
-                  <p className="text-[11px] text-muted-foreground mt-0.5">
-                    {client ? client.company : "Operação Geral"} • {shortDate(tx.date)}
-                  </p>
-                </div>
 
-                <div className="flex items-center gap-4 shrink-0">
-                  <span
-                    className={`font-bold numeric text-sm ${
-                      tx.type === "income" ? "text-success" : "text-foreground"
-                    }`}
-                  >
-                    {tx.type === "income" ? "+" : "-"}
-                    {brl(tx.amount)}
-                  </span>
-
-                  <Pill tone={meta.tone} dot className="text-[10px]">
-                    {meta.label}
-                  </Pill>
-
-                  {tx.status !== "paid" && (
-                    <button
-                      onClick={() => markTransactionPaid(tx.id)}
-                      className="rounded-lg border border-border bg-secondary px-2 py-1 text-[10px] font-semibold text-foreground hover:bg-card"
+                  <div className="flex items-center gap-4 shrink-0">
+                    <span
+                      className={`font-bold numeric text-sm ${
+                        tx.type === "income" ? "text-success" : "text-foreground"
+                      }`}
                     >
-                      Pagar
-                    </button>
-                  )}
+                      {tx.type === "income" ? "+" : "-"}
+                      {brl(tx.amount)}
+                    </span>
+
+                    <Pill tone={meta.tone} dot className="text-[10px]">
+                      {meta.label}
+                    </Pill>
+
+                    {tx.status !== "paid" && (
+                      <button
+                        onClick={() => markTransactionPaid(tx.id)}
+                        className="rounded-lg border border-border bg-secondary px-2.5 py-1 text-[10px] font-semibold text-foreground hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        Pagar
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

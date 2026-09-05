@@ -83,7 +83,11 @@ function ProfilePage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-muted-foreground">
               <div>
                 <span className="font-medium text-foreground">ID do Usuário (UUID):</span>{" "}
-                <span className="font-mono text-[10px]">{user.id}</span>
+                <span className="font-mono text-[10px]">
+                  {user.id.length > 12
+                    ? `${user.id.slice(0, 8)}••••••••${user.id.slice(-4)}`
+                    : user.id}
+                </span>
               </div>
               <div>
                 <span className="font-medium text-foreground">Provedor de Login:</span>{" "}

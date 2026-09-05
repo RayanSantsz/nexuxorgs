@@ -149,20 +149,26 @@ function AgendaPage() {
       <div className="surface-card p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <button
+            type="button"
             onClick={() => handleNav("prev")}
-            className="flex size-8 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground hover:text-foreground hover:bg-secondary"
+            aria-label="Período anterior"
+            className="flex size-8 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <ChevronLeft className="size-4" />
           </button>
           <button
+            type="button"
             onClick={() => handleNav("today")}
-            className="h-8 rounded-xl border border-border bg-card px-3 text-xs font-semibold text-foreground hover:bg-secondary"
+            aria-label="Ir para hoje"
+            className="h-8 rounded-xl border border-border bg-card px-3 text-xs font-semibold text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Hoje
           </button>
           <button
+            type="button"
             onClick={() => handleNav("next")}
-            className="flex size-8 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground hover:text-foreground hover:bg-secondary"
+            aria-label="Próximo período"
+            className="flex size-8 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <ChevronRight className="size-4" />
           </button>

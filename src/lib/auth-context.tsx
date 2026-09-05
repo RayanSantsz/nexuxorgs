@@ -45,6 +45,18 @@ export interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
+async function hashPassword(password: string): Promise<string> {
+  if (typeof crypto !== "undefined" && crypto.subtle) {
+    const encoder = new TextEncoder();
+    const data = encoder.encode(`nexus_salt_v1_${password}`);
+    const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+    return Array.from(new Uint8Array(hashBuffer))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+  }
+  return btoa(`nexus_hash_${password}`);
+}
+
 function translateAuthError(message: string): { translated: string; isNetwork: boolean } {
   const lower = message.toLowerCase();
   if (lower.includes("invalid login credentials")) {
@@ -272,11 +284,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   ): Promise<{ error: string | null }> => {
     try {
       const trimmedEmail = email.trim().toLowerCase();
+      const passwordHash = await hashPassword(password);
       const localAccount: LocalAccount = {
         id: `local-usr-${Date.now()}`,
         email: trimmedEmail,
         fullName: fullName.trim(),
-        passwordHash: btoa(password), // Criptografia simples em base64 para armazenamento offline
+        passwordHash,
         createdAt: new Date().toISOString(),
       };
 
@@ -317,7 +330,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return { error: "Nenhuma conta local encontrada com este e-mail. Crie uma nova conta." };
         }
 
-        if (found.passwordHash !== btoa(password)) {
+        const inputHash = await hashPassword(password);
+        if (found.passwordHash !== inputHash) {
           return { error: "Senha incorreta para a conta local." };
         }
 

@@ -193,13 +193,27 @@ export function CashflowChart() {
               Receitas vs Despesas
             </span>
           </div>
-          <div className="mt-1 flex items-baseline gap-3">
+          <div className="mt-1 flex flex-wrap items-baseline gap-3">
             <span className="numeric text-2xl font-bold tracking-tight text-foreground">
               {brl(activePoint.income)}
             </span>
-            <span className="text-xs font-medium text-success">
-              Líquido: +{brl(activePoint.income - activePoint.expenses)}
+            <span className="text-xs text-muted-foreground">
+              Despesas:{" "}
+              <span className="font-semibold text-foreground">{brl(activePoint.expenses)}</span>
             </span>
+            <span
+              className={`text-xs font-semibold ${
+                activePoint.income >= activePoint.expenses ? "text-success" : "text-danger"
+              }`}
+            >
+              Líquido: {activePoint.income >= activePoint.expenses ? "+" : ""}
+              {brl(activePoint.income - activePoint.expenses)}
+            </span>
+            {activePoint.label && (
+              <span className="rounded-md bg-surface-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                {activePoint.label}
+              </span>
+            )}
           </div>
         </div>
 
@@ -208,13 +222,15 @@ export function CashflowChart() {
           {(["1W", "1M", "3M", "6M", "1Y"] as PeriodOption[]).map((p) => (
             <button
               key={p}
+              type="button"
               onClick={() => {
                 setPeriod(p);
                 setHoveredIdx(null);
               }}
-              className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition-all ${
+              aria-label={`Filtrar gráfico por período ${p}`}
+              className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${
                 period === p
-                  ? "bg-card text-foreground shadow-sm"
+                  ? "bg-card text-foreground shadow-sm font-semibold"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >

@@ -99,8 +99,10 @@ export function TaskDrawer() {
               {isDone ? "Reabrir Tarefa" : "Concluir Tarefa"}
             </button>
             <button
+              type="button"
               onClick={() => openTask(null)}
-              className="rounded-full p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground"
+              aria-label="Fechar gaveta"
+              className="rounded-full p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <X className="size-4" />
             </button>
@@ -217,8 +219,9 @@ export function TaskDrawer() {
               rows={3}
               value={task.description || ""}
               onChange={(e) => updateTask(task.id, { description: e.target.value })}
-              placeholder="Adicione detalhes, especificações técnicas, notas..."
-              className="w-full rounded-2xl border border-border bg-card p-3 text-xs leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+              placeholder="Adicione detalhes, especificações técnicas, notas…"
+              aria-label="Descrição da tarefa"
+              className="w-full rounded-2xl border border-border bg-card p-3 text-xs leading-relaxed text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </div>
 
@@ -241,6 +244,7 @@ export function TaskDrawer() {
                     type="checkbox"
                     checked={item.done}
                     onChange={() => {}}
+                    aria-label={`Item do checklist: ${item.label}`}
                     className="size-4 rounded accent-accent cursor-pointer"
                   />
                   <span
@@ -260,8 +264,9 @@ export function TaskDrawer() {
                   type="text"
                   value={newChecklistText}
                   onChange={(e) => setNewChecklistText(e.target.value)}
-                  placeholder="Adicionar item..."
-                  className="flex-1 rounded-xl border border-border bg-card px-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
+                  placeholder="Adicionar item…"
+                  aria-label="Texto do novo item do checklist"
+                  className="flex-1 rounded-xl border border-border bg-card px-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 />
                 <Button
                   type="submit"
@@ -307,12 +312,14 @@ export function TaskDrawer() {
                 type="text"
                 value={commentText}
                 onChange={(e) => setCommentText(e.target.value)}
-                placeholder="Escreva um comentário..."
-                className="flex-1 rounded-xl border border-border bg-card px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                placeholder="Escreva um comentário…"
+                aria-label="Escrever um comentário na tarefa"
+                className="flex-1 rounded-xl border border-border bg-card px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
               <Button
                 type="submit"
                 size="sm"
+                aria-label="Enviar comentário"
                 className="rounded-xl h-8 px-3 bg-ink text-ink-foreground"
               >
                 <Send className="size-3" />

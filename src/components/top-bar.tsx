@@ -8,9 +8,11 @@ import {
   FolderPlus,
   Globe,
   Menu,
+  Moon,
   Plus,
   Receipt,
   Search,
+  Sun,
   UserPlus,
   AlertTriangle,
   X,
@@ -36,7 +38,16 @@ import { Button } from "@/components/ui/button";
 const PERIODS = ["Hoje", "7 dias", "Este mês", "Este ano"];
 
 export function TopBar() {
-  const { setSearchOpen, openCreate, setMobileNavOpen, period, setPeriod, openTask } = useUI();
+  const {
+    setSearchOpen,
+    openCreate,
+    setMobileNavOpen,
+    period,
+    setPeriod,
+    openTask,
+    effectiveTheme,
+    toggleTheme,
+  } = useUI();
   const { userDisplayName, userEmail, userInitials, signOut } = useAuth();
 
   const { data, toggleTaskDone } = useStore();
@@ -76,11 +87,12 @@ export function TopBar() {
         <button
           type="button"
           onClick={() => setSearchOpen(true)}
-          className="group flex h-9 w-full max-w-sm items-center justify-between rounded-full border border-border bg-card px-3.5 text-xs text-muted-foreground transition-all duration-200 hover:border-border-strong hover:bg-surface-muted hover:text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+          aria-label="Abrir busca global (Ctrl+K ou Cmd+K)"
+          className="group flex h-9 w-full max-w-sm items-center justify-between rounded-full border border-border bg-card px-3.5 text-xs text-muted-foreground transition-all duration-200 hover:border-border-strong hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span className="flex items-center gap-2">
             <Search className="size-3.5 text-muted-foreground group-hover:text-foreground transition-colors" />
-            <span className="truncate">Buscar projetos, tarefas, clientes...</span>
+            <span className="truncate">Buscar projetos, tarefas, clientes…</span>
           </span>
           <kbd className="pointer-events-none hidden select-none items-center gap-0.5 rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground sm:inline-flex">
             <span>{isMac ? "⌘" : "Ctrl"}</span>K
@@ -185,12 +197,27 @@ export function TopBar() {
           </DropdownMenuContent>
         </DropdownMenu>
 
+        {/* Theme Mode Toggle */}
+        <button
+          type="button"
+          onClick={toggleTheme}
+          aria-label={`Alternar para tema ${effectiveTheme === "dark" ? "claro" : "escuro"}`}
+          title={`Alternar para tema ${effectiveTheme === "dark" ? "claro (warm off-white)" : "escuro (obsidian)"}`}
+          className="relative flex size-8 items-center justify-center rounded-full border border-border bg-card text-foreground transition-all duration-200 hover:bg-secondary hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {effectiveTheme === "dark" ? (
+            <Sun className="size-3.5 text-warning transition-transform duration-200 hover:rotate-45" />
+          ) : (
+            <Moon className="size-3.5 text-accent transition-transform duration-200 hover:-rotate-12" />
+          )}
+        </button>
+
         {/* Notifications Popover */}
         <Popover open={notifOpen} onOpenChange={setNotifOpen}>
           <PopoverTrigger asChild>
             <button
-              className="relative flex size-8 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-secondary focus:outline-none"
-              aria-label="Notificações"
+              className="relative flex size-8 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label="Abrir notificações"
             >
               <Bell className="size-3.5" />
               {unreadCount > 0 && (
@@ -295,8 +322,9 @@ export function TopBar() {
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-bold text-accent transition-all hover:scale-105 hover:ring-2 hover:ring-accent/40 focus:outline-none"
+              className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-bold text-accent transition-all hover:scale-105 hover:ring-2 hover:ring-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               title={`${userDisplayName} (${userEmail})`}
+              aria-label={`Menu do usuário: ${userDisplayName}`}
             >
               {userInitials}
             </button>

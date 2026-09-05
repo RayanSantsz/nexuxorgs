@@ -11,10 +11,6 @@ import type {
   ActivityEntry,
 } from "./types";
 
-const DEFAULT_SUPABASE_URL = "https://qpmywfhcusbiqcpvkxem.supabase.co";
-const DEFAULT_SUPABASE_KEY =
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFwbXl3ZmhjdXNiaXFjcHZreGVtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg2MjY4ODcsImV4cCI6MjEwNDIwMjg4N30._Es4sqe8o9fo_qFyU2gkoKbEhp-SC0eDfRwL3kUPbPs";
-
 function sanitizeSupabaseUrl(url: string | undefined): string | null {
   if (!url) return null;
   const trimmed = url.trim();
@@ -43,7 +39,7 @@ function sanitizeSupabaseKey(key: string | undefined): string | null {
   return trimmed;
 }
 
-// Obtenção resiliente de variáveis (Vite client + SSR + fallback seguro com credenciais reais)
+// As chaves são obtidas EXCLUSIVAMENTE de variáveis de ambiente (.env protegido / Vercel)
 export const supabaseUrl: string =
   sanitizeSupabaseUrl(
     typeof import.meta !== "undefined" && import.meta.env
@@ -53,7 +49,7 @@ export const supabaseUrl: string =
   sanitizeSupabaseUrl(
     typeof process !== "undefined" && process.env ? process.env["VITE_SUPABASE_URL"] : undefined,
   ) ||
-  DEFAULT_SUPABASE_URL;
+  "";
 
 export const supabaseAnonKey: string =
   sanitizeSupabaseKey(
@@ -66,7 +62,24 @@ export const supabaseAnonKey: string =
       ? process.env["VITE_SUPABASE_ANON_KEY"]
       : undefined,
   ) ||
-  DEFAULT_SUPABASE_KEY;
+  "";
+
+// Mascara a URL do Supabase para proteção de privacidade na UI
+export function maskSupabaseUrl(url: string): string {
+  if (!url) return "Não configurado";
+  try {
+    const parsed = new URL(url);
+    const hostParts = parsed.hostname.split(".");
+    if (hostParts.length >= 3) {
+      const projId = hostParts[0] ?? "";
+      const maskedProj = projId.length > 4 ? projId.slice(0, 3) + "•••••" : "••••";
+      return `https://${maskedProj}.supabase.co`;
+    }
+    return "https://•••••.supabase.co";
+  } catch {
+    return "Configurado com segurança";
+  }
+}
 
 export const isSupabaseConfigured = Boolean(
   supabaseUrl &&
@@ -75,13 +88,17 @@ export const isSupabaseConfigured = Boolean(
   !supabaseUrl.includes("seu-projeto"),
 );
 
-export const supabase: SupabaseClient = createClient(supabaseUrl, supabaseAnonKey, {
-  auth: {
-    persistSession: true,
-    autoRefreshToken: true,
-    detectSessionInUrl: true,
+export const supabase: SupabaseClient = createClient(
+  supabaseUrl || "https://auth.supabase.co",
+  supabaseAnonKey || "placeholder-key-not-configured",
+  {
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: true,
+    },
   },
-});
+);
 
 export interface SupabaseStatus {
   configured: boolean;

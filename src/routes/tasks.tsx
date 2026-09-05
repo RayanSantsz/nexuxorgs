@@ -16,7 +16,7 @@ import {
 import { useStore } from "@/lib/store";
 import { useUI } from "@/components/ui-context";
 import { shortDate } from "@/lib/format";
-import { PriorityDot, Pill, taskStatusMeta } from "@/components/kit";
+import { PriorityDot, Pill, taskStatusMeta, EmptyState } from "@/components/kit";
 import type { Priority, Task, TaskStatus } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 
@@ -153,8 +153,9 @@ function TasksPage() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Buscar tarefas..."
-            className="h-9 w-full rounded-full border border-border bg-card pl-9 pr-4 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+            placeholder="Buscar tarefas…"
+            aria-label="Buscar tarefas por título, descrição ou projeto"
+            className="h-9 w-full rounded-full border border-border bg-card pl-9 pr-4 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
         </div>
 
@@ -163,7 +164,8 @@ function TasksPage() {
           <select
             value={selectedProject}
             onChange={(e) => setSelectedProject(e.target.value)}
-            className="h-9 rounded-xl border border-border bg-card px-3 text-xs font-medium text-foreground focus:outline-none"
+            aria-label="Filtrar tarefas por projeto"
+            className="h-9 rounded-xl border border-border bg-card px-3 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <option value="all">Todos os Projetos</option>
             {data.projects.map((p) => (
@@ -177,7 +179,8 @@ function TasksPage() {
           <select
             value={selectedPriority}
             onChange={(e) => setSelectedPriority(e.target.value)}
-            className="h-9 rounded-xl border border-border bg-card px-3 text-xs font-medium text-foreground focus:outline-none"
+            aria-label="Filtrar tarefas por prioridade"
+            className="h-9 rounded-xl border border-border bg-card px-3 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <option value="all">Todas as Prioridades</option>
             <option value="high">Alta Prioridade</option>
@@ -273,6 +276,7 @@ function TasksPage() {
                           <button
                             onClick={() => cycleStatus(t, "prev")}
                             disabled={col.id === "backlog"}
+                            aria-label="Mover para status anterior"
                             className="p-1 text-muted-foreground hover:text-foreground disabled:opacity-20"
                             title="Mover para trás"
                           >
@@ -284,6 +288,7 @@ function TasksPage() {
                           <button
                             onClick={() => cycleStatus(t, "next")}
                             disabled={col.id === "done"}
+                            aria-label="Avançar status"
                             className="p-1 text-muted-foreground hover:text-foreground disabled:opacity-20"
                             title="Avançar status"
                           >
@@ -300,6 +305,15 @@ function TasksPage() {
                     </div>
                   )}
                 </div>
+
+                {/* Column quick add */}
+                <button
+                  type="button"
+                  onClick={() => openCreate("task")}
+                  className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-border/80 py-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:border-accent hover:bg-card hover:text-foreground"
+                >
+                  <Plus className="size-3" /> Adicionar tarefa
+                </button>
               </div>
             );
           })}
@@ -309,56 +323,73 @@ function TasksPage() {
       {/* VIEW 2: List View */}
       {viewMode === "list" && (
         <div className="surface-card p-6">
-          <div className="divide-y divide-border">
-            {filteredTasks.map((t) => {
-              const proj = projectMap.get(t.projectId);
-              const meta = taskStatusMeta[t.status];
-
-              return (
-                <div
-                  key={t.id}
-                  className="group flex items-center justify-between gap-4 py-3.5 transition-colors hover:bg-secondary/50 px-2 rounded-xl"
+          {filteredTasks.length === 0 ? (
+            <EmptyState
+              title="Nenhuma tarefa encontrada"
+              description="Nenhuma tarefa corresponde aos filtros aplicados ou à sua busca."
+              action={
+                <Button
+                  size="sm"
+                  onClick={() => openCreate("task")}
+                  className="rounded-full bg-ink px-4 text-xs font-semibold text-ink-foreground"
                 >
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
-                    <input
-                      type="checkbox"
-                      checked={t.status === "done"}
-                      onChange={() => toggleTaskDone(t.id)}
-                      className="size-4 rounded accent-accent cursor-pointer shrink-0"
-                    />
+                  <Plus className="size-3.5 mr-1" /> Criar Tarefa
+                </Button>
+              }
+            />
+          ) : (
+            <div className="divide-y divide-border">
+              {filteredTasks.map((t) => {
+                const proj = projectMap.get(t.projectId);
+                const meta = taskStatusMeta[t.status];
 
-                    <div onClick={() => openTask(t.id)} className="min-w-0 flex-1 cursor-pointer">
-                      <p
-                        className={`text-xs font-semibold ${
-                          t.status === "done"
-                            ? "line-through text-muted-foreground"
-                            : "text-foreground group-hover:text-accent"
-                        }`}
+                return (
+                  <div
+                    key={t.id}
+                    className="group flex items-center justify-between gap-4 py-3.5 transition-colors hover:bg-secondary/50 px-2 rounded-xl"
+                  >
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <input
+                        type="checkbox"
+                        checked={t.status === "done"}
+                        onChange={() => toggleTaskDone(t.id)}
+                        aria-label={`Concluir tarefa ${t.title}`}
+                        className="size-4 rounded accent-accent cursor-pointer shrink-0"
+                      />
+
+                      <div onClick={() => openTask(t.id)} className="min-w-0 flex-1 cursor-pointer">
+                        <p
+                          className={`text-xs font-semibold ${
+                            t.status === "done"
+                              ? "line-through text-muted-foreground"
+                              : "text-foreground group-hover:text-accent"
+                          }`}
+                        >
+                          {t.title}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground mt-0.5">
+                          {proj?.name} • Entrega {shortDate(t.dueDate)} • {t.checklist.length} itens
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-4 shrink-0">
+                      <PriorityDot priority={t.priority} />
+                      <Pill tone={meta.tone} dot className="text-[10px]">
+                        {meta.label}
+                      </Pill>
+                      <button
+                        onClick={() => openTask(t.id)}
+                        className="text-xs font-semibold text-accent hover:underline hidden sm:block"
                       >
-                        {t.title}
-                      </p>
-                      <p className="text-[11px] text-muted-foreground mt-0.5">
-                        {proj?.name} • Entrega {shortDate(t.dueDate)} • {t.checklist.length} itens
-                      </p>
+                        Detalhes
+                      </button>
                     </div>
                   </div>
-
-                  <div className="flex items-center gap-4 shrink-0">
-                    <PriorityDot priority={t.priority} />
-                    <Pill tone={meta.tone} dot className="text-[10px]">
-                      {meta.label}
-                    </Pill>
-                    <button
-                      onClick={() => openTask(t.id)}
-                      className="text-xs font-semibold text-accent hover:underline hidden sm:block"
-                    >
-                      Detalhes
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   Moon,
+  Sun,
+  Laptop,
   ShieldCheck,
   RefreshCw,
   Command,
@@ -15,8 +17,14 @@ import {
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useAuth } from "@/lib/auth-context";
+import { useUI } from "@/components/ui-context";
 import { Button } from "@/components/ui/button";
-import { isSupabaseConfigured, testSupabaseConnection, type SupabaseStatus } from "@/lib/supabase";
+import {
+  isSupabaseConfigured,
+  testSupabaseConnection,
+  maskSupabaseUrl,
+  type SupabaseStatus,
+} from "@/lib/supabase";
 
 export const Route = createFileRoute("/settings")({
   component: SettingsPage,
@@ -25,6 +33,7 @@ export const Route = createFileRoute("/settings")({
 function SettingsPage() {
   const { data, loadDemoData, clearAllData } = useStore();
   const { user, userDisplayName, userEmail, signOut } = useAuth();
+  const { theme, setTheme, effectiveTheme } = useUI();
   const [supabaseStatus, setSupabaseStatus] = useState<SupabaseStatus | null>(null);
   const [checkingSupabase, setCheckingSupabase] = useState(false);
 
@@ -272,7 +281,7 @@ function SettingsPage() {
               Endpoint do Projeto
             </span>
             <p className="font-mono text-[11px] text-foreground truncate">
-              {supabaseStatus?.url || "https://qpmywfhcusbiqcpvkxem.supabase.co"}
+              {supabaseStatus?.url ? maskSupabaseUrl(supabaseStatus.url) : "Configurado via .env"}
             </p>
           </div>
 
@@ -371,19 +380,98 @@ create policy "Anon full access activity" on public.activity for all to anon usi
       <div className="surface-card p-6 space-y-4">
         <div>
           <h2 className="text-base font-semibold tracking-tight">Tema de Aparência</h2>
-          <p className="metadata">Modo de exibição do sistema</p>
+          <p className="metadata">
+            Selecione entre o modo escuro editorial ou o modo claro em tons quentes de papel
+            (off-white #F6F5F2), inspirados nos produtos da QClay e Nixtio.
+          </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2.5 rounded-2xl border border-accent bg-accent-soft px-4 py-3 text-xs font-semibold text-accent ring-1 ring-accent">
-            <Moon className="size-4" /> Tema Escuro (Padrão Exclusivo)
-          </div>
-        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+          {/* Dark Mode */}
+          <button
+            type="button"
+            onClick={() => setTheme("dark")}
+            className={`flex flex-col items-start gap-2.5 rounded-2xl border p-4 text-left transition-all ${
+              theme === "dark"
+                ? "border-accent bg-accent-soft/50 ring-2 ring-accent/30 shadow-soft"
+                : "border-border bg-card hover:bg-surface-muted/40 hover:border-border-strong"
+            }`}
+          >
+            <div className="flex w-full items-center justify-between">
+              <div className="flex size-8 items-center justify-center rounded-xl bg-card border border-border text-accent">
+                <Moon className="size-4" />
+              </div>
+              {theme === "dark" && (
+                <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold text-accent-foreground">
+                  Ativo
+                </span>
+              )}
+            </div>
+            <div>
+              <p className="text-xs font-bold text-foreground">Tema Escuro</p>
+              <p className="text-[11px] text-muted-foreground mt-0.5">
+                Obsidian charcoal de alto contraste com cards suaves.
+              </p>
+            </div>
+          </button>
 
-        <p className="text-[11px] text-muted-foreground">
-          O Nexus Business OS opera exclusivamente no modo escuro editorial, proporcionando maior
-          conforto visual, elegância e foco contínuo.
-        </p>
+          {/* Light Mode */}
+          <button
+            type="button"
+            onClick={() => setTheme("light")}
+            className={`flex flex-col items-start gap-2.5 rounded-2xl border p-4 text-left transition-all ${
+              theme === "light"
+                ? "border-accent bg-accent-soft/50 ring-2 ring-accent/30 shadow-soft"
+                : "border-border bg-card hover:bg-surface-muted/40 hover:border-border-strong"
+            }`}
+          >
+            <div className="flex w-full items-center justify-between">
+              <div className="flex size-8 items-center justify-center rounded-xl bg-card border border-border text-warning">
+                <Sun className="size-4" />
+              </div>
+              {theme === "light" && (
+                <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold text-accent-foreground">
+                  Ativo
+                </span>
+              )}
+            </div>
+            <div>
+              <p className="text-xs font-bold text-foreground">Tema Claro</p>
+              <p className="text-[11px] text-muted-foreground mt-0.5">
+                Warm off-white (#F6F5F2) editorial com cards brancos nítidos.
+              </p>
+            </div>
+          </button>
+
+          {/* System Mode */}
+          <button
+            type="button"
+            onClick={() => setTheme("system")}
+            className={`flex flex-col items-start gap-2.5 rounded-2xl border p-4 text-left transition-all ${
+              theme === "system"
+                ? "border-accent bg-accent-soft/50 ring-2 ring-accent/30 shadow-soft"
+                : "border-border bg-card hover:bg-surface-muted/40 hover:border-border-strong"
+            }`}
+          >
+            <div className="flex w-full items-center justify-between">
+              <div className="flex size-8 items-center justify-center rounded-xl bg-card border border-border text-foreground">
+                <Laptop className="size-4" />
+              </div>
+              {theme === "system" && (
+                <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold text-accent-foreground">
+                  Ativo
+                </span>
+              )}
+            </div>
+            <div>
+              <p className="text-xs font-bold text-foreground">Sistema (Automático)</p>
+              <p className="text-[11px] text-muted-foreground mt-0.5">
+                Acompanha automaticamente o tema configurado no SO (
+                {effectiveTheme === "dark" ? "escuro" : "claro"}).
+              </p>
+            </div>
+          </button>
+        </div>
       </div>
 
       {/* Shortcuts Cheatsheet Card */}

@@ -125,12 +125,15 @@ export function GlobalSearchDialog() {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar projetos, tarefas, clientes, transações..."
-            className="w-full bg-transparent text-sm font-medium text-foreground placeholder:text-muted-foreground focus:outline-none"
+            placeholder="Buscar projetos, tarefas, clientes, transações…"
+            aria-label="Buscar em todo o sistema"
+            className="w-full bg-transparent text-sm font-medium text-foreground placeholder:text-muted-foreground focus-visible:outline-none"
           />
           {query ? (
             <button
+              type="button"
               onClick={() => setQuery("")}
+              aria-label="Limpar termo de busca"
               className="rounded-full p-1 text-muted-foreground hover:bg-secondary hover:text-foreground mr-1"
             >
               <X className="size-3.5" />
