@@ -18,9 +18,13 @@ import {
   LogOut,
   User as UserIcon,
   Settings as SettingsIcon,
+  Download,
+  WifiOff,
 } from "lucide-react";
 import { useUI } from "./ui-context";
 import { useAuth } from "@/lib/auth-context";
+import { usePWA } from "@/lib/pwa-context";
+import { PWAInstallDialog } from "@/components/pwa-install-dialog";
 import { useStore, useMetrics } from "@/lib/store";
 import { timeAgo, brl } from "@/lib/format";
 import {
@@ -48,6 +52,8 @@ export function TopBar() {
   } = useUI();
   const { userDisplayName, userEmail, userInitials, signOut } = useAuth();
   const { data, toggleTaskDone } = useStore();
+  const { canInstall, isInstalled, isOnline } = usePWA();
+  const [installDialogOpen, setInstallDialogOpen] = useState(false);
 
   // Detect OS for shortcut hint
   const isMac = useMemo(() => {
@@ -191,6 +197,31 @@ export function TopBar() {
           </DropdownMenuContent>
         </DropdownMenu>
 
+        {/* Offline indicator badge */}
+        {!isOnline && (
+          <div
+            title="Operando em modo offline. As alterações locais continuam seguras."
+            className="flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-500 animate-pulse"
+          >
+            <WifiOff className="size-3" />
+            <span className="hidden sm:inline">Offline</span>
+          </div>
+        )}
+
+        {/* PWA Install Button */}
+        {!isInstalled && (
+          <button
+            type="button"
+            onClick={() => setInstallDialogOpen(true)}
+            title="Instalar Nexus Business OS como Aplicativo"
+            aria-label="Instalar Nexus Business OS como Aplicativo"
+            className="flex h-8 items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 text-xs font-semibold text-primary transition-all duration-200 hover:bg-primary/20 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Download className="size-3.5" />
+            <span className="hidden sm:inline">Instalar App</span>
+          </button>
+        )}
+
         {/* Theme Mode Toggle */}
         <button
           type="button"
@@ -246,6 +277,13 @@ export function TopBar() {
                 <span>Configurações</span>
               </Link>
             </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => setInstallDialogOpen(true)}
+              className="cursor-pointer gap-2 rounded-xl py-2 text-xs font-medium"
+            >
+              <Download className="size-3.5 text-primary" />
+              <span>{isInstalled ? "Status do App (PWA)" : "Instalar Aplicativo"}</span>
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
               onClick={() => void signOut()}
@@ -256,6 +294,8 @@ export function TopBar() {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+
+        <PWAInstallDialog open={installDialogOpen} onOpenChange={setInstallDialogOpen} />
       </div>
     </header>
   );

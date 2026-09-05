@@ -1,7 +1,23 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { ShieldCheck, Command, Globe, Sliders, Check, Moon, Sun, Laptop } from "lucide-react";
+import {
+  ShieldCheck,
+  Command,
+  Globe,
+  Sliders,
+  Check,
+  Moon,
+  Sun,
+  Laptop,
+  Smartphone,
+  Download,
+  RefreshCw,
+  Wifi,
+  WifiOff,
+} from "lucide-react";
 import { useUI } from "@/components/ui-context";
+import { usePWA } from "@/lib/pwa-context";
+import { PWAInstallDialog } from "@/components/pwa-install-dialog";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 
@@ -11,12 +27,32 @@ export const Route = createFileRoute("/settings")({
 
 function SettingsPage() {
   const { theme, setTheme } = useUI();
+  const { isInstalled, isOnline } = usePWA();
+  const [installDialogOpen, setInstallDialogOpen] = useState(false);
   const [currency, setCurrency] = useState("BRL");
   const [dateFormat, setDateFormat] = useState("DD/MM/YYYY");
   const [autoSaveToast, setAutoSaveToast] = useState(true);
 
   const handleSavePreferences = () => {
     toast.success("Preferências salvas com sucesso!");
+  };
+
+  const handleRefreshCache = async () => {
+    if ("caches" in window) {
+      try {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+        toast.success("Cache do aplicativo limpo! Recarregando recursos...", {
+          duration: 3000,
+        });
+        setTimeout(() => window.location.reload(), 1200);
+      } catch (err) {
+        console.error(err);
+        toast.error("Erro ao atualizar cache local.");
+      }
+    } else {
+      window.location.reload();
+    }
   };
 
   return (
@@ -246,6 +282,97 @@ function SettingsPage() {
           </Button>
         </div>
       </div>
+
+      {/* PWA & Offline Experience Card */}
+      <div className="surface-card p-6 space-y-5 border-border">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Smartphone className="size-4 text-accent" />
+            <h2 className="text-base font-semibold tracking-tight text-foreground">
+              Aplicativo Progressivo (PWA) & Modo Offline
+            </h2>
+          </div>
+          {isInstalled ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-500">
+              <Check className="size-3" />
+              Instalado no Dispositivo
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+              Navegador Web
+            </span>
+          )}
+        </div>
+        <p className="metadata -mt-2">
+          Instale o Nexus Business OS como aplicativo independente no seu celular, tablet ou
+          computador para usufruir de inicialização instantânea e operação offline resiliente.
+        </p>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+          <div className="rounded-2xl border border-border bg-card p-4 space-y-2">
+            <span className="text-[11px] font-semibold text-muted-foreground uppercase">
+              Conectividade de Rede
+            </span>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                {isOnline ? (
+                  <Wifi className="size-4 text-emerald-500" />
+                ) : (
+                  <WifiOff className="size-4 text-amber-500" />
+                )}
+                <span className="font-medium text-foreground">
+                  {isOnline ? "Conectado à Nuvem" : "Modo Offline Ativo"}
+                </span>
+              </div>
+              <span className="text-[10px] text-muted-foreground">
+                {isOnline ? "Tempo real" : "Armazenamento local seguro"}
+              </span>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-border bg-card p-4 space-y-2">
+            <span className="text-[11px] font-semibold text-muted-foreground uppercase">
+              Cache e Recursos Locais
+            </span>
+            <div className="flex items-center justify-between">
+              <span className="font-medium text-foreground">Service Worker v1.0</span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleRefreshCache}
+                className="h-7 rounded-lg text-[11px] font-medium gap-1 px-2.5"
+              >
+                <RefreshCw className="size-3" />
+                Limpar & Atualizar Cache
+              </Button>
+            </div>
+          </div>
+        </div>
+
+        {!isInstalled && (
+          <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <p className="text-xs font-semibold text-foreground">
+                Instale o Nexus Business OS no seu dispositivo
+              </p>
+              <p className="text-[11px] text-muted-foreground">
+                Tenha um ícone próprio na tela inicial, carregamento instantâneo e operação sem
+                moldura do navegador.
+              </p>
+            </div>
+            <Button
+              size="sm"
+              onClick={() => setInstallDialogOpen(true)}
+              className="rounded-xl bg-primary text-primary-foreground text-xs font-semibold shadow-sm hover:opacity-90 gap-1.5 shrink-0"
+            >
+              <Download className="size-3.5" />
+              Instalar Aplicativo
+            </Button>
+          </div>
+        )}
+      </div>
+
+      <PWAInstallDialog open={installDialogOpen} onOpenChange={setInstallDialogOpen} />
 
       {/* Shortcuts Cheatsheet Card */}
       <div className="surface-card p-6 space-y-4">

@@ -15,6 +15,7 @@ import { AuthProvider } from "../lib/auth-context";
 import { AuthGate } from "../components/auth/auth-gate";
 import { StoreProvider } from "../lib/store";
 import { UIProvider } from "../components/ui-context";
+import { PWAProvider } from "../lib/pwa-context";
 import { AppLayout } from "../components/app-layout";
 import { Toaster } from "../components/ui/sonner";
 
@@ -96,13 +97,24 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "theme-color", content: "#090d16" },
+      { name: "mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
+      { name: "apple-mobile-web-app-title", content: "Nexus OS" },
+      { name: "application-name", content: "Nexus Business OS" },
+      { name: "msapplication-TileColor", content: "#090d16" },
     ],
     links: [
       {
         rel: "stylesheet",
         href: appCss,
       },
+      { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      { rel: "icon", type: "image/svg+xml", href: "/icons/icon.svg" },
+      { rel: "icon", type: "image/png", sizes: "192x192", href: "/icons/icon-192.png" },
+      { rel: "apple-touch-icon", sizes: "180x180", href: "/icons/apple-touch-icon.png" },
     ],
   }),
   shellComponent: RootShell,
@@ -137,12 +149,14 @@ function RootComponent() {
       <AuthProvider>
         <StoreProvider>
           <UIProvider>
-            <AuthGate>
-              <AppLayout>
-                <Outlet />
-              </AppLayout>
-            </AuthGate>
-            <Toaster position="top-right" />
+            <PWAProvider>
+              <AuthGate>
+                <AppLayout>
+                  <Outlet />
+                </AppLayout>
+              </AuthGate>
+              <Toaster position="top-right" />
+            </PWAProvider>
           </UIProvider>
         </StoreProvider>
       </AuthProvider>
