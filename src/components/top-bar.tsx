@@ -14,8 +14,12 @@ import {
   UserPlus,
   AlertTriangle,
   X,
+  LogOut,
+  User as UserIcon,
+  Settings as SettingsIcon,
 } from "lucide-react";
 import { useUI } from "./ui-context";
+import { useAuth } from "@/lib/auth-context";
 import { useStore, useMetrics } from "@/lib/store";
 import { timeAgo, brl } from "@/lib/format";
 import {
@@ -33,6 +37,7 @@ const PERIODS = ["Hoje", "7 dias", "Este mês", "Este ano"];
 
 export function TopBar() {
   const { setSearchOpen, openCreate, setMobileNavOpen, period, setPeriod, openTask } = useUI();
+  const { userDisplayName, userEmail, userInitials, signOut } = useAuth();
 
   const { data, toggleTaskDone } = useStore();
   const { overdueTasks, overdueInvoices } = useMetrics();
@@ -285,14 +290,55 @@ export function TopBar() {
           </PopoverContent>
         </Popover>
 
-        {/* Profile Shortcut */}
-        <Link
-          to="/profile"
-          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-bold text-accent transition-transform hover:scale-105"
-          title="Rayan Santos — Profile"
-        >
-          RS
-        </Link>
+        {/* Profile & Account Dropdown */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-bold text-accent transition-all hover:scale-105 hover:ring-2 hover:ring-accent/40 focus:outline-none"
+              title={`${userDisplayName} (${userEmail})`}
+            >
+              {userInitials}
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-56 rounded-2xl p-1.5 shadow-lift">
+            <div className="px-2.5 py-2">
+              <p className="text-xs font-semibold text-foreground truncate">{userDisplayName}</p>
+              <p className="text-[11px] text-muted-foreground truncate">{userEmail}</p>
+              <div className="mt-1 flex items-center gap-1.5">
+                <span className="size-1.5 rounded-full bg-success inline-block animate-pulse" />
+                <span className="text-[10px] text-success font-medium">Sessão Autenticada</span>
+              </div>
+            </div>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+              <Link
+                to="/profile"
+                className="cursor-pointer gap-2 rounded-xl py-2 text-xs font-medium"
+              >
+                <UserIcon className="size-3.5 text-muted-foreground" />
+                <span>Meu Perfil</span>
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link
+                to="/settings"
+                className="cursor-pointer gap-2 rounded-xl py-2 text-xs font-medium"
+              >
+                <SettingsIcon className="size-3.5 text-muted-foreground" />
+                <span>Configurações</span>
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onClick={() => void signOut()}
+              className="cursor-pointer gap-2 rounded-xl py-2 text-xs font-medium text-danger focus:bg-danger-soft focus:text-danger"
+            >
+              <LogOut className="size-3.5 text-danger" />
+              <span>Sair do Sistema</span>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </header>
   );

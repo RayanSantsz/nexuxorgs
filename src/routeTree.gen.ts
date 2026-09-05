@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AgendaRouteImport } from './routes/agenda'
 import { Route as FilesRouteImport } from './routes/files'
 import { Route as FinanceRouteImport } from './routes/finance'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as PortfolioRouteImport } from './routes/portfolio'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as SettingsRouteImport } from './routes/settings'
@@ -40,6 +41,11 @@ const FilesRoute = FilesRouteImport.update({
 const FinanceRoute = FinanceRouteImport.update({
   id: '/finance',
   path: '/finance',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PortfolioRoute = PortfolioRouteImport.update({
@@ -88,6 +94,7 @@ export interface FileRoutesByFullPath {
   '/agenda': typeof AgendaRoute
   '/files': typeof FilesRoute
   '/finance': typeof FinanceRoute
+  '/login': typeof LoginRoute
   '/portfolio': typeof PortfolioRoute
   '/profile': typeof ProfileRoute
   '/settings': typeof SettingsRoute
@@ -102,6 +109,7 @@ export interface FileRoutesByTo {
   '/agenda': typeof AgendaRoute
   '/files': typeof FilesRoute
   '/finance': typeof FinanceRoute
+  '/login': typeof LoginRoute
   '/portfolio': typeof PortfolioRoute
   '/profile': typeof ProfileRoute
   '/settings': typeof SettingsRoute
@@ -117,6 +125,7 @@ export interface FileRoutesById {
   '/agenda': typeof AgendaRoute
   '/files': typeof FilesRoute
   '/finance': typeof FinanceRoute
+  '/login': typeof LoginRoute
   '/portfolio': typeof PortfolioRoute
   '/profile': typeof ProfileRoute
   '/settings': typeof SettingsRoute
@@ -133,6 +142,7 @@ export interface FileRouteTypes {
     | '/agenda'
     | '/files'
     | '/finance'
+    | '/login'
     | '/portfolio'
     | '/profile'
     | '/settings'
@@ -147,6 +157,7 @@ export interface FileRouteTypes {
     | '/agenda'
     | '/files'
     | '/finance'
+    | '/login'
     | '/portfolio'
     | '/profile'
     | '/settings'
@@ -161,6 +172,7 @@ export interface FileRouteTypes {
     | '/agenda'
     | '/files'
     | '/finance'
+    | '/login'
     | '/portfolio'
     | '/profile'
     | '/settings'
@@ -176,6 +188,7 @@ export interface RootRouteChildren {
   AgendaRoute: typeof AgendaRoute
   FilesRoute: typeof FilesRoute
   FinanceRoute: typeof FinanceRoute
+  LoginRoute: typeof LoginRoute
   PortfolioRoute: typeof PortfolioRoute
   ProfileRoute: typeof ProfileRoute
   SettingsRoute: typeof SettingsRoute
@@ -214,6 +227,13 @@ declare module '@tanstack/react-router' {
       path: '/finance'
       fullPath: '/finance'
       preLoaderRoute: typeof FinanceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/portfolio': {
@@ -280,6 +300,7 @@ const rootRouteChildren: RootRouteChildren = {
   AgendaRoute: AgendaRoute,
   FilesRoute: FilesRoute,
   FinanceRoute: FinanceRoute,
+  LoginRoute: LoginRoute,
   PortfolioRoute: PortfolioRoute,
   ProfileRoute: ProfileRoute,
   SettingsRoute: SettingsRoute,

@@ -11,6 +11,8 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { AuthProvider } from "../lib/auth-context";
+import { AuthGate } from "../components/auth/auth-gate";
 import { StoreProvider } from "../lib/store";
 import { UIProvider } from "../components/ui-context";
 import { AppLayout } from "../components/app-layout";
@@ -127,14 +129,18 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <StoreProvider>
-        <UIProvider>
-          <AppLayout>
-            <Outlet />
+      <AuthProvider>
+        <StoreProvider>
+          <UIProvider>
+            <AuthGate>
+              <AppLayout>
+                <Outlet />
+              </AppLayout>
+            </AuthGate>
             <Toaster position="top-right" />
-          </AppLayout>
-        </UIProvider>
-      </StoreProvider>
+          </UIProvider>
+        </StoreProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

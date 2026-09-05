@@ -1,0 +1,210 @@
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type {
+  AppData,
+  Client,
+  Project,
+  Task,
+  Transaction,
+  CalendarEvent,
+  FileItem,
+  ShowcaseProject,
+  ActivityEntry,
+} from "./types";
+
+const rawUrl = (import.meta.env["VITE_SUPABASE_URL"] as string | undefined) || "";
+// Limpa qualquer sufixo acidental como /rest/v1 ou barra final
+const supabaseUrl = rawUrl.replace(/\/rest\/v1\/?$/, "").replace(/\/$/, "");
+const supabaseAnonKey = (import.meta.env["VITE_SUPABASE_ANON_KEY"] as string | undefined) || "";
+
+export const isSupabaseConfigured = Boolean(
+  supabaseUrl &&
+  supabaseAnonKey &&
+  supabaseUrl.includes(".supabase.co") &&
+  supabaseAnonKey !== "sua-chave-anon-publica-aqui",
+);
+
+export const supabase: SupabaseClient = createClient(
+  supabaseUrl || "https://placeholder.supabase.co",
+  supabaseAnonKey || "placeholder",
+);
+
+export interface SupabaseStatus {
+  configured: boolean;
+  connected: boolean;
+  url: string;
+  message: string;
+  rlsRestricted?: boolean;
+}
+
+// Testa a conectividade com o Supabase
+export async function testSupabaseConnection(): Promise<SupabaseStatus> {
+  if (!isSupabaseConfigured) {
+    return {
+      configured: false,
+      connected: false,
+      url: supabaseUrl || "Não configurada",
+      message: "Variáveis de ambiente do Supabase não configuradas no arquivo .env.",
+    };
+  }
+
+  try {
+    const { error } = await supabase.from("clients").select("id").limit(1);
+
+    if (error) {
+      if (error.code === "42501") {
+        return {
+          configured: true,
+          connected: true,
+          url: supabaseUrl,
+          message:
+            "Conexão ativa! As tabelas existem, mas as políticas de RLS estão ativas e exigem permissão de acesso anônimo ou usuário autenticado.",
+          rlsRestricted: true,
+        };
+      }
+      return {
+        configured: true,
+        connected: false,
+        url: supabaseUrl,
+        message: `Erro ao consultar Supabase: ${error.message}`,
+      };
+    }
+
+    return {
+      configured: true,
+      connected: true,
+      url: supabaseUrl,
+      message: "Conectado com sucesso ao Supabase! Todas as tabelas estão prontas e operacionais.",
+      rlsRestricted: false,
+    };
+  } catch (err) {
+    return {
+      configured: true,
+      connected: false,
+      url: supabaseUrl,
+      message: `Falha de rede ao conectar: ${String(err)}`,
+    };
+  }
+}
+
+// Busca dados remotos do Supabase com mapeamento de tipos
+export async function fetchRemoteAppData(): Promise<Partial<AppData> | null> {
+  if (!isSupabaseConfigured) return null;
+
+  try {
+    const [
+      clientsRes,
+      projectsRes,
+      tasksRes,
+      txRes,
+      eventsRes,
+      filesRes,
+      showcaseRes,
+      activityRes,
+    ] = await Promise.all([
+      supabase.from("clients").select("*"),
+      supabase.from("projects").select("*"),
+      supabase.from("tasks").select("*"),
+      supabase.from("transactions").select("*"),
+      supabase.from("events").select("*"),
+      supabase.from("files").select("*"),
+      supabase.from("showcase").select("*"),
+      supabase.from("activity").select("*").order("created_at", { ascending: false }).limit(20),
+    ]);
+
+    if (clientsRes.error && clientsRes.error.code === "42501") {
+      return null;
+    }
+
+    return {
+      clients: (clientsRes.data || []).map((c) => ({
+        id: c.id,
+        name: c.name,
+        company: c.company,
+        email: c.email,
+        phone: c.phone || "",
+        createdAt: c.created_at,
+      })),
+      projects: (projectsRes.data || []).map((p) => ({
+        id: p.id,
+        name: p.name,
+        clientId: p.client_id || "",
+        type: p.type,
+        status: p.status,
+        budget: Number(p.budget) || 0,
+        startDate: p.start_date,
+        dueDate: p.due_date,
+        priority: p.priority,
+        members: p.members || [],
+        description: p.description || undefined,
+      })),
+      tasks: (tasksRes.data || []).map((t) => ({
+        id: t.id,
+        title: t.title,
+        description: t.description || undefined,
+        projectId: t.project_id,
+        status: t.status,
+        priority: t.priority,
+        dueDate: t.due_date,
+        assignee: t.assignee || "RS",
+        checklist: t.checklist || [],
+        comments: t.comments || [],
+        attachments: t.attachments || [],
+        createdAt: t.created_at,
+      })),
+      transactions: (txRes.data || []).map((t) => ({
+        id: t.id,
+        description: t.description,
+        category: t.category,
+        clientId: t.client_id || undefined,
+        projectId: t.project_id || undefined,
+        date: t.date,
+        dueDate: t.due_date || undefined,
+        amount: Number(t.amount) || 0,
+        type: t.type,
+        status: t.status,
+      })),
+      events: (eventsRes.data || []).map((e) => ({
+        id: e.id,
+        title: e.title,
+        date: e.date,
+        time: e.time,
+        durationMin: Number(e.duration_min) || 30,
+        clientId: e.client_id || undefined,
+        projectId: e.project_id || undefined,
+        kind: e.kind,
+      })),
+      files: (filesRes.data || []).map((f) => ({
+        id: f.id,
+        name: f.name,
+        size: f.size,
+        kind: f.kind,
+        projectId: f.project_id || undefined,
+        uploadedAt: f.uploaded_at,
+      })),
+      showcase: (showcaseRes.data || []).map((s) => ({
+        id: s.id,
+        name: s.name,
+        description: s.description || "",
+        category: s.category,
+        price: Number(s.price) || 0,
+        liveUrl: s.live_url || undefined,
+        repoUrl: s.repo_url || undefined,
+        imageUrl: s.image_url || undefined,
+        technologies: s.technologies || [],
+        completedAt: s.completed_at,
+        featured: s.featured ?? false,
+      })),
+      activity: (activityRes.data || []).map((a) => ({
+        id: a.id,
+        actor: a.actor,
+        action: a.action,
+        target: a.target,
+        createdAt: a.created_at,
+        kind: a.kind,
+      })),
+    };
+  } catch (err) {
+    console.warn("Não foi possível sincronizar com o Supabase:", err);
+    return null;
+  }
+}

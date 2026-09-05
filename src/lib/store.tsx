@@ -9,6 +9,7 @@ import {
 } from "react";
 import { toast } from "sonner";
 import { buildMockData, EMPTY_DATA } from "./mock-data";
+import { isSupabaseConfigured, fetchRemoteAppData } from "./supabase";
 import type {
   ActivityEntry,
   AppData,
@@ -89,6 +90,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       console.error("Nexus OS: Erro ao carregar dados do armazenamento local", err);
     } finally {
       setIsLoaded(true);
+
+      if (isSupabaseConfigured) {
+        fetchRemoteAppData().then((remoteData) => {
+          if (
+            remoteData &&
+            (remoteData.projects?.length ||
+              remoteData.showcase?.length ||
+              remoteData.clients?.length)
+          ) {
+            setData((prev) => ({
+              ...prev,
+              ...remoteData,
+            }));
+          }
+        });
+      }
     }
   }, []);
 

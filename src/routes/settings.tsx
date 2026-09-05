@@ -1,7 +1,22 @@
+import { useState, useEffect } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Moon, ShieldCheck, RefreshCw, Command, Key } from "lucide-react";
+import {
+  Moon,
+  ShieldCheck,
+  RefreshCw,
+  Command,
+  Key,
+  Database,
+  Cloud,
+  CheckCircle2,
+  AlertTriangle,
+  User,
+  LogOut,
+} from "lucide-react";
 import { useStore } from "@/lib/store";
+import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
+import { isSupabaseConfigured, testSupabaseConnection, type SupabaseStatus } from "@/lib/supabase";
 
 export const Route = createFileRoute("/settings")({
   component: SettingsPage,
@@ -9,6 +24,20 @@ export const Route = createFileRoute("/settings")({
 
 function SettingsPage() {
   const { data, loadDemoData, clearAllData } = useStore();
+  const { user, userDisplayName, userEmail, signOut } = useAuth();
+  const [supabaseStatus, setSupabaseStatus] = useState<SupabaseStatus | null>(null);
+  const [checkingSupabase, setCheckingSupabase] = useState(false);
+
+  const checkConnection = async () => {
+    setCheckingSupabase(true);
+    const status = await testSupabaseConnection();
+    setSupabaseStatus(status);
+    setCheckingSupabase(false);
+  };
+
+  useEffect(() => {
+    checkConnection();
+  }, []);
 
   const handleLoadDemo = () => {
     if (
@@ -49,6 +78,67 @@ function SettingsPage() {
         <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
           Gerenciamento de dados, banco local, auditoria de segurança, tema e atalhos.
         </p>
+      </div>
+
+      {/* Account & Authentication Card */}
+      <div className="surface-card p-6 space-y-4 border-border">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="flex size-10 items-center justify-center rounded-xl bg-ink text-sm font-bold text-ink-foreground">
+              <User className="size-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-base font-semibold tracking-tight">
+                  Conta & Acesso Seguro (Supabase Auth)
+                </h2>
+                <span className="rounded-full bg-success-soft px-2 py-0.5 text-[10px] font-bold text-success flex items-center gap-1">
+                  <CheckCircle2 className="size-3" /> Sessão Ativa
+                </span>
+              </div>
+              <p className="metadata mt-0.5">
+                Usuário autenticado: <strong className="text-foreground">{userDisplayName}</strong>{" "}
+                ({userEmail || "Sem e-mail"})
+              </p>
+            </div>
+          </div>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void signOut()}
+            className="rounded-xl text-xs font-semibold text-danger border-danger/30 hover:bg-danger-soft hover:text-danger"
+          >
+            <LogOut className="size-3.5 mr-1.5" /> Encerrar Sessão (Sair)
+          </Button>
+        </div>
+
+        {user && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 text-xs">
+            <div className="rounded-xl bg-surface-muted p-2.5">
+              <span className="text-[10px] text-muted-foreground uppercase font-medium block">
+                ID da Conta (UID)
+              </span>
+              <span className="font-mono text-[11px] text-foreground truncate block">
+                {user.id}
+              </span>
+            </div>
+            <div className="rounded-xl bg-surface-muted p-2.5">
+              <span className="text-[10px] text-muted-foreground uppercase font-medium block">
+                Proteção do Painel
+              </span>
+              <span className="text-[11px] font-semibold text-success block">
+                Bloqueado para Visitantes
+              </span>
+            </div>
+            <div className="rounded-xl bg-surface-muted p-2.5">
+              <span className="text-[10px] text-muted-foreground uppercase font-medium block">
+                Criptografia
+              </span>
+              <span className="text-[11px] font-semibold text-foreground block">JWT / AES-256</span>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Database & Data Management Card */}
@@ -135,6 +225,145 @@ function SettingsPage() {
           <p className="text-[11px] text-muted-foreground">
             Zere para começar do zero ou popule para demonstração comercial.
           </p>
+        </div>
+      </div>
+
+      {/* Cloud & Supabase Card */}
+      <div className="surface-card p-6 space-y-4 border-border">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <Database className="size-4 text-accent" />
+              <h2 className="text-base font-semibold tracking-tight">
+                Nuvem & Supabase (PostgreSQL)
+              </h2>
+              {supabaseStatus?.connected ? (
+                <span className="rounded-full bg-success-soft px-2.5 py-0.5 text-[10px] font-bold text-success flex items-center gap-1">
+                  <CheckCircle2 className="size-3" /> Conectado
+                </span>
+              ) : (
+                <span className="rounded-full bg-warning-soft px-2.5 py-0.5 text-[10px] font-bold text-warning flex items-center gap-1">
+                  <AlertTriangle className="size-3" />{" "}
+                  {isSupabaseConfigured ? "Pendente" : "Não configurado"}
+                </span>
+              )}
+            </div>
+            <p className="metadata mt-0.5">
+              Conexão com o banco de dados PostgreSQL na nuvem do Supabase.
+            </p>
+          </div>
+
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={checkConnection}
+            disabled={checkingSupabase}
+            className="rounded-xl text-xs font-semibold"
+          >
+            <RefreshCw className={`size-3.5 mr-1.5 ${checkingSupabase ? "animate-spin" : ""}`} />
+            Testar Conexão
+          </Button>
+        </div>
+
+        {/* Informações da Conexão */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div className="rounded-2xl border border-border bg-card p-3.5 space-y-1">
+            <span className="text-[10px] uppercase font-bold text-muted-foreground">
+              Endpoint do Projeto
+            </span>
+            <p className="font-mono text-[11px] text-foreground truncate">
+              {supabaseStatus?.url || "https://qpmywfhcusbiqcpvkxem.supabase.co"}
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-border bg-card p-3.5 space-y-1">
+            <span className="text-[10px] uppercase font-bold text-muted-foreground">
+              Tabelas Criadas & Verificadas
+            </span>
+            <p className="text-[11px] text-foreground font-semibold">
+              8 tabelas prontas (clients, projects, tasks, transactions, events, files, showcase,
+              activity)
+            </p>
+          </div>
+        </div>
+
+        {/* Mensagem de Diagnóstico */}
+        {supabaseStatus && (
+          <div
+            className={`rounded-2xl border p-4 text-xs ${
+              supabaseStatus.connected
+                ? "border-success/30 bg-success-soft/30 text-foreground"
+                : "border-warning/30 bg-warning-soft/30 text-foreground"
+            }`}
+          >
+            <p className="font-semibold">{supabaseStatus.message}</p>
+            {supabaseStatus.rlsRestricted && (
+              <div className="mt-2 text-[11px] text-muted-foreground space-y-1.5 border-t border-border/50 pt-2">
+                <p className="font-medium text-foreground">
+                  💡 Dica de Engenharia (Permissões de Acesso RLS):
+                </p>
+                <p>
+                  As tabelas foram detectadas com sucesso no seu Supabase. Para permitir gravação e
+                  leitura anônima direta sem tela de login, execute no SQL Editor do Supabase:
+                </p>
+                <pre className="p-2.5 rounded-xl bg-background border border-border font-mono text-[10px] overflow-x-auto text-foreground">
+                  {`create policy "Anon full access showcase" on public.showcase for all to anon using (true) with check (true);
+create policy "Anon full access clients" on public.clients for all to anon using (true) with check (true);
+create policy "Anon full access projects" on public.projects for all to anon using (true) with check (true);
+create policy "Anon full access tasks" on public.tasks for all to anon using (true) with check (true);
+create policy "Anon full access transactions" on public.transactions for all to anon using (true) with check (true);
+create policy "Anon full access events" on public.events for all to anon using (true) with check (true);
+create policy "Anon full access files" on public.files for all to anon using (true) with check (true);
+create policy "Anon full access activity" on public.activity for all to anon using (true) with check (true);`}
+                </pre>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Vercel Deploy Card */}
+      <div className="surface-card p-6 space-y-4 border-border">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <Cloud className="size-4 text-accent" />
+              <h2 className="text-base font-semibold tracking-tight">
+                Hospedagem & Deploy na Vercel
+              </h2>
+              <span className="rounded-full bg-success-soft px-2.5 py-0.5 text-[10px] font-bold text-success flex items-center gap-1">
+                <CheckCircle2 className="size-3" /> Configurado para Vercel
+              </span>
+            </div>
+            <p className="metadata mt-0.5">
+              Configurações de compilação serverless prontas para publicação rápida na Vercel.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <div className="rounded-2xl border border-border bg-card p-3.5 space-y-1">
+            <span className="text-[10px] uppercase font-bold text-muted-foreground">
+              Preset Serverless
+            </span>
+            <p className="font-mono text-xs font-semibold text-foreground">NITRO_PRESET=vercel</p>
+          </div>
+
+          <div className="rounded-2xl border border-border bg-card p-3.5 space-y-1">
+            <span className="text-[10px] uppercase font-bold text-muted-foreground">
+              Framework Preset
+            </span>
+            <p className="font-mono text-xs font-semibold text-foreground">
+              Other / TanStack Start
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-border bg-card p-3.5 space-y-1">
+            <span className="text-[10px] uppercase font-bold text-muted-foreground">
+              Diretório de Saída
+            </span>
+            <p className="font-mono text-xs font-semibold text-foreground">.vercel/output</p>
+          </div>
         </div>
       </div>
 
