@@ -102,12 +102,13 @@ function translateAuthError(message: string): { translated: string; isNetwork: b
     lower.includes("network") ||
     lower.includes("failed to fetch") ||
     lower.includes("fetch failed") ||
+    lower.includes("load failed") ||
     lower.includes("abort") ||
     lower.includes("connection")
   ) {
     return {
       translated:
-        "Não foi possível conectar ao servidor de autenticação do Supabase. Verifique sua conexão com a internet ou se extensões (bloqueadores de anúncio/rastreadores) estão bloqueando requisições para supabase.co.",
+        "Não foi possível conectar ao servidor de autenticação do Supabase. Verifique sua conexão com a internet ou se as chaves da API estão configuradas.",
       isNetwork: true,
     };
   }
@@ -145,18 +146,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let mounted = true;
 
     async function initAuth() {
-      // 1. Tenta recuperar sessão do Supabase
-      try {
-        const { data, error } = await supabase.auth.getSession();
-        if (!error && data.session && mounted) {
-          setSession(data.session);
-          setUser(data.session.user);
-          setIsLocalSession(false);
-          setIsLoading(false);
-          return;
+      // 1. Tenta recuperar sessão do Supabase apenas se estiver configurado
+      if (isSupabaseConfigured) {
+        try {
+          const { data, error } = await supabase.auth.getSession();
+          if (!error && data.session && mounted) {
+            setSession(data.session);
+            setUser(data.session.user);
+            setIsLocalSession(false);
+            setIsLoading(false);
+            return;
+          }
+        } catch (err) {
+          console.warn("Aviso ao carregar sessão Supabase:", err);
         }
-      } catch (err) {
-        console.warn("Aviso ao carregar sessão Supabase:", err);
       }
 
       // 2. Se não houver sessão do Supabase, verifica se há sessão local ativa salva
@@ -184,25 +187,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     void initAuth();
 
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, newSession) => {
-      if (mounted) {
-        if (newSession) {
-          setSession(newSession);
-          setUser(newSession.user);
-          setIsLocalSession(false);
-        } else if (!isLocalSession) {
-          setSession(null);
-          setUser(null);
+    let unsubscribe = () => {};
+    if (isSupabaseConfigured) {
+      const {
+        data: { subscription },
+      } = supabase.auth.onAuthStateChange((_event, newSession) => {
+        if (mounted) {
+          if (newSession) {
+            setSession(newSession);
+            setUser(newSession.user);
+            setIsLocalSession(false);
+          } else if (!isLocalSession) {
+            setSession(null);
+            setUser(null);
+          }
+          setIsLoading(false);
         }
-        setIsLoading(false);
-      }
-    });
+      });
+      unsubscribe = () => subscription.unsubscribe();
+    }
 
     return () => {
       mounted = false;
-      subscription.unsubscribe();
+      unsubscribe();
     };
   }, [isLocalSession]);
 
@@ -210,6 +217,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     email: string,
     password: string,
   ): Promise<{ error: string | null; isNetworkError?: boolean }> => {
+    // Se o Supabase não estiver configurado com credenciais no ambiente, autentica localmente com o hash seguro da senha
+    if (!isSupabaseConfigured) {
+      const localResult = await signInLocally(email, password);
+      return { error: localResult.error, isNetworkError: false };
+    }
+
     try {
       const trimmedEmail = email.trim();
       const { data, error } = await supabase.auth.signInWithPassword({
@@ -219,6 +232,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (error) {
         const { translated, isNetwork } = translateAuthError(error.message);
+        // Em caso de falha de conexão remota, verifica se existe conta local compatível
+        if (isNetwork) {
+          const localFallback = await signInLocally(email, password);
+          if (!localFallback.error) {
+            return { error: null };
+          }
+        }
         return { error: translated, isNetworkError: isNetwork };
       }
 
@@ -229,6 +249,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       const { translated, isNetwork } = translateAuthError(msg);
+      if (isNetwork) {
+        const localFallback = await signInLocally(email, password);
+        if (!localFallback.error) {
+          return { error: null };
+        }
+      }
       return { error: translated, isNetworkError: isNetwork };
     }
   };
@@ -242,6 +268,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     needsEmailConfirmation?: boolean;
     isNetworkError?: boolean;
   }> => {
+    // Se o Supabase não estiver configurado com credenciais no ambiente, registra conta local com hash criptográfico seguro
+    if (!isSupabaseConfigured) {
+      const localResult = await signUpLocally(email, password, fullName);
+      return { error: localResult.error, needsEmailConfirmation: false, isNetworkError: false };
+    }
+
     try {
       const trimmedEmail = email.trim();
       const trimmedName = fullName.trim();
@@ -258,6 +290,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (error) {
         const { translated, isNetwork } = translateAuthError(error.message);
+        if (isNetwork) {
+          const localResult = await signUpLocally(email, password, fullName);
+          if (!localResult.error) {
+            return { error: null, needsEmailConfirmation: false };
+          }
+        }
         return { error: translated, isNetworkError: isNetwork };
       }
 
@@ -273,6 +311,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       const { translated, isNetwork } = translateAuthError(msg);
+      if (isNetwork) {
+        const localResult = await signUpLocally(email, password, fullName);
+        if (!localResult.error) {
+          return { error: null, needsEmailConfirmation: false };
+        }
+      }
       return { error: translated, isNetworkError: isNetwork };
     }
   };
