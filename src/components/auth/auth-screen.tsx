@@ -122,6 +122,10 @@ export function AuthScreen() {
   };
 
   const handleLocalFallback = async () => {
+    if (isConfigured && !import.meta.env.DEV) {
+      toast.error("O acesso local rápido está desabilitado em ambiente de produção.");
+      return;
+    }
     setLoading(true);
     const targetEmail = email.trim() || "admin@nexusos.dev";
     const targetName = fullName.trim() || "Rayan Santos (Admin)";
@@ -435,17 +439,19 @@ export function AuthScreen() {
             </form>
           )}
 
-          {/* Quick Direct Admin Entry */}
-          <div className="mt-5 border-t border-border/40 pt-3 text-center">
-            <button
-              type="button"
-              onClick={() => void handleLocalFallback()}
-              disabled={loading}
-              className="text-[11px] text-muted-foreground hover:text-accent transition-colors underline-offset-4 hover:underline"
-            >
-              🔒 Acessar Imediatamente como Administrador Local
-            </button>
-          </div>
+          {/* Quick Direct Admin Entry (Apenas em desenvolvimento local quando Supabase não configurado) */}
+          {import.meta.env.DEV && !isConfigured && (
+            <div className="mt-5 border-t border-border/40 pt-3 text-center">
+              <button
+                type="button"
+                onClick={() => void handleLocalFallback()}
+                disabled={loading}
+                className="text-[11px] text-muted-foreground hover:text-accent transition-colors underline-offset-4 hover:underline"
+              >
+                🔒 Dev Mode: Acessar como Administrador Local
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Security Trust Badges */}

@@ -21,10 +21,26 @@ dist-ssr
 .dev.vars
 .vercel/
 
-# Environment files
+# Environment and Security files
 .env
 .env.*
+.env*.local
 !.env.example
+*.pem
+*.key
+*.cert
+*.pfx
+*.p12
+*.pkcs12
+id_rsa*
+id_ed25519*
+service-account*.json
+credentials.json
+*.secret
+*.token
+*.sqlite
+*.sqlite3
+*.db
 
 # Editor directories and files
 .vscode/*
