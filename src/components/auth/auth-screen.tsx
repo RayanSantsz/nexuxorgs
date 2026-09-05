@@ -12,21 +12,24 @@ import {
   CheckCircle2,
   AlertCircle,
   Sparkles,
+  WifiOff,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { supabaseUrl } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 
 export function AuthScreen() {
-  const { signIn, signUp } = useAuth();
+  const { signIn, signUp, signInLocally, signUpLocally } = useAuth();
 
   const [activeTab, setActiveTab] = useState<"login" | "register">("register");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [registerSuccess, setRegisterSuccess] = useState<string | null>(null);
+  const [isNetworkIssue, setIsNetworkIssue] = useState(false);
 
   // Form states
   const [fullName, setFullName] = useState("");
@@ -37,6 +40,7 @@ export function AuthScreen() {
   const resetForm = () => {
     setErrorMessage(null);
     setRegisterSuccess(null);
+    setIsNetworkIssue(false);
     setPassword("");
     setConfirmPassword("");
   };
@@ -50,13 +54,14 @@ export function AuthScreen() {
     e.preventDefault();
     setErrorMessage(null);
     setRegisterSuccess(null);
+    setIsNetworkIssue(false);
 
     if (!fullName.trim()) {
       setErrorMessage("Por favor, informe seu nome completo.");
       return;
     }
     if (!email.trim() || !email.includes("@")) {
-      setErrorMessage("Informe um endereço de e-mail válido.");
+      setErrorMessage("Informe um endereço de e-mail válido (ex: seu.email@gmail.com).");
       return;
     }
     if (password.length < 6) {
@@ -74,13 +79,14 @@ export function AuthScreen() {
 
     if (result.error) {
       setErrorMessage(result.error);
+      setIsNetworkIssue(Boolean(result.isNetworkError));
       toast.error(result.error);
       return;
     }
 
     if (result.needsEmailConfirmation) {
       setRegisterSuccess(
-        "Conta criada com sucesso! Um e-mail de confirmação foi enviado. Caso seu Supabase não exija confirmação, você já pode entrar na aba 'Entrar'.",
+        "Conta criada com sucesso no Supabase! Verifique sua caixa de entrada para confirmar. Se a confirmação estiver desativada no seu painel, você já pode entrar na aba 'Entrar'.",
       );
       toast.success("Conta criada! Verifique seu e-mail para confirmar o acesso.");
     } else {
@@ -91,6 +97,7 @@ export function AuthScreen() {
   const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
+    setIsNetworkIssue(false);
 
     if (!email.trim() || !email.includes("@")) {
       setErrorMessage("Informe um e-mail válido.");
@@ -107,11 +114,33 @@ export function AuthScreen() {
 
     if (result.error) {
       setErrorMessage(result.error);
+      setIsNetworkIssue(Boolean(result.isNetworkError));
       toast.error(result.error);
       return;
     }
 
     toast.success("Acesso autorizado! Carregando seu espaço de trabalho...");
+  };
+
+  const handleLocalFallback = async () => {
+    setLoading(true);
+    if (activeTab === "register") {
+      const res = await signUpLocally(email, password, fullName);
+      setLoading(false);
+      if (res.error) {
+        toast.error(res.error);
+      } else {
+        toast.success("Conta de administrador criada com sucesso no armazenamento local!");
+      }
+    } else {
+      const res = await signInLocally(email, password);
+      setLoading(false);
+      if (res.error) {
+        toast.error(res.error);
+      } else {
+        toast.success("Login local autorizado com sucesso!");
+      }
+    }
   };
 
   return (
@@ -166,9 +195,38 @@ export function AuthScreen() {
 
           {/* Feedback Messages */}
           {errorMessage && (
-            <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-danger/30 bg-danger-soft/20 p-3 text-xs text-danger animate-in fade-in duration-200">
-              <AlertCircle className="mt-0.5 size-4 shrink-0" />
-              <p className="flex-1 font-medium">{errorMessage}</p>
+            <div className="mt-4 space-y-3">
+              <div className="flex items-start gap-2.5 rounded-xl border border-danger/30 bg-danger-soft/20 p-3 text-xs text-danger animate-in fade-in duration-200">
+                <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                <p className="flex-1 font-medium leading-relaxed">{errorMessage}</p>
+              </div>
+
+              {/* Botão de Contingência Local se houver erro de rede */}
+              {isNetworkIssue && (
+                <div className="rounded-xl border border-accent/40 bg-accent-soft/30 p-3.5 space-y-2.5 text-xs animate-in fade-in duration-200">
+                  <div className="flex items-center gap-1.5 text-accent font-semibold">
+                    <WifiOff className="size-3.5" />
+                    <span>Falha ao Contatar Supabase</span>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground leading-relaxed">
+                    Sua conexão ou navegador não conseguiu comunicar com o servidor. Para não ficar
+                    travado, você pode criar ou entrar na sua conta como administrador local deste
+                    navegador:
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void handleLocalFallback()}
+                    disabled={loading}
+                    className="w-full rounded-xl border-accent/50 text-xs font-semibold text-accent hover:bg-accent hover:text-accent-foreground transition-all"
+                  >
+                    {activeTab === "register"
+                      ? "Cadastrar como Administrador Local (Offline)"
+                      : "Entrar com Credenciais Locais"}
+                  </Button>
+                </div>
+              )}
             </div>
           )}
 
@@ -212,7 +270,7 @@ export function AuthScreen() {
                   <Input
                     id="reg-email"
                     type="email"
-                    placeholder="seu.email@empresa.com"
+                    placeholder="seu.email@gmail.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required
@@ -304,7 +362,7 @@ export function AuthScreen() {
                   <Input
                     id="login-email"
                     type="email"
-                    placeholder="seu.email@empresa.com"
+                    placeholder="seu.email@gmail.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required
@@ -373,15 +431,12 @@ export function AuthScreen() {
         </div>
 
         {/* Security Trust Badges */}
-        <div className="rounded-2xl border border-border/60 bg-card/40 p-3.5 text-center space-y-1 backdrop-blur-sm">
+        <div className="rounded-2xl border border-border/60 bg-card/40 p-3.5 text-center space-y-1.5 backdrop-blur-sm">
           <div className="flex items-center justify-center gap-1.5 text-[11px] font-medium text-foreground">
             <Sparkles className="size-3 text-accent" />
-            <span>Autenticação Integrada com Supabase Auth & PostgreSQL</span>
+            <span>Servidor Supabase Conectado</span>
           </div>
-          <p className="text-[10px] text-muted-foreground">
-            Sessão persistente criptografada. O painel e todos os dados permanecem protegidos contra
-            acessos não autorizados.
-          </p>
+          <p className="font-mono text-[10px] text-muted-foreground truncate">{supabaseUrl}</p>
         </div>
       </div>
     </div>

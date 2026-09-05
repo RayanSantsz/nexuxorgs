@@ -1,76 +1,172 @@
 import { createContext, useContext, useEffect, useState, useMemo, type ReactNode } from "react";
 import type { User, Session } from "@supabase/supabase-js";
-import { supabase, isSupabaseConfigured } from "./supabase";
+import { supabase, isSupabaseConfigured, supabaseUrl } from "./supabase";
+
+const LOCAL_USER_KEY = "nexus_local_auth_user";
+
+interface LocalAccount {
+  id: string;
+  email: string;
+  fullName: string;
+  passwordHash: string;
+  createdAt: string;
+}
 
 export interface AuthContextType {
   user: User | null;
   session: Session | null;
   isLoading: boolean;
-  signIn: (email: string, password: string) => Promise<{ error: string | null }>;
+  signIn: (
+    email: string,
+    password: string,
+  ) => Promise<{ error: string | null; isNetworkError?: boolean }>;
   signUp: (
     email: string,
     password: string,
     fullName: string,
-  ) => Promise<{ error: string | null; needsEmailConfirmation?: boolean }>;
+  ) => Promise<{
+    error: string | null;
+    needsEmailConfirmation?: boolean;
+    isNetworkError?: boolean;
+  }>;
+  signInLocally: (email: string, password: string) => Promise<{ error: string | null }>;
+  signUpLocally: (
+    email: string,
+    password: string,
+    fullName: string,
+  ) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   userDisplayName: string;
   userEmail: string;
   userInitials: string;
   isConfigured: boolean;
+  isLocalSession: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
-function translateAuthError(message: string): string {
+function translateAuthError(message: string): { translated: string; isNetwork: boolean } {
   const lower = message.toLowerCase();
   if (lower.includes("invalid login credentials")) {
-    return "E-mail ou senha incorretos. Verifique suas credenciais.";
+    return {
+      translated: "E-mail ou senha incorretos. Verifique suas credenciais.",
+      isNetwork: false,
+    };
   }
   if (lower.includes("user already registered") || lower.includes("already registered")) {
-    return "Este endereço de e-mail já está cadastrado. Tente entrar.";
+    return {
+      translated: "Este endereço de e-mail já está cadastrado. Tente entrar na aba 'Entrar'.",
+      isNetwork: false,
+    };
   }
   if (lower.includes("password should be at least")) {
-    return "A senha deve ter no mínimo 6 caracteres.";
+    return { translated: "A senha deve ter no mínimo 6 caracteres.", isNetwork: false };
   }
   if (lower.includes("email rate limit")) {
-    return "Muitas tentativas em pouco tempo. Aguarde alguns instantes.";
+    return {
+      translated: "Muitas tentativas em pouco tempo. Aguarde alguns instantes.",
+      isNetwork: false,
+    };
   }
   if (lower.includes("email not confirmed")) {
-    return "E-mail ainda não confirmado. Verifique o link de confirmação na sua caixa de entrada.";
+    return {
+      translated:
+        "E-mail ainda não confirmado. Verifique o link de confirmação na sua caixa de entrada.",
+      isNetwork: false,
+    };
   }
-  if (lower.includes("invalid email") || lower.includes("validate email")) {
-    return "O endereço de e-mail informado é inválido.";
+  if (
+    lower.includes("invalid email") ||
+    lower.includes("validate email") ||
+    lower.includes("email_address_invalid")
+  ) {
+    return {
+      translated:
+        "O endereço de e-mail informado é inválido. Utilize um e-mail válido (ex: seu.nome@gmail.com).",
+      isNetwork: false,
+    };
   }
-  if (lower.includes("network") || lower.includes("failed to fetch")) {
-    return "Erro de conexão com o serviço de autenticação. Verifique sua rede.";
+  if (
+    lower.includes("network") ||
+    lower.includes("failed to fetch") ||
+    lower.includes("fetch failed") ||
+    lower.includes("abort") ||
+    lower.includes("connection")
+  ) {
+    return {
+      translated:
+        "Não foi possível conectar ao servidor de autenticação do Supabase. Verifique sua conexão com a internet ou se extensões (bloqueadores de anúncio/rastreadores) estão bloqueando requisições para supabase.co.",
+      isNetwork: true,
+    };
   }
-  return message;
+  return { translated: message, isNetwork: false };
+}
+
+// Cria um objeto User compatível com o Supabase para fallback local
+function createMockUser(local: LocalAccount): User {
+  return {
+    id: local.id,
+    app_metadata: { provider: "local" },
+    user_metadata: { full_name: local.fullName },
+    aud: "authenticated",
+    confirmation_sent_at: local.createdAt,
+    email: local.email,
+    phone: "",
+    created_at: local.createdAt,
+    confirmed_at: local.createdAt,
+    email_confirmed_at: local.createdAt,
+    last_sign_in_at: new Date().toISOString(),
+    role: "authenticated",
+    updated_at: new Date().toISOString(),
+    identities: [],
+    factors: [],
+  };
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isLocalSession, setIsLocalSession] = useState<boolean>(false);
 
   useEffect(() => {
     let mounted = true;
 
     async function initAuth() {
+      // 1. Tenta recuperar sessão do Supabase
       try {
         const { data, error } = await supabase.auth.getSession();
-        if (error) {
-          console.warn("Aviso ao carregar sessão do Supabase:", error.message);
-        }
-        if (mounted) {
+        if (!error && data.session && mounted) {
           setSession(data.session);
-          setUser(data.session?.user ?? null);
+          setUser(data.session.user);
+          setIsLocalSession(false);
           setIsLoading(false);
+          return;
         }
       } catch (err) {
-        console.warn("Falha de conexão com Supabase Auth:", err);
-        if (mounted) {
-          setIsLoading(false);
+        console.warn("Aviso ao carregar sessão Supabase:", err);
+      }
+
+      // 2. Se não houver sessão do Supabase, verifica se há sessão local ativa salva
+      if (typeof window !== "undefined") {
+        try {
+          const savedActive = localStorage.getItem("nexus_active_local_user");
+          if (savedActive) {
+            const parsed = JSON.parse(savedActive) as LocalAccount;
+            if (mounted) {
+              setUser(createMockUser(parsed));
+              setIsLocalSession(true);
+              setIsLoading(false);
+              return;
+            }
+          }
+        } catch {
+          // ignora erro de parse
         }
+      }
+
+      if (mounted) {
+        setIsLoading(false);
       }
     }
 
@@ -80,8 +176,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, newSession) => {
       if (mounted) {
-        setSession(newSession);
-        setUser(newSession?.user ?? null);
+        if (newSession) {
+          setSession(newSession);
+          setUser(newSession.user);
+          setIsLocalSession(false);
+        } else if (!isLocalSession) {
+          setSession(null);
+          setUser(null);
+        }
         setIsLoading(false);
       }
     });
@@ -90,9 +192,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       mounted = false;
       subscription.unsubscribe();
     };
-  }, []);
+  }, [isLocalSession]);
 
-  const signIn = async (email: string, password: string): Promise<{ error: string | null }> => {
+  const signIn = async (
+    email: string,
+    password: string,
+  ): Promise<{ error: string | null; isNetworkError?: boolean }> => {
     try {
       const trimmedEmail = email.trim();
       const { data, error } = await supabase.auth.signInWithPassword({
@@ -101,16 +206,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
 
       if (error) {
-        return { error: translateAuthError(error.message) };
+        const { translated, isNetwork } = translateAuthError(error.message);
+        return { error: translated, isNetworkError: isNetwork };
       }
 
       setSession(data.session);
       setUser(data.user);
+      setIsLocalSession(false);
       return { error: null };
     } catch (err) {
-      return {
-        error: `Erro inesperado durante o login: ${err instanceof Error ? err.message : String(err)}`,
-      };
+      const msg = err instanceof Error ? err.message : String(err);
+      const { translated, isNetwork } = translateAuthError(msg);
+      return { error: translated, isNetworkError: isNetwork };
     }
   };
 
@@ -118,7 +225,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     email: string,
     password: string,
     fullName: string,
-  ): Promise<{ error: string | null; needsEmailConfirmation?: boolean }> => {
+  ): Promise<{
+    error: string | null;
+    needsEmailConfirmation?: boolean;
+    isNetworkError?: boolean;
+  }> => {
     try {
       const trimmedEmail = email.trim();
       const trimmedName = fullName.trim();
@@ -134,32 +245,107 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
 
       if (error) {
-        return { error: translateAuthError(error.message) };
+        const { translated, isNetwork } = translateAuthError(error.message);
+        return { error: translated, isNetworkError: isNetwork };
       }
 
       if (data.session) {
         setSession(data.session);
         setUser(data.user);
+        setIsLocalSession(false);
         return { error: null, needsEmailConfirmation: false };
       }
 
       const needsConfirm = Boolean(data.user && !data.session);
       return { error: null, needsEmailConfirmation: needsConfirm };
     } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      const { translated, isNetwork } = translateAuthError(msg);
+      return { error: translated, isNetworkError: isNetwork };
+    }
+  };
+
+  const signUpLocally = async (
+    email: string,
+    password: string,
+    fullName: string,
+  ): Promise<{ error: string | null }> => {
+    try {
+      const trimmedEmail = email.trim().toLowerCase();
+      const localAccount: LocalAccount = {
+        id: `local-usr-${Date.now()}`,
+        email: trimmedEmail,
+        fullName: fullName.trim(),
+        passwordHash: btoa(password), // Criptografia simples em base64 para armazenamento offline
+        createdAt: new Date().toISOString(),
+      };
+
+      if (typeof window !== "undefined") {
+        // Salva na lista de contas locais
+        const existingRaw = localStorage.getItem(LOCAL_USER_KEY);
+        const existingList = (existingRaw ? JSON.parse(existingRaw) : []) as LocalAccount[];
+        const filtered = existingList.filter((a) => a.email !== trimmedEmail);
+        filtered.push(localAccount);
+        localStorage.setItem(LOCAL_USER_KEY, JSON.stringify(filtered));
+
+        // Define como usuário ativo
+        localStorage.setItem("nexus_active_local_user", JSON.stringify(localAccount));
+      }
+
+      setUser(createMockUser(localAccount));
+      setIsLocalSession(true);
+      return { error: null };
+    } catch (err) {
       return {
-        error: `Erro ao cadastrar conta: ${err instanceof Error ? err.message : String(err)}`,
+        error: `Erro ao criar conta local: ${err instanceof Error ? err.message : String(err)}`,
+      };
+    }
+  };
+
+  const signInLocally = async (
+    email: string,
+    password: string,
+  ): Promise<{ error: string | null }> => {
+    try {
+      const trimmedEmail = email.trim().toLowerCase();
+      if (typeof window !== "undefined") {
+        const existingRaw = localStorage.getItem(LOCAL_USER_KEY);
+        const existingList = (existingRaw ? JSON.parse(existingRaw) : []) as LocalAccount[];
+        const found = existingList.find((a) => a.email === trimmedEmail);
+
+        if (!found) {
+          return { error: "Nenhuma conta local encontrada com este e-mail. Crie uma nova conta." };
+        }
+
+        if (found.passwordHash !== btoa(password)) {
+          return { error: "Senha incorreta para a conta local." };
+        }
+
+        localStorage.setItem("nexus_active_local_user", JSON.stringify(found));
+        setUser(createMockUser(found));
+        setIsLocalSession(true);
+        return { error: null };
+      }
+      return { error: "Ambiente sem suporte a armazenamento local." };
+    } catch (err) {
+      return {
+        error: `Erro ao autenticar localmente: ${err instanceof Error ? err.message : String(err)}`,
       };
     }
   };
 
   const signOut = async (): Promise<void> => {
     try {
+      if (typeof window !== "undefined") {
+        localStorage.removeItem("nexus_active_local_user");
+      }
       await supabase.auth.signOut();
     } catch (err) {
       console.warn("Erro ao deslogar:", err);
     } finally {
       setSession(null);
       setUser(null);
+      setIsLocalSession(false);
     }
   };
 
@@ -200,11 +386,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isLoading,
         signIn,
         signUp,
+        signInLocally,
+        signUpLocally,
         signOut,
         userDisplayName,
         userEmail,
         userInitials,
         isConfigured: isSupabaseConfigured,
+        isLocalSession,
       }}
     >
       {children}

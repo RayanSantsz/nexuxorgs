@@ -11,22 +11,77 @@ import type {
   ActivityEntry,
 } from "./types";
 
-const rawUrl = (import.meta.env["VITE_SUPABASE_URL"] as string | undefined) || "";
-// Limpa qualquer sufixo acidental como /rest/v1 ou barra final
-const supabaseUrl = rawUrl.replace(/\/rest\/v1\/?$/, "").replace(/\/$/, "");
-const supabaseAnonKey = (import.meta.env["VITE_SUPABASE_ANON_KEY"] as string | undefined) || "";
+const DEFAULT_SUPABASE_URL = "https://qpmywfhcusbiqcpvkxem.supabase.co";
+const DEFAULT_SUPABASE_KEY =
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFwbXl3ZmhjdXNiaXFjcHZreGVtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg2MjY4ODcsImV4cCI6MjEwNDIwMjg4N30._Es4sqe8o9fo_qFyU2gkoKbEhp-SC0eDfRwL3kUPbPs";
+
+function sanitizeSupabaseUrl(url: string | undefined): string | null {
+  if (!url) return null;
+  const trimmed = url.trim();
+  if (
+    trimmed.includes("seu-projeto") ||
+    trimmed.includes("placeholder") ||
+    trimmed.includes("example") ||
+    !trimmed.includes(".supabase.co")
+  ) {
+    return null;
+  }
+  return trimmed.replace(/\/rest\/v1\/?$/, "").replace(/\/$/, "");
+}
+
+function sanitizeSupabaseKey(key: string | undefined): string | null {
+  if (!key) return null;
+  const trimmed = key.trim();
+  if (
+    trimmed === "placeholder" ||
+    trimmed === "sua-chave-anon-publica-aqui" ||
+    trimmed.includes("sua-chave") ||
+    trimmed.length < 20
+  ) {
+    return null;
+  }
+  return trimmed;
+}
+
+// Obtenção resiliente de variáveis (Vite client + SSR + fallback seguro com credenciais reais)
+export const supabaseUrl: string =
+  sanitizeSupabaseUrl(
+    typeof import.meta !== "undefined" && import.meta.env
+      ? import.meta.env.VITE_SUPABASE_URL
+      : undefined,
+  ) ||
+  sanitizeSupabaseUrl(
+    typeof process !== "undefined" && process.env ? process.env["VITE_SUPABASE_URL"] : undefined,
+  ) ||
+  DEFAULT_SUPABASE_URL;
+
+export const supabaseAnonKey: string =
+  sanitizeSupabaseKey(
+    typeof import.meta !== "undefined" && import.meta.env
+      ? import.meta.env.VITE_SUPABASE_ANON_KEY
+      : undefined,
+  ) ||
+  sanitizeSupabaseKey(
+    typeof process !== "undefined" && process.env
+      ? process.env["VITE_SUPABASE_ANON_KEY"]
+      : undefined,
+  ) ||
+  DEFAULT_SUPABASE_KEY;
 
 export const isSupabaseConfigured = Boolean(
   supabaseUrl &&
   supabaseAnonKey &&
   supabaseUrl.includes(".supabase.co") &&
-  supabaseAnonKey !== "sua-chave-anon-publica-aqui",
+  !supabaseUrl.includes("seu-projeto"),
 );
 
-export const supabase: SupabaseClient = createClient(
-  supabaseUrl || "https://placeholder.supabase.co",
-  supabaseAnonKey || "placeholder",
-);
+export const supabase: SupabaseClient = createClient(supabaseUrl, supabaseAnonKey, {
+  auth: {
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: true,
+  },
+});
 
 export interface SupabaseStatus {
   configured: boolean;
