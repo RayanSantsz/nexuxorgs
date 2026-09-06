@@ -16,6 +16,7 @@ import { AuthGate } from "../components/auth/auth-gate";
 import { StoreProvider } from "../lib/store";
 import { UIProvider } from "../components/ui-context";
 import { PWAProvider } from "../lib/pwa-context";
+import { GoogleCalendarProvider } from "../lib/google-calendar-context";
 import { AppLayout } from "../components/app-layout";
 import { Toaster } from "../components/ui/sonner";
 
@@ -125,12 +126,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="pt-BR">
+    <html lang="pt-BR" className="dark">
       <head>
         <HeadContent />
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem("nexus_theme");var isDark=t==="dark"||(t==="system"&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(isDark){document.documentElement.classList.add("dark");document.documentElement.style.colorScheme="dark";}else{document.documentElement.classList.remove("dark");document.documentElement.style.colorScheme="light";}}catch(e){}})();`,
+            __html: `(function(){try{localStorage.setItem("nexus_theme","dark");document.documentElement.classList.add("dark");document.documentElement.style.colorScheme="dark";}catch(e){}})();`,
           }}
         />
       </head>
@@ -150,12 +151,14 @@ function RootComponent() {
         <StoreProvider>
           <UIProvider>
             <PWAProvider>
-              <AuthGate>
-                <AppLayout>
-                  <Outlet />
-                </AppLayout>
-              </AuthGate>
-              <Toaster position="top-right" />
+              <GoogleCalendarProvider>
+                <AuthGate>
+                  <AppLayout>
+                    <Outlet />
+                  </AppLayout>
+                </AuthGate>
+                <Toaster position="top-right" />
+              </GoogleCalendarProvider>
             </PWAProvider>
           </UIProvider>
         </StoreProvider>

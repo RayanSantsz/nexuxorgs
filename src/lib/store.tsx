@@ -38,7 +38,8 @@ interface StoreValue {
   addTask: (t: Pick<Task, "title" | "projectId" | "priority" | "dueDate"> & Partial<Task>) => void;
   addTransaction: (t: Omit<Transaction, "id">) => void;
   deleteTransaction: (id: string) => void;
-  addEvent: (e: Omit<CalendarEvent, "id">) => void;
+  addEvent: (e: Omit<CalendarEvent, "id">) => CalendarEvent;
+  updateEvent: (id: string, patch: Partial<CalendarEvent>) => void;
   deleteEvent: (id: string) => void;
   updateTask: (id: string, patch: Partial<Task>) => void;
   moveTask: (id: string, status: TaskStatus) => void;
@@ -227,10 +228,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ...d,
           transactions: d.transactions.filter((t) => t.id !== id),
         })),
-      addEvent: (e) =>
+      addEvent: (e) => {
+        const newEvt: CalendarEvent = { ...e, id: uid() };
         setData((d) => ({
           ...d,
-          events: [...d.events, { ...e, id: uid() }],
+          events: [...d.events, newEvt],
+        }));
+        return newEvt;
+      },
+      updateEvent: (id, patch) =>
+        setData((d) => ({
+          ...d,
+          events: d.events.map((x) => (x.id === id ? { ...x, ...patch } : x)),
         })),
       deleteEvent: (id) =>
         setData((d) => ({

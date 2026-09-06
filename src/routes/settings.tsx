@@ -7,17 +7,22 @@ import {
   Sliders,
   Check,
   Moon,
-  Sun,
-  Laptop,
   Smartphone,
   Download,
   RefreshCw,
   Wifi,
   WifiOff,
+  Calendar as CalendarIcon,
+  ExternalLink,
+  Loader2,
+  Sparkles,
 } from "lucide-react";
 import { useUI } from "@/components/ui-context";
 import { usePWA } from "@/lib/pwa-context";
+import { useStore } from "@/lib/store";
+import { useGoogleCalendar } from "@/lib/google-calendar-context";
 import { PWAInstallDialog } from "@/components/pwa-install-dialog";
+import { GoogleCalendarDialog } from "@/components/google-calendar-dialog";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 
@@ -26,9 +31,14 @@ export const Route = createFileRoute("/settings")({
 });
 
 function SettingsPage() {
-  const { theme, setTheme } = useUI();
+  const { theme } = useUI();
   const { isInstalled, isOnline } = usePWA();
+  const { data, updateEvent } = useStore();
+  const { isConnected, connectedEmail, connect, disconnect, syncAllEvents, isSyncing } =
+    useGoogleCalendar();
+
   const [installDialogOpen, setInstallDialogOpen] = useState(false);
+  const [calendarDialogOpen, setCalendarDialogOpen] = useState(false);
   const [currency, setCurrency] = useState("BRL");
   const [dateFormat, setDateFormat] = useState("DD/MM/YYYY");
   const [autoSaveToast, setAutoSaveToast] = useState(true);
@@ -153,95 +163,29 @@ function SettingsPage() {
           </h2>
         </div>
         <p className="metadata -mt-2">
-          Escolha entre o modo escuro obsidian de alto contraste ou o modo claro editorial em tons
-          quentes de papel.
+          O sistema opera exclusivamente em tema escuro obsidian para máxima legibilidade, foco e
+          sofisticação editorial.
         </p>
 
-        {/* Theme Selectors */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-          {/* Dark Mode */}
-          <button
-            type="button"
-            onClick={() => setTheme("dark")}
-            className={`flex flex-col items-start gap-2.5 rounded-2xl border p-4 text-left transition-all cursor-pointer ${
-              theme === "dark"
-                ? "border-accent bg-accent-soft/50 ring-2 ring-accent/30 shadow-soft"
-                : "border-border bg-card hover:bg-surface-muted/50 hover:border-border-strong"
-            }`}
-          >
-            <div className="flex w-full items-center justify-between">
-              <div className="flex size-8 items-center justify-center rounded-xl bg-card border border-border text-accent">
-                <Moon className="size-4" />
-              </div>
-              {theme === "dark" && (
-                <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold text-accent-foreground">
-                  Ativo
-                </span>
-              )}
+        {/* Exclusive Dark Theme Card */}
+        <div className="rounded-2xl border border-accent/40 bg-accent-soft/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="flex size-10 items-center justify-center rounded-2xl bg-card border border-border text-accent shadow-xs">
+              <Moon className="size-5" />
             </div>
             <div>
-              <p className="text-xs font-bold text-foreground">Tema Escuro</p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                Obsidian charcoal de alto contraste com cartões suaves.
-              </p>
-            </div>
-          </button>
-
-          {/* Light Mode */}
-          <button
-            type="button"
-            onClick={() => setTheme("light")}
-            className={`flex flex-col items-start gap-2.5 rounded-2xl border p-4 text-left transition-all cursor-pointer ${
-              theme === "light"
-                ? "border-accent bg-accent-soft/50 ring-2 ring-accent/30 shadow-soft"
-                : "border-border bg-card hover:bg-surface-muted/50 hover:border-border-strong"
-            }`}
-          >
-            <div className="flex w-full items-center justify-between">
-              <div className="flex size-8 items-center justify-center rounded-xl bg-card border border-border text-warning">
-                <Sun className="size-4" />
-              </div>
-              {theme === "light" && (
+              <div className="flex items-center gap-2">
+                <p className="text-sm font-bold text-foreground">Tema Escuro Obsidian</p>
                 <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold text-accent-foreground">
-                  Ativo
+                  Ativo Permanente
                 </span>
-              )}
-            </div>
-            <div>
-              <p className="text-xs font-bold text-foreground">Tema Claro</p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                Warm off-white (#F6F5F2) editorial com cartões nítidos.
-              </p>
-            </div>
-          </button>
-
-          {/* System Mode */}
-          <button
-            type="button"
-            onClick={() => setTheme("system")}
-            className={`flex flex-col items-start gap-2.5 rounded-2xl border p-4 text-left transition-all cursor-pointer ${
-              theme === "system"
-                ? "border-accent bg-accent-soft/50 ring-2 ring-accent/30 shadow-soft"
-                : "border-border bg-card hover:bg-surface-muted/50 hover:border-border-strong"
-            }`}
-          >
-            <div className="flex w-full items-center justify-between">
-              <div className="flex size-8 items-center justify-center rounded-xl bg-card border border-border text-foreground">
-                <Laptop className="size-4" />
               </div>
-              {theme === "system" && (
-                <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold text-accent-foreground">
-                  Ativo
-                </span>
-              )}
-            </div>
-            <div>
-              <p className="text-xs font-bold text-foreground">Sistema (Automático)</p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                Sincroniza automaticamente com o sistema operacional.
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Paleta refinada com fundo charcoal profundo, cartões suaves e contraste ideal para
+                ergonomia visual contínua.
               </p>
             </div>
-          </button>
+          </div>
         </div>
 
         {/* Operational notifications switch */}
@@ -280,6 +224,81 @@ function SettingsPage() {
           >
             <Check className="size-3.5 mr-1.5" /> Salvar Preferências
           </Button>
+        </div>
+      </div>
+
+      {/* Google Calendar Integration Card */}
+      <div className="surface-card p-6 space-y-5 border-border">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <CalendarIcon className="size-4 text-accent" />
+            <h2 className="text-base font-semibold tracking-tight text-foreground">
+              Integração Google Calendar
+            </h2>
+          </div>
+          {isConnected ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-success/30 bg-success-soft/30 px-2.5 py-0.5 text-[11px] font-semibold text-success">
+              <span className="size-1.5 rounded-full bg-success animate-pulse" />
+              Sincronização Ativa
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-muted px-2.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
+              Desconectado
+            </span>
+          )}
+        </div>
+
+        <p className="metadata -mt-2">
+          Conecte sua conta do Google para sincronizar automaticamente reuniões, revisões e entregas
+          da sua Agenda com o Google Calendar. Adições e remoções de compromissos refletem em tempo
+          real.
+        </p>
+
+        <div className="rounded-2xl border border-border bg-card p-4 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <p className="text-xs font-bold text-foreground">
+                {isConnected ? "Conta Google Vinculada" : "Conta não vinculada"}
+              </p>
+              <p className="text-[11px] text-muted-foreground">
+                {isConnected
+                  ? connectedEmail || "Sua conta do Google está conectada e operando em tempo real."
+                  : "Autorize o acesso ao Google Calendar para sincronizar seus compromissos automaticamente."}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {isConnected ? (
+                <>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setCalendarDialogOpen(true)}
+                    className="rounded-xl border-border text-xs font-semibold hover:bg-secondary"
+                  >
+                    Gerenciar
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={disconnect}
+                    className="rounded-xl border-danger/30 text-danger hover:bg-danger-soft/20 text-xs font-semibold"
+                  >
+                    Desconectar
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  size="sm"
+                  onClick={() => setCalendarDialogOpen(true)}
+                  className="rounded-xl bg-ink text-ink-foreground px-3.5 text-xs font-semibold shadow-sm hover:opacity-90"
+                >
+                  <CalendarIcon className="size-3.5 mr-1.5" />
+                  Conectar Google Calendar
+                </Button>
+              )}
+            </div>
+          </div>
         </div>
       </div>
 
@@ -432,6 +451,9 @@ function SettingsPage() {
           </p>
         </div>
       </div>
+
+      {/* Google Calendar Dialog */}
+      <GoogleCalendarDialog open={calendarDialogOpen} onOpenChange={setCalendarDialogOpen} />
     </div>
   );
 }

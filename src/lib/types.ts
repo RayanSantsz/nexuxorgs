@@ -85,6 +85,8 @@ export interface CalendarEvent {
   clientId?: ID | undefined;
   projectId?: ID | undefined;
   kind: "meeting" | "review" | "delivery" | "focus";
+  googleEventId?: string | undefined;
+  googleHtmlLink?: string | undefined;
 }
 
 export interface ActivityEntry {

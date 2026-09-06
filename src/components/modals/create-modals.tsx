@@ -7,15 +7,26 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { ImageIcon, Upload } from "lucide-react";
+import { ImageIcon, Upload, Calendar } from "lucide-react";
+import { toast } from "sonner";
 import { useUI } from "../ui-context";
 import { useStore } from "@/lib/store";
+import { useGoogleCalendar } from "@/lib/google-calendar-context";
 import type { Priority, TxType } from "@/lib/types";
 
 export function CreateModals() {
   const { createKind, closeCreate } = useUI();
-  const { data, addProject, addTask, addClient, addTransaction, addEvent, addShowcaseProject } =
-    useStore();
+  const {
+    data,
+    addProject,
+    addTask,
+    addClient,
+    addTransaction,
+    addEvent,
+    updateEvent,
+    addShowcaseProject,
+  } = useStore();
+  const { isConnected, connectedEmail, syncEventToGoogle } = useGoogleCalendar();
 
   const today = new Date().toISOString().slice(0, 10);
   const inTwoWeeks = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
@@ -170,10 +181,11 @@ export function CreateModals() {
     closeCreate();
   };
 
-  const handleCreateEvent = (e: React.FormEvent) => {
+  const handleCreateEvent = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!evtTitle.trim()) return;
-    addEvent({
+
+    const newEvt = addEvent({
       title: evtTitle.trim(),
       date: evtDate,
       time: evtTime,
@@ -182,8 +194,44 @@ export function CreateModals() {
       clientId: evtClientId || undefined,
       projectId: evtProjectId || undefined,
     });
+
     setEvtTitle("");
     closeCreate();
+
+    // Sincronização automática com Google Calendar se conectado
+    if (isConnected) {
+      const client = evtClientId ? data.clients.find((c) => c.id === evtClientId) : undefined;
+      const project = evtProjectId ? data.projects.find((p) => p.id === evtProjectId) : undefined;
+
+      try {
+        const synced = await syncEventToGoogle(
+          newEvt,
+          client?.company || client?.name,
+          project?.name,
+        );
+
+        if (synced?.googleEventId) {
+          updateEvent(newEvt.id, {
+            googleEventId: synced.googleEventId,
+            googleHtmlLink: synced.googleHtmlLink,
+          });
+
+          toast.success("Evento adicionado e sincronizado com o Google Calendar!", {
+            action: {
+              label: "Ver no Google",
+              onClick: () => window.open(synced.googleHtmlLink, "_blank"),
+            },
+          });
+        } else {
+          toast.success("Evento adicionado à sua Agenda.");
+        }
+      } catch (err) {
+        console.error("Erro na sincronização automática com Google Calendar:", err);
+        toast.success("Evento adicionado à Agenda.");
+      }
+    } else {
+      toast.success("Evento adicionado à Agenda.");
+    }
   };
 
   return (
@@ -692,6 +740,29 @@ export function CreateModals() {
                   <option value="focus">Foco Profundo</option>
                 </select>
               </div>
+            </div>
+
+            {/* Google Calendar Sync Indicator */}
+            <div
+              className={`rounded-xl border p-2.5 flex items-center justify-between text-xs ${
+                isConnected
+                  ? "border-success/30 bg-success-soft/30 text-foreground"
+                  : "border-border bg-surface-muted/50 text-muted-foreground"
+              }`}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <Calendar
+                  className={`size-3.5 shrink-0 ${isConnected ? "text-success" : "text-muted-foreground"}`}
+                />
+                <span className="text-[11px] truncate">
+                  {isConnected
+                    ? `Sincronização com Google Calendar ativa (${connectedEmail || "Google"})`
+                    : "Conecte o Google Calendar nas Configurações para sincronizar em tempo real"}
+                </span>
+              </div>
+              {isConnected && (
+                <span className="size-2 rounded-full bg-success shrink-0 animate-pulse" />
+              )}
             </div>
 
             <DialogFooter className="pt-2">

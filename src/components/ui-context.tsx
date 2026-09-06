@@ -11,7 +11,7 @@ import {
 export type CreateKind =
   "project" | "task" | "client" | "transaction" | "event" | "showcase" | null;
 
-export type ThemePreference = "light" | "dark" | "system";
+export type ThemePreference = "dark";
 
 interface UIValue {
   sidebarExpanded: boolean;
@@ -26,8 +26,8 @@ interface UIValue {
   activeTaskId: string | null;
   openTask: (id: string | null) => void;
   theme: ThemePreference;
-  effectiveTheme: "light" | "dark";
-  setTheme: (t: ThemePreference) => void;
+  effectiveTheme: "dark";
+  setTheme: (t?: ThemePreference) => void;
   toggleTheme: () => void;
   period: string;
   setPeriod: (p: string) => void;
@@ -42,58 +42,31 @@ export function UIProvider({ children }: { children: ReactNode }) {
   const [createKind, setCreateKind] = useState<CreateKind>(null);
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
   const [period, setPeriod] = useState("Este mês");
-  const [theme, setThemeState] = useState<ThemePreference>(() => {
-    if (typeof window !== "undefined") {
-      const saved = localStorage.getItem("nexus_theme") as ThemePreference | null;
-      if (saved === "light" || saved === "dark" || saved === "system") return saved;
-    }
-    return "light";
-  });
+  const theme = "dark" as const;
+  const effectiveTheme = "dark" as const;
 
-  const [effectiveTheme, setEffectiveTheme] = useState<"light" | "dark">("light");
-
-  const setTheme = useCallback((t: ThemePreference) => {
-    setThemeState(t);
+  const setTheme = useCallback(() => {
     try {
-      localStorage.setItem("nexus_theme", t);
+      localStorage.setItem("nexus_theme", "dark");
     } catch {
-      // Ignore storage write failures (e.g. private mode or disabled cookies)
+      // Ignore storage errors
     }
   }, []);
 
   const toggleTheme = useCallback(() => {
-    setTheme(effectiveTheme === "dark" ? "light" : "dark");
-  }, [effectiveTheme, setTheme]);
+    // Sistema opera exclusivamente em tema escuro
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
-    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-
-    const applyTheme = () => {
-      let resolved: "light" | "dark" = "light";
-      if (theme === "system") {
-        resolved = mediaQuery.matches ? "dark" : "light";
-      } else {
-        resolved = theme;
-      }
-      setEffectiveTheme(resolved);
-
-      if (resolved === "dark") {
-        root.classList.add("dark");
-      } else {
-        root.classList.remove("dark");
-      }
-      root.style.colorScheme = resolved;
-    };
-
-    applyTheme();
-
-    const listener = () => {
-      if (theme === "system") applyTheme();
-    };
-    mediaQuery.addEventListener("change", listener);
-    return () => mediaQuery.removeEventListener("change", listener);
-  }, [theme]);
+    root.classList.add("dark");
+    root.style.colorScheme = "dark";
+    try {
+      localStorage.setItem("nexus_theme", "dark");
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
 
   const openCreate = useCallback((k: Exclude<CreateKind, null>) => setCreateKind(k), []);
 
