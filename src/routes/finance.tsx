@@ -11,7 +11,10 @@ import {
   Clock,
   AlertCircle,
   Filter,
+  Download,
+  Trash2,
 } from "lucide-react";
+import { toast } from "sonner";
 import { useStore, useMetrics } from "@/lib/store";
 import { useUI } from "@/components/ui-context";
 import { brl, shortDate } from "@/lib/format";
@@ -26,7 +29,7 @@ export const Route = createFileRoute("/finance")({
 type FilterType = "all" | "income" | "expense" | "pending" | "overdue";
 
 function FinancePage() {
-  const { data, markTransactionPaid } = useStore();
+  const { data, markTransactionPaid, deleteTransaction } = useStore();
   const { revenue, expenses, profit, outstanding, overdueInvoices } = useMetrics();
   const { openCreate } = useUI();
 
@@ -66,6 +69,60 @@ function FinancePage() {
       return matchesSearch && matchesType;
     });
   }, [data.transactions, filterType, searchQuery, clientMap]);
+
+  const handleExportCsv = () => {
+    if (data.transactions.length === 0) {
+      toast.info("Nenhuma transação disponível para exportação.");
+      return;
+    }
+
+    const headers = [
+      "ID",
+      "Data",
+      "Descrição",
+      "Categoria",
+      "Tipo",
+      "Valor (BRL)",
+      "Status",
+      "Cliente",
+      "Projeto",
+    ];
+
+    const rows = filteredTransactions.map((t) => {
+      const client = t.clientId ? clientMap.get(t.clientId) : null;
+      const project = t.projectId ? projectMap.get(t.projectId) : null;
+      return [
+        t.id,
+        t.date,
+        `"${t.description.replace(/"/g, '""')}"`,
+        `"${t.category.replace(/"/g, '""')}"`,
+        t.type === "income" ? "Receita" : "Despesa",
+        t.amount.toFixed(2),
+        t.status,
+        `"${(client?.company || "").replace(/"/g, '""')}"`,
+        `"${(project?.name || "").replace(/"/g, '""')}"`,
+      ].join(",");
+    });
+
+    const csvContent = "\uFEFF" + [headers.join(","), ...rows].join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", `nexus_financeiro_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    toast.success("Relatório financeiro exportado com sucesso (CSV)!");
+  };
+
+  const handleDeleteTx = (id: string, desc: string) => {
+    if (window.confirm(`Deseja realmente remover o lançamento "${desc}"?`)) {
+      deleteTransaction(id);
+      toast.success("Lançamento removido do livro-caixa.");
+    }
+  };
 
   return (
     <div className="space-y-6 pb-12 animate-in fade-in-50 duration-300">
@@ -280,6 +337,18 @@ function FinancePage() {
                 </button>
               ))}
             </div>
+
+            {/* Export button */}
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleExportCsv}
+              className="h-8 rounded-xl border-border text-xs font-semibold hover:bg-secondary gap-1.5"
+              title="Exportar transações em arquivo CSV"
+            >
+              <Download className="size-3.5" />
+              <span className="hidden sm:inline">Exportar CSV</span>
+            </Button>
           </div>
         </div>
 
@@ -344,6 +413,15 @@ function FinancePage() {
                           Pagar
                         </button>
                       )}
+
+                      <button
+                        onClick={() => handleDeleteTx(tx.id, tx.description)}
+                        className="rounded-lg p-1 text-muted-foreground hover:text-danger hover:bg-danger-soft/20 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        title="Remover transação"
+                        aria-label={`Remover transação: ${tx.description}`}
+                      >
+                        <Trash2 className="size-3.5" />
+                      </button>
                     </div>
                   </div>
                 </div>

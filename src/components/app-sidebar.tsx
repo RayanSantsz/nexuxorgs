@@ -146,16 +146,20 @@ export function AppSidebar({ onNavigate }: { onNavigate?: () => void }) {
             </span>
           ) : null}
         </Link>
-        <button
-          onClick={toggleSidebar}
-          className={cn(
-            "mt-1 flex h-9 items-center gap-3 rounded-xl px-3 text-[12px] text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground",
-            !expanded && "justify-center px-0",
-          )}
-        >
-          <PanelLeft className="size-4" strokeWidth={1.75} />
-          {expanded ? <span>Recolher</span> : null}
-        </button>
+        {!onNavigate && (
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            aria-label="Recolher menu lateral"
+            className={cn(
+              "mt-1 flex h-9 items-center gap-3 rounded-xl px-3 text-[12px] text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground",
+              !expanded && "justify-center px-0",
+            )}
+          >
+            <PanelLeft className="size-4" strokeWidth={1.75} />
+            {expanded ? <span>Recolher</span> : null}
+          </button>
+        )}
       </div>
     </aside>
   );

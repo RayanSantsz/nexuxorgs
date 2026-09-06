@@ -11,6 +11,7 @@ import {
   ExternalLink,
   RefreshCw,
   Loader2,
+  Download,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useStore } from "@/lib/store";
@@ -88,6 +89,74 @@ function AgendaPage() {
     } else {
       toast.success("Evento removido com sucesso.");
     }
+  };
+
+  const handleExportIcs = () => {
+    if (data.events.length === 0) {
+      toast.info("Nenhum evento agendado para exportar.");
+      return;
+    }
+
+    const formatIcsDate = (d: Date): string => {
+      const pad = (n: number) => String(n).padStart(2, "0");
+      return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(
+        d.getUTCHours(),
+      )}${pad(d.getUTCMinutes())}00Z`;
+    };
+
+    const nowStr = formatIcsDate(new Date());
+
+    const icsLines = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//Nexus//Sistema de Gerenciamento//PT-BR",
+      "CALSCALE:GREGORIAN",
+      "METHOD:PUBLISH",
+    ];
+
+    for (const evt of data.events) {
+      const [h, m] = (evt.time || "09:00").split(":").map(Number);
+      const start = new Date(`${evt.date}T00:00:00`);
+      start.setHours(h || 9, m || 0, 0, 0);
+      const end = new Date(start.getTime() + (evt.durationMin || 30) * 60 * 1000);
+
+      const client = evt.clientId ? clientMap.get(evt.clientId) : null;
+      const project = evt.projectId ? projectMap.get(evt.projectId) : null;
+
+      const desc = [
+        `Tipo: ${evt.kind.toUpperCase()}`,
+        client ? `Cliente: ${client.company}` : "",
+        project ? `Projeto: ${project.name}` : "",
+      ]
+        .filter(Boolean)
+        .join("\\n");
+
+      icsLines.push("BEGIN:VEVENT");
+      icsLines.push(`UID:${evt.id}@nexus.system`);
+      icsLines.push(`DTSTAMP:${nowStr}`);
+      icsLines.push(`DTSTART:${formatIcsDate(start)}`);
+      icsLines.push(`DTEND:${formatIcsDate(end)}`);
+      icsLines.push(`SUMMARY:${evt.title.replace(/\n/g, " ")}`);
+      if (desc) icsLines.push(`DESCRIPTION:${desc}`);
+      icsLines.push("END:VEVENT");
+    }
+
+    icsLines.push("END:VCALENDAR");
+
+    const blob = new Blob([icsLines.join("\r\n")], {
+      type: "text/calendar;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `nexus_agenda_${new Date().toISOString().slice(0, 10)}.ics`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    toast.success(
+      "Agenda exportada com sucesso (.ics)! Compatível com Google Calendar, Apple e Outlook.",
+    );
   };
 
   const selectedDateStr = selectedDate.toISOString().slice(0, 10);
@@ -273,6 +342,18 @@ function AgendaPage() {
               Conectar Google Calendar
             </Button>
           )}
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleExportIcs}
+            className="h-8 rounded-xl text-xs font-semibold border-border bg-card hover:bg-secondary gap-1.5"
+            title="Exportar agenda como arquivo iCalendar (.ics)"
+          >
+            <Download className="size-3.5" />
+            <span className="hidden sm:inline">Exportar .ics</span>
+          </Button>
         </div>
       </div>
 
