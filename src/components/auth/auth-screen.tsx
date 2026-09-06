@@ -11,8 +11,6 @@ import {
   ArrowRight,
   CheckCircle2,
   AlertCircle,
-  Sparkles,
-  WifiOff,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
@@ -28,7 +26,6 @@ export function AuthScreen() {
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [registerSuccess, setRegisterSuccess] = useState<string | null>(null);
-  const [isNetworkIssue, setIsNetworkIssue] = useState(false);
 
   // Form states
   const [fullName, setFullName] = useState("");
@@ -39,7 +36,6 @@ export function AuthScreen() {
   const resetForm = () => {
     setErrorMessage(null);
     setRegisterSuccess(null);
-    setIsNetworkIssue(false);
     setPassword("");
     setConfirmPassword("");
   };
@@ -53,7 +49,6 @@ export function AuthScreen() {
     e.preventDefault();
     setErrorMessage(null);
     setRegisterSuccess(null);
-    setIsNetworkIssue(false);
 
     if (!fullName.trim()) {
       setErrorMessage("Por favor, informe seu nome completo.");
@@ -78,25 +73,16 @@ export function AuthScreen() {
 
     if (result.error) {
       setErrorMessage(result.error);
-      setIsNetworkIssue(Boolean(result.isNetworkError));
       toast.error(result.error);
       return;
     }
 
-    if (result.needsEmailConfirmation) {
-      setRegisterSuccess(
-        "Conta criada com sucesso no Supabase! Verifique sua caixa de entrada para confirmar. Se a confirmação estiver desativada no seu painel, você já pode entrar na aba 'Entrar'.",
-      );
-      toast.success("Conta criada! Verifique seu e-mail para confirmar o acesso.");
-    } else {
-      toast.success("Conta criada e autenticada com sucesso! Bem-vindo ao Nexus OS.");
-    }
+    toast.success("Conta criada e autenticada com sucesso! Bem-vindo ao Nexus.");
   };
 
   const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
-    setIsNetworkIssue(false);
 
     if (!email.trim() || !email.includes("@")) {
       setErrorMessage("Informe um e-mail válido.");
@@ -113,7 +99,6 @@ export function AuthScreen() {
 
     if (result.error) {
       setErrorMessage(result.error);
-      setIsNetworkIssue(Boolean(result.isNetworkError));
       toast.error(result.error);
       return;
     }
@@ -173,38 +158,11 @@ export function AuthScreen() {
 
           {/* Feedback Messages */}
           {errorMessage && (
-            <div className="mt-4 space-y-3">
+            <div className="mt-4">
               <div className="flex items-start gap-2.5 rounded-xl border border-danger/30 bg-danger-soft/20 p-3 text-xs text-danger animate-in fade-in duration-200">
                 <AlertCircle className="mt-0.5 size-4 shrink-0" />
                 <p className="flex-1 font-medium leading-relaxed">{errorMessage}</p>
               </div>
-
-              {/* Botão de Desbloqueio e Acesso Imediato */}
-              {(isNetworkIssue ||
-                errorMessage.toLowerCase().includes("tentativas") ||
-                errorMessage.toLowerCase().includes("rate limit")) && (
-                <div className="rounded-xl border border-accent/40 bg-accent-soft/30 p-3.5 space-y-2.5 text-xs animate-in fade-in duration-200">
-                  <div className="flex items-center gap-1.5 text-accent font-semibold">
-                    <Sparkles className="size-3.5" />
-                    <span>Liberar Acesso Imediato ao Sistema</span>
-                  </div>
-                  <p className="text-[11px] text-muted-foreground leading-relaxed">
-                    O Supabase limitou temporariamente o envio de e-mails de confirmação devido a
-                    tentativas recentes. Para entrar agora mesmo sem esperar, clique no botão abaixo
-                    para ativar sua conta de administrador local:
-                  </p>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => void handleLocalFallback()}
-                    disabled={loading}
-                    className="w-full rounded-xl border-accent/50 text-xs font-semibold text-accent hover:bg-accent hover:text-accent-foreground transition-all"
-                  >
-                    Entrar Imediatamente como Administrador
-                  </Button>
-                </div>
-              )}
             </div>
           )}
 
