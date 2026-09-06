@@ -34,8 +34,15 @@ function SettingsPage() {
   const { theme } = useUI();
   const { isInstalled, isOnline } = usePWA();
   const { data, updateEvent } = useStore();
-  const { isConnected, connectedEmail, connect, disconnect, syncAllEvents, isSyncing } =
-    useGoogleCalendar();
+  const {
+    isConnected,
+    connectedEmail,
+    connect,
+    disconnect,
+    syncAllEvents,
+    isSyncing,
+    hasConfiguredClientId,
+  } = useGoogleCalendar();
 
   const [installDialogOpen, setInstallDialogOpen] = useState(false);
   const [calendarDialogOpen, setCalendarDialogOpen] = useState(false);
@@ -263,7 +270,9 @@ function SettingsPage() {
               <p className="text-[11px] text-muted-foreground">
                 {isConnected
                   ? connectedEmail || "Sua conta do Google está conectada e operando em tempo real."
-                  : "Autorize o acesso ao Google Calendar para sincronizar seus compromissos automaticamente."}
+                  : hasConfiguredClientId
+                    ? "Client ID configurado. Clique para autenticar ou gerenciar suas credenciais."
+                    : "Configure seu Client ID do Google Cloud para sincronização automática ou use a adição com 1 clique."}
               </p>
             </div>
 

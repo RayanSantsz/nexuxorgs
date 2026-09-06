@@ -22,18 +22,41 @@ export interface GoogleCalendarSession {
   syncEnabled: boolean;
 }
 
-// Retorna Client ID configurado (variável de ambiente, localStorage ou padrão)
+// Retorna Client ID configurado (localStorage ou variável de ambiente)
 export function getGoogleClientId(): string {
   if (typeof window === "undefined") return "";
-  const stored = localStorage.getItem(GCAL_STORAGE_KEYS.CLIENT_ID);
-  if (stored && stored.trim()) return stored.trim();
 
-  if (typeof import.meta !== "undefined" && import.meta.env?.VITE_GOOGLE_CLIENT_ID) {
-    return (import.meta.env.VITE_GOOGLE_CLIENT_ID as string).trim();
+  try {
+    const stored = localStorage.getItem(GCAL_STORAGE_KEYS.CLIENT_ID);
+    if (stored && stored.trim()) {
+      const clean = stored.trim();
+      // Remove placeholder antigo se tiver ficado em cache
+      if (clean.includes("googleclientid")) {
+        localStorage.removeItem(GCAL_STORAGE_KEYS.CLIENT_ID);
+      } else {
+        return clean;
+      }
+    }
+  } catch {
+    // Falha silenciosa de localStorage
   }
 
-  // Fallback demo/sandbox Client ID configurado para a aplicação
-  return "723696803254-googleclientid.apps.googleusercontent.com";
+  if (typeof import.meta !== "undefined" && import.meta.env?.VITE_GOOGLE_CLIENT_ID) {
+    const envVal = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string).trim();
+    if (envVal && !envVal.includes("googleclientid")) return envVal;
+  }
+
+  return "";
+}
+
+export function isGoogleClientIdValid(id: string): boolean {
+  if (!id) return false;
+  const clean = id.trim();
+  return (
+    clean.length > 20 &&
+    clean.endsWith(".apps.googleusercontent.com") &&
+    !clean.includes("googleclientid")
+  );
 }
 
 export function setGoogleClientId(clientId: string): void {
@@ -146,12 +169,21 @@ export function loadGisScript(): Promise<void> {
 export async function requestGoogleCalendarToken(
   clientIdOverride?: string,
 ): Promise<{ accessToken: string; expiresIn: number; email: string | null }> {
-  await loadGisScript();
+  const clientId = (clientIdOverride || getGoogleClientId()).trim();
 
-  const clientId = clientIdOverride || getGoogleClientId();
   if (!clientId) {
-    throw new Error("Google Client ID não configurado. Adicione seu Client ID nas configurações.");
+    throw new Error(
+      "Google Client ID não configurado. Adicione seu Client ID nas configurações antes de conectar.",
+    );
   }
+
+  if (!isGoogleClientIdValid(clientId)) {
+    throw new Error(
+      "O Client ID informado é inválido. Ele deve ser do formato 'XXXXX-XXXXX.apps.googleusercontent.com' obtido no Google Cloud Console.",
+    );
+  }
+
+  await loadGisScript();
 
   return new Promise((resolve, reject) => {
     try {
@@ -187,7 +219,25 @@ export async function requestGoogleCalendarToken(
         scope: GCAL_SCOPES,
         callback: async (response) => {
           if (response.error) {
-            reject(new Error(response.error_description || response.error));
+            let msg = response.error_description || response.error;
+            const origin = typeof window !== "undefined" ? window.location.origin : "";
+
+            if (msg === "popup_closed_by_user") {
+              msg = "A janela de autorização do Google foi fechada antes de concluir.";
+            } else if (msg === "access_denied") {
+              msg =
+                "Acesso bloqueado pelo Google. Se o app estiver em teste no Google Cloud Console, adicione o seu e-mail em 'Tela de permissão OAuth > Usuários de teste'.";
+            } else if (
+              msg.toLowerCase().includes("origin") ||
+              msg.toLowerCase().includes("redirect_uri")
+            ) {
+              msg = `Origem JavaScript não autorizada. No Google Cloud Console, adicione a URL exata do site (${origin}) em 'Origens JavaScript autorizadas'.`;
+            } else if (msg.toLowerCase().includes("invalid_client")) {
+              msg =
+                "Client ID do Google não encontrado ou inválido. Verifique as credenciais no Google Cloud Console.";
+            }
+
+            reject(new Error(msg));
             return;
           }
 
@@ -217,11 +267,25 @@ export async function requestGoogleCalendarToken(
           resolve({ accessToken, expiresIn, email });
         },
         error_callback: (err) => {
-          reject(
-            new Error(
-              typeof err === "string" ? err : "Autorização do Google cancelada ou recusada",
-            ),
-          );
+          const origin = typeof window !== "undefined" ? window.location.origin : "";
+          const raw =
+            typeof err === "string"
+              ? err
+              : (err as { message?: string; type?: string })?.message ||
+                (err as { type?: string })?.type ||
+                "";
+          let msg = "Autorização do Google cancelada ou recusada.";
+
+          if (raw.includes("popup_closed")) {
+            msg = "A janela de autorização do Google foi fechada antes de autorizar.";
+          } else if (raw.includes("access_denied")) {
+            msg =
+              "Acesso bloqueado: adicione seu e-mail em 'Usuários de teste' na Tela de permissão OAuth no Google Cloud Console.";
+          } else if (raw.includes("origin_mismatch") || raw.includes("redirect_uri")) {
+            msg = `Origem não autorizada: adicione ${origin} nas 'Origens JavaScript autorizadas' do seu Client ID no Google Cloud Console.`;
+          }
+
+          reject(new Error(msg));
         },
       });
 

@@ -6,6 +6,7 @@ import {
   saveGoogleCalendarSession,
   clearGoogleCalendarSession,
   getGoogleClientId,
+  isGoogleClientIdValid,
   setGoogleClientId as persistGoogleClientId,
   requestGoogleCalendarToken,
   createGoogleCalendarEvent,
@@ -17,6 +18,7 @@ export interface GoogleCalendarContextType {
   isConnected: boolean;
   connectedEmail: string | null;
   clientId: string;
+  hasConfiguredClientId: boolean;
   setClientId: (id: string) => void;
   isSyncing: boolean;
   connect: (clientIdOverride?: string) => Promise<{ success: boolean; error?: string }>;
@@ -201,6 +203,7 @@ export function GoogleCalendarProvider({ children }: { children: ReactNode }) {
         isConnected,
         connectedEmail,
         clientId,
+        hasConfiguredClientId: isGoogleClientIdValid(clientId),
         setClientId,
         isSyncing,
         connect,

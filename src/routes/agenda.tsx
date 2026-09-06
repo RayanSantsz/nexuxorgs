@@ -465,22 +465,22 @@ function AgendaPage() {
                           href={evt.googleHtmlLink}
                           target="_blank"
                           rel="noreferrer noopener"
-                          className="flex items-center gap-1 rounded-xl border border-border bg-card px-2.5 py-1 text-[11px] font-medium text-foreground hover:bg-secondary transition-colors"
+                          className="flex items-center gap-1.5 rounded-xl border border-border bg-card px-2.5 py-1 text-[11px] font-medium text-foreground hover:bg-secondary transition-colors"
                           title="Abrir no Google Calendar"
                         >
                           <ExternalLink className="size-3 text-accent" />
-                          <span className="hidden sm:inline">Google Calendar</span>
+                          <span>Ver no Google</span>
                         </a>
                       ) : (
                         <a
                           href={buildWebUrl(evt, client?.company || client?.name, project?.name)}
                           target="_blank"
                           rel="noreferrer noopener"
-                          className="flex items-center gap-1 rounded-xl border border-border bg-card px-2.5 py-1 text-[11px] font-medium text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
-                          title="Abrir ou adicionar no Google Calendar"
+                          className="flex items-center gap-1.5 rounded-xl border border-accent/30 bg-accent-soft/20 px-2.5 py-1 text-[11px] font-medium text-foreground hover:bg-accent-soft/40 transition-colors"
+                          title="Adicionar ao Google Calendar com 1 clique (sem precisar de API)"
                         >
-                          <CalendarIcon className="size-3 text-muted-foreground" />
-                          <span className="hidden sm:inline">Abrir no Google</span>
+                          <CalendarIcon className="size-3 text-accent" />
+                          <span>Salvar no Google</span>
                         </a>
                       )}
 

@@ -26,7 +26,7 @@ export function CreateModals() {
     updateEvent,
     addShowcaseProject,
   } = useStore();
-  const { isConnected, connectedEmail, syncEventToGoogle } = useGoogleCalendar();
+  const { isConnected, connectedEmail, syncEventToGoogle, buildWebUrl } = useGoogleCalendar();
 
   const today = new Date().toISOString().slice(0, 10);
   const inTwoWeeks = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
@@ -230,7 +230,16 @@ export function CreateModals() {
         toast.success("Evento adicionado à Agenda.");
       }
     } else {
-      toast.success("Evento adicionado à Agenda.");
+      const client = evtClientId ? data.clients.find((c) => c.id === evtClientId) : undefined;
+      const project = evtProjectId ? data.projects.find((p) => p.id === evtProjectId) : undefined;
+      const googleWebUrl = buildWebUrl(newEvt, client?.company || client?.name, project?.name);
+
+      toast.success("Evento adicionado à sua Agenda!", {
+        action: {
+          label: "Salvar no Google",
+          onClick: () => window.open(googleWebUrl, "_blank"),
+        },
+      });
     }
   };
 
