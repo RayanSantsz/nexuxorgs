@@ -24,6 +24,13 @@ import { toast } from "sonner";
 
 type AuthTab = "login" | "register";
 
+function qrCodeSource(qrCode: string): string {
+  const value = qrCode.trim();
+  if (!value) return "";
+  if (value.startsWith("data:image/")) return value;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(value)}`;
+}
+
 function FieldIcon({ children }: { children: ReactNode }) {
   return (
     <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
@@ -114,6 +121,7 @@ function MfaScreen({
   onSignOut: () => void;
 }) {
   const [copied, setCopied] = useState(false);
+  const [qrImageError, setQrImageError] = useState(false);
   const isSetup = Boolean(setup);
 
   const copySecret = async () => {
@@ -161,13 +169,19 @@ function MfaScreen({
               </p>
               <div className="flex justify-center rounded-2xl border border-border bg-white p-5">
                 <img
-                  src={`data:image/svg+xml;utf-8,${encodeURIComponent(setup?.qrCode || "")}`}
+                  src={qrCodeSource(setup?.qrCode || "")}
                   alt="QR Code para configurar o Google Authenticator"
                   className="size-48 sm:size-56"
                   width="224"
                   height="224"
+                  onError={() => setQrImageError(true)}
                 />
               </div>
+              {qrImageError && (
+                <p role="alert" className="text-xs leading-5 text-warning">
+                  Não foi possível renderizar o QR Code neste navegador. Use a chave manual abaixo.
+                </p>
+              )}
               <div className="rounded-2xl border border-border bg-surface-muted/50 p-3.5">
                 <p className="text-[11px] font-semibold text-foreground">Não consegue escanear?</p>
                 <div className="mt-2 flex items-center gap-2">
