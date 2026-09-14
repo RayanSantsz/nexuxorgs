@@ -68,7 +68,7 @@ function SettingsPage() {
         toast.error("Erro ao atualizar cache local.");
       }
     } else {
-      window.location.reload();
+      globalThis.location.reload();
     }
   };
 

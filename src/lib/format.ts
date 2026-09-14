@@ -1,3 +1,5 @@
+import type { Transaction, TxStatus } from "./types";
+
 export const brl = (v: number) =>
   new Intl.NumberFormat("pt-BR", {
     style: "currency",
@@ -45,4 +47,25 @@ export const initials = (name: string) =>
     .join("")
     .toUpperCase();
 
-export const todayISO = () => new Date().toISOString().slice(0, 10);
+export const todayISO = () => {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
+export function effectiveTransactionStatus(
+  transaction: Pick<Transaction, "type" | "status" | "dueDate">,
+  today = todayISO(),
+): TxStatus {
+  if (transaction.status === "paid") return "paid";
+  if (
+    transaction.type === "income" &&
+    (transaction.status === "overdue" ||
+      Boolean(transaction.dueDate && transaction.dueDate < today))
+  ) {
+    return "overdue";
+  }
+  return transaction.status;
+}

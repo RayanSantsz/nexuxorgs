@@ -10,6 +10,8 @@ import {
 import { toast } from "sonner";
 import { buildMockData, EMPTY_DATA } from "./mock-data";
 import { isSupabaseConfigured, fetchRemoteAppData } from "./supabase";
+import { useAuth } from "./auth-context";
+import { effectiveTransactionStatus, todayISO } from "./format";
 import type {
   ActivityEntry,
   AppData,
@@ -25,6 +27,30 @@ import type {
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const STORAGE_KEY = "nexus_business_os_data_v1";
+
+function scopedStorageKey(userId: string | undefined): string {
+  return `${STORAGE_KEY}:${userId || "guest"}`;
+}
+
+function parseAppData(raw: string | null): AppData | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return null;
+    return {
+      clients: Array.isArray(parsed.clients) ? parsed.clients : [],
+      projects: Array.isArray(parsed.projects) ? parsed.projects : [],
+      tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
+      transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
+      events: Array.isArray(parsed.events) ? parsed.events : [],
+      activity: Array.isArray(parsed.activity) ? parsed.activity : [],
+      files: Array.isArray(parsed.files) ? parsed.files : [],
+      showcase: Array.isArray(parsed.showcase) ? parsed.showcase : [],
+    };
+  } catch {
+    return null;
+  }
+}
 
 interface StoreValue {
   data: AppData;
@@ -57,33 +83,34 @@ interface StoreValue {
   loadDemoData: () => void;
   clearAllData: () => void;
   resetToDefault: () => void;
+  exportData: () => string;
+  importData: (raw: string) => { error: string | null };
 }
 
 const StoreContext = createContext<StoreValue | null>(null);
 
 export function StoreProvider({ children }: { children: ReactNode }) {
+  const { user, isLocalSession } = useAuth();
+  const storageKey = useMemo(() => scopedStorageKey(user?.id), [user?.id]);
   // Starts with clean empty data by default (no mock data preloaded)
   const [data, setData] = useState<AppData>(EMPTY_DATA);
   const [isLoaded, setIsLoaded] = useState(false);
 
-  // Safe SSR hydration from localStorage on client mount
+  // Hydrates a private data space per authenticated user. The old unscoped key
+  // is migrated once so existing local data is not lost.
   useEffect(() => {
+    setIsLoaded(false);
+    setData(EMPTY_DATA);
     try {
       if (typeof window !== "undefined") {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && typeof parsed === "object") {
-            setData({
-              clients: Array.isArray(parsed.clients) ? parsed.clients : [],
-              projects: Array.isArray(parsed.projects) ? parsed.projects : [],
-              tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
-              transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
-              events: Array.isArray(parsed.events) ? parsed.events : [],
-              activity: Array.isArray(parsed.activity) ? parsed.activity : [],
-              files: Array.isArray(parsed.files) ? parsed.files : [],
-              showcase: Array.isArray(parsed.showcase) ? parsed.showcase : [],
-            });
+        const scopedRaw = localStorage.getItem(storageKey);
+        const legacyRaw = user?.id ? localStorage.getItem(STORAGE_KEY) : null;
+        const parsed = parseAppData(scopedRaw || legacyRaw);
+        if (parsed) {
+          setData(parsed);
+          if (!scopedRaw && legacyRaw) {
+            localStorage.setItem(storageKey, legacyRaw);
+            localStorage.removeItem(STORAGE_KEY);
           }
         }
       }
@@ -92,7 +119,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     } finally {
       setIsLoaded(true);
 
-      if (isSupabaseConfigured) {
+      // Remote reads are performed only after a real Supabase session exists;
+      // local sessions must never receive another user's remote data.
+      if (isSupabaseConfigured && user && !isLocalSession) {
         fetchRemoteAppData().then((remoteData) => {
           if (
             remoteData &&
@@ -108,42 +137,46 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         });
       }
     }
-  }, []);
+  }, [storageKey, user, isLocalSession]);
 
-  // Persist state changes to localStorage
+  // Persiste com pequeno atraso para não bloquear a interface em cada tecla/clique.
   useEffect(() => {
     if (!isLoaded || typeof window === "undefined") return;
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    } catch (err) {
-      console.error("Nexus OS: Erro ao persistir dados no armazenamento local", err);
-    }
-  }, [data, isLoaded]);
+    const timer = window.setTimeout(() => {
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(data));
+      } catch (err) {
+        console.error("Nexus OS: Erro ao persistir dados no armazenamento local", err);
+      }
+    }, 250);
+
+    return () => window.clearTimeout(timer);
+  }, [data, isLoaded, storageKey]);
 
   const loadDemoData = useCallback(() => {
     const demo = buildMockData();
     setData(demo);
     if (typeof window !== "undefined") {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(demo));
+        localStorage.setItem(storageKey, JSON.stringify(demo));
       } catch (err) {
         console.error(err);
       }
     }
     toast.success("Dados de demonstração carregados com sucesso!");
-  }, []);
+  }, [storageKey]);
 
   const clearAllData = useCallback(() => {
     setData(EMPTY_DATA);
     if (typeof window !== "undefined") {
       try {
-        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(storageKey);
       } catch (err) {
         console.error(err);
       }
     }
     toast.success("Todos os dados foram apagados com sucesso!");
-  }, []);
+  }, [storageKey]);
 
   const value = useMemo<StoreValue>(() => {
     const log =
@@ -159,6 +192,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       loadDemoData,
       clearAllData,
       resetToDefault: loadDemoData,
+      exportData: () =>
+        JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), data }, null, 2),
+      importData: (raw) => {
+        const parsed = parseAppData(raw);
+        const envelope = (() => {
+          try {
+            const value = JSON.parse(raw);
+            return value?.data ? parseAppData(JSON.stringify(value.data)) : parsed;
+          } catch {
+            return null;
+          }
+        })();
+        if (!envelope) return { error: "O arquivo não contém um backup válido do Nexus." };
+        setData(envelope);
+        toast.success("Backup restaurado com sucesso!");
+        return { error: null };
+      },
       addClient: (c) =>
         setData((d) =>
           log({ actor: "Você", action: "adicionou cliente", target: c.name, kind: "client" })({
@@ -408,8 +458,27 @@ export function useMetrics() {
     const outstanding = income.filter((t) => t.status !== "paid").reduce((s, t) => s + t.amount, 0);
     const activeProjects = data.projects.filter((p) => p.status !== "completed");
     const openTasks = data.tasks.filter((t) => t.status !== "done");
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayISO();
     const overdueTasks = openTasks.filter((t) => t.dueDate < today);
+    const overdueInvoices = income.filter(
+      (t) => effectiveTransactionStatus(t, today) === "overdue",
+    );
+    const now = new Date();
+    const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    const previousDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const previousMonth = `${previousDate.getFullYear()}-${String(previousDate.getMonth() + 1).padStart(2, "0")}`;
+    const monthRevenue = (month: string) =>
+      income
+        .filter((t) => t.status === "paid" && t.date.slice(0, 7) === month)
+        .reduce((s, t) => s + t.amount, 0);
+    const currentMonthRevenue = monthRevenue(currentMonth);
+    const previousMonthRevenue = monthRevenue(previousMonth);
+    const revenueChangePercent =
+      previousMonthRevenue > 0
+        ? Math.round(((currentMonthRevenue - previousMonthRevenue) / previousMonthRevenue) * 100)
+        : currentMonthRevenue > 0
+          ? 100
+          : 0;
     return {
       revenue,
       expenses: expenseTotal,
@@ -418,7 +487,10 @@ export function useMetrics() {
       activeProjects,
       openTasks,
       overdueTasks,
-      overdueInvoices: income.filter((t) => t.status === "overdue"),
+      overdueInvoices,
+      currentMonthRevenue,
+      previousMonthRevenue,
+      revenueChangePercent,
     };
   }, [data]);
 }

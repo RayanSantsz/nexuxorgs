@@ -30,7 +30,8 @@ type FilterType = "all" | "income" | "expense" | "pending" | "overdue";
 
 function FinancePage() {
   const { data, markTransactionPaid, deleteTransaction } = useStore();
-  const { revenue, expenses, profit, outstanding, overdueInvoices } = useMetrics();
+  const { revenue, expenses, profit, outstanding, overdueInvoices, revenueChangePercent } =
+    useMetrics();
   const { openCreate } = useUI();
 
   const [filterType, setFilterType] = useState<FilterType>("all");
@@ -158,7 +159,7 @@ function FinancePage() {
               Receita Total
             </span>
             <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2.5 py-0.5 text-xs font-semibold text-success">
-              <ArrowUpRight className="size-3.5" /> +12.4% vs mês anterior
+              <ArrowUpRight className="size-3.5" /> {revenueChangePercent}% vs mês anterior
             </span>
           </div>
 

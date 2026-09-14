@@ -46,7 +46,7 @@ export function GoogleCalendarProvider({ children }: { children: ReactNode }) {
   const [clientId, setClientIdState] = useState<string>("");
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
 
-  // Inicializa o estado de conexão a partir do localStorage
+  // Inicializa as configurações locais e mantém o token apenas em memória.
   useEffect(() => {
     if (typeof window === "undefined") return;
     const cid = getGoogleClientId();

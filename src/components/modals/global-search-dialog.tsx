@@ -37,6 +37,10 @@ export function GlobalSearchDialog() {
   }, [data.projects]);
 
   const results = useMemo(() => {
+    if (!searchOpen) {
+      return { projects: [], tasks: [], clients: [], transactions: [], showcase: [], total: 0 };
+    }
+
     const q = query.trim().toLowerCase();
     const showcaseList = data.showcase || [];
 
@@ -90,7 +94,7 @@ export function GlobalSearchDialog() {
       total:
         projects.length + tasks.length + clients.length + transactions.length + showcase.length,
     };
-  }, [query, data, clientMap, projectMap]);
+  }, [searchOpen, query, data, clientMap, projectMap]);
 
   const handleSelect = (
     type: "project" | "task" | "client" | "transaction" | "showcase",

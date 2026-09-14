@@ -22,6 +22,10 @@ export interface GoogleCalendarSession {
   syncEnabled: boolean;
 }
 
+// Tokens OAuth ficam somente em memória. Persisti-los no localStorage permitiria
+// que qualquer XSS futuro reutilizasse a sessão do Google após um novo acesso ao navegador.
+let googleCalendarSession: GoogleCalendarSession | null = null;
+
 // Retorna Client ID configurado (localStorage ou variável de ambiente)
 export function getGoogleClientId(): string {
   if (typeof window === "undefined") return "";
@@ -41,8 +45,8 @@ export function getGoogleClientId(): string {
     // Falha silenciosa de localStorage
   }
 
-  if (typeof import.meta !== "undefined" && import.meta.env?.VITE_GOOGLE_CLIENT_ID) {
-    const envVal = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string).trim();
+  if (typeof import.meta !== "undefined" && import.meta.env?.["VITE_GOOGLE_CLIENT_ID"]) {
+    const envVal = (import.meta.env["VITE_GOOGLE_CLIENT_ID"] as string).trim();
     if (envVal && !envVal.includes("googleclientid")) return envVal;
   }
 
@@ -70,40 +74,24 @@ export function setGoogleClientId(clientId: string): void {
 
 // Obtém o estado atual da sessão do Google Calendar
 export function getGoogleCalendarSession(): GoogleCalendarSession | null {
-  if (typeof window === "undefined") return null;
+  if (!googleCalendarSession) return null;
 
-  try {
-    const token = localStorage.getItem(GCAL_STORAGE_KEYS.TOKEN);
-    const expiresAtStr = localStorage.getItem(GCAL_STORAGE_KEYS.EXPIRES_AT);
-    const email = localStorage.getItem(GCAL_STORAGE_KEYS.EMAIL);
-    const clientId = getGoogleClientId();
-    const syncEnabled = localStorage.getItem(GCAL_STORAGE_KEYS.SYNC_ENABLED) !== "false";
+  const expiresAt = googleCalendarSession.expiresAt;
+  const isExpired = Date.now() >= expiresAt - 30 * 1000; // 30s de margem
 
-    if (!token || !expiresAtStr) return null;
-
-    const expiresAt = Number(expiresAtStr);
-    const isExpired = Date.now() >= expiresAt - 30 * 1000; // 30s de margem
-
-    if (isExpired) {
-      // Token expirou
-      return null;
-    }
-
-    return {
-      accessToken: token,
-      expiresAt,
-      email,
-      clientId,
-      syncEnabled,
-    };
-  } catch {
+  if (isExpired) {
+    googleCalendarSession = null;
     return null;
   }
+
+  return googleCalendarSession;
 }
 
 export function clearGoogleCalendarSession(): void {
+  googleCalendarSession = null;
   if (typeof window === "undefined") return;
   try {
+    // Remove tokens gravados por versões anteriores.
     localStorage.removeItem(GCAL_STORAGE_KEYS.TOKEN);
     localStorage.removeItem(GCAL_STORAGE_KEYS.EXPIRES_AT);
     localStorage.removeItem(GCAL_STORAGE_KEYS.EMAIL);
@@ -120,11 +108,17 @@ export function saveGoogleCalendarSession(
   if (typeof window === "undefined") return;
   try {
     const expiresAt = Date.now() + expiresInSeconds * 1000;
-    localStorage.setItem(GCAL_STORAGE_KEYS.TOKEN, accessToken);
-    localStorage.setItem(GCAL_STORAGE_KEYS.EXPIRES_AT, String(expiresAt));
-    if (email) {
-      localStorage.setItem(GCAL_STORAGE_KEYS.EMAIL, email);
-    }
+    googleCalendarSession = {
+      accessToken,
+      expiresAt,
+      email: email || null,
+      clientId: getGoogleClientId(),
+      syncEnabled: true,
+    };
+    // Limpa credenciais persistidas por versões anteriores do aplicativo.
+    localStorage.removeItem(GCAL_STORAGE_KEYS.TOKEN);
+    localStorage.removeItem(GCAL_STORAGE_KEYS.EXPIRES_AT);
+    localStorage.removeItem(GCAL_STORAGE_KEYS.EMAIL);
     localStorage.setItem(GCAL_STORAGE_KEYS.SYNC_ENABLED, "true");
   } catch (err) {
     console.error("Erro ao salvar sessão do Google Calendar", err);
@@ -327,8 +321,8 @@ function formatEventDates(
 export async function createGoogleCalendarEvent(
   event: CalendarEvent,
   options?: {
-    clientName?: string;
-    projectName?: string;
+    clientName?: string | undefined;
+    projectName?: string | undefined;
   },
 ): Promise<{ googleEventId: string; googleHtmlLink: string }> {
   const session = getGoogleCalendarSession();
@@ -438,8 +432,8 @@ export async function updateGoogleCalendarEvent(
   googleEventId: string,
   event: CalendarEvent,
   options?: {
-    clientName?: string;
-    projectName?: string;
+    clientName?: string | undefined;
+    projectName?: string | undefined;
   },
 ): Promise<boolean> {
   if (!googleEventId) return false;
@@ -491,8 +485,8 @@ export async function updateGoogleCalendarEvent(
 export function buildGoogleCalendarWebUrl(
   event: CalendarEvent,
   options?: {
-    clientName?: string;
-    projectName?: string;
+    clientName?: string | undefined;
+    projectName?: string | undefined;
   },
 ): string {
   const [hours, minutes] = (event.time || "09:00").split(":").map(Number);

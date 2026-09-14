@@ -15,7 +15,7 @@ import {
 import { useStore, useMetrics, projectProgress } from "@/lib/store";
 import { useUI } from "@/components/ui-context";
 import { useAuth } from "@/lib/auth-context";
-import { brl, shortDate, timeAgo } from "@/lib/format";
+import { brl, shortDate, timeAgo, todayISO } from "@/lib/format";
 import { Pill, projectStatusMeta, PriorityDot } from "@/components/kit";
 import { CashflowChart } from "@/components/dashboard/cashflow-chart";
 import { Button } from "@/components/ui/button";
@@ -34,8 +34,19 @@ export const Route = createFileRoute("/")({
 
 function DashboardPage() {
   const { data, toggleTaskDone, markTransactionPaid } = useStore();
-  const { revenue, expenses, profit, outstanding, activeProjects, openTasks, overdueTasks } =
-    useMetrics();
+  const {
+    revenue,
+    expenses,
+    profit,
+    outstanding,
+    activeProjects,
+    openTasks,
+    overdueTasks,
+    overdueInvoices,
+    currentMonthRevenue,
+    previousMonthRevenue,
+    revenueChangePercent,
+  } = useMetrics();
   const { openCreate, openTask, period } = useUI();
   const { userDisplayName } = useAuth();
   const navigate = useNavigate();
@@ -55,8 +66,8 @@ function DashboardPage() {
   const clientMap = new Map(data.clients.map((c) => [c.id, c]));
 
   // Eventos de hoje
-  const todayISO = new Date().toISOString().slice(0, 10);
-  const todayEvents = data.events.filter((e) => e.date <= todayISO).slice(0, 4);
+  const today = todayISO();
+  const todayEvents = data.events.filter((e) => e.date <= today).slice(0, 4);
 
   // Projetos ativos ordenados por prazo
   const sortedProjects = [...activeProjects].sort(
@@ -64,8 +75,9 @@ function DashboardPage() {
   );
 
   // Tarefas prioritárias
+  const priorityRank = { high: 0, medium: 1, low: 2 } as const;
   const prioritizedTasks = [...openTasks]
-    .sort((a, b) => (a.priority === "high" ? -1 : 1))
+    .sort((a, b) => priorityRank[a.priority] - priorityRank[b.priority])
     .slice(0, 5);
 
   // Progresso geral médio
@@ -81,8 +93,6 @@ function DashboardPage() {
   const pendingInvoices = data.transactions.filter(
     (tx) => tx.type === "income" && tx.status !== "paid",
   );
-  const overdueInvoices = data.transactions.filter((tx) => tx.status === "overdue");
-
   // Próxima entrega iminente
   const upcomingProject = sortedProjects.find((p) => {
     const diffDays = Math.ceil(
@@ -142,7 +152,7 @@ function DashboardPage() {
               Receita Total
             </span>
             <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-semibold text-success">
-              <ArrowUpRight className="size-3" /> +12.4% vs mês anterior
+              <ArrowUpRight className="size-3" /> {revenueChangePercent}% vs mês anterior
             </span>
           </div>
 
@@ -161,13 +171,18 @@ function DashboardPage() {
             <div className="flex items-center justify-between text-[11px] text-muted-foreground mb-1.5">
               <span>Ritmo Mensal</span>
               <span className="font-semibold text-foreground">
-                vs Mês Passado ({brl(revenue * 0.88)})
+                vs Mês Passado ({brl(previousMonthRevenue)})
               </span>
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-secondary">
               <div
                 className="h-full rounded-full bg-accent transition-all duration-700"
-                style={{ width: revenue > 0 ? "82%" : "0%" }}
+                style={{
+                  width:
+                    currentMonthRevenue + previousMonthRevenue > 0
+                      ? `${Math.min(100, Math.round((currentMonthRevenue / Math.max(currentMonthRevenue, previousMonthRevenue)) * 100))}%`
+                      : "0%",
+                }}
               />
             </div>
           </div>

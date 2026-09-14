@@ -131,7 +131,7 @@ function RootShell({ children }: { children: ReactNode }) {
         <HeadContent />
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{localStorage.setItem("nexus_theme","dark");document.documentElement.classList.add("dark");document.documentElement.style.colorScheme="dark";}catch(e){}})();`,
+            __html: `(function(){try{localStorage.setItem("nexus_theme","dark");document.documentElement.classList.add("dark");}catch(e){}})();`,
           }}
         />
       </head>

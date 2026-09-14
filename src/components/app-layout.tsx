@@ -19,7 +19,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
       {/* Mobile Sidebar Sheet */}
       <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
-        <SheetContent side="left" className="p-0 w-[240px] border-r border-border">
+        <SheetContent
+          side="left"
+          className="w-[min(240px,calc(100vw-1rem))] max-w-[calc(100vw-1rem)] overflow-y-auto p-0 border-r border-border"
+        >
           <AppSidebar onNavigate={() => setMobileNavOpen(false)} />
         </SheetContent>
       </Sheet>
@@ -27,7 +30,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
       {/* Main App Content Area */}
       <div className="flex flex-1 flex-col min-w-0">
         <TopBar />
-        <main className="flex-1 overflow-x-hidden p-4 sm:p-6 lg:p-8">
+        <main className="min-w-0 flex-1 overflow-x-hidden p-4 sm:p-6 lg:p-8">
           <div className="mx-auto max-w-7xl">{children}</div>
         </main>
       </div>

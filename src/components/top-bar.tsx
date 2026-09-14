@@ -78,7 +78,7 @@ export function TopBar() {
           type="button"
           onClick={() => setSearchOpen(true)}
           aria-label="Abrir busca global (Ctrl+K ou Cmd+K)"
-          className="group flex h-9 w-full max-w-sm items-center justify-between rounded-full border border-border bg-card px-2.5 sm:px-3.5 text-xs text-muted-foreground transition-all duration-200 hover:border-border-strong hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="group flex h-9 w-full max-w-sm items-center justify-between rounded-full border border-border bg-card px-2.5 sm:px-3.5 text-xs text-muted-foreground transition-[background-color,border-color,color] duration-200 hover:border-border-strong hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span className="flex items-center gap-2 truncate">
             <Search className="size-3.5 shrink-0 text-muted-foreground group-hover:text-foreground transition-colors" />

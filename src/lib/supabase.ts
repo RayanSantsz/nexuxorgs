@@ -137,7 +137,8 @@ export async function testSupabaseConnection(): Promise<SupabaseStatus> {
         configured: true,
         connected: false,
         url: supabaseUrl,
-        message: `Erro ao consultar Supabase: ${error.message}`,
+        message:
+          "Não foi possível consultar o Supabase. Verifique as políticas de acesso e tente novamente.",
       };
     }
 
@@ -148,12 +149,12 @@ export async function testSupabaseConnection(): Promise<SupabaseStatus> {
       message: "Conectado com sucesso ao Supabase! Todas as tabelas estão prontas e operacionais.",
       rlsRestricted: false,
     };
-  } catch (err) {
+  } catch {
     return {
       configured: true,
       connected: false,
       url: supabaseUrl,
-      message: `Falha de rede ao conectar: ${String(err)}`,
+      message: "Falha de rede ao conectar ao Supabase. Verifique a URL e tente novamente.",
     };
   }
 }
@@ -163,6 +164,7 @@ export async function fetchRemoteAppData(): Promise<Partial<AppData> | null> {
   if (!isSupabaseConfigured) return null;
 
   try {
+    const rowLimit = 1000;
     const [
       clientsRes,
       projectsRes,
@@ -173,17 +175,55 @@ export async function fetchRemoteAppData(): Promise<Partial<AppData> | null> {
       showcaseRes,
       activityRes,
     ] = await Promise.all([
-      supabase.from("clients").select("*"),
-      supabase.from("projects").select("*"),
-      supabase.from("tasks").select("*"),
-      supabase.from("transactions").select("*"),
-      supabase.from("events").select("*"),
-      supabase.from("files").select("*"),
-      supabase.from("showcase").select("*"),
-      supabase.from("activity").select("*").order("created_at", { ascending: false }).limit(20),
+      supabase.from("clients").select("id,name,company,email,phone,created_at").limit(rowLimit),
+      supabase
+        .from("projects")
+        .select(
+          "id,name,client_id,type,status,budget,start_date,due_date,priority,members,description",
+        )
+        .limit(rowLimit),
+      supabase
+        .from("tasks")
+        .select(
+          "id,title,description,project_id,status,priority,due_date,assignee,checklist,comments,attachments,created_at",
+        )
+        .limit(rowLimit),
+      supabase
+        .from("transactions")
+        .select("id,description,category,client_id,project_id,date,due_date,amount,type,status")
+        .limit(rowLimit),
+      supabase
+        .from("events")
+        .select("id,title,date,time,duration_min,client_id,project_id,kind")
+        .limit(rowLimit),
+      supabase.from("files").select("id,name,size,kind,project_id,uploaded_at").limit(rowLimit),
+      supabase
+        .from("showcase")
+        .select(
+          "id,name,description,category,price,live_url,repo_url,image_url,technologies,completed_at,featured",
+        )
+        .limit(rowLimit),
+      supabase
+        .from("activity")
+        .select("id,actor,action,target,created_at,kind")
+        .order("created_at", { ascending: false })
+        .limit(20),
     ]);
 
-    if (clientsRes.error && clientsRes.error.code === "42501") {
+    if (
+      [
+        clientsRes,
+        projectsRes,
+        tasksRes,
+        txRes,
+        eventsRes,
+        filesRes,
+        showcaseRes,
+        activityRes,
+      ].some((result) => result.error)
+    ) {
+      // Não substitui dados locais por listas vazias quando uma tabela está
+      // bloqueada por RLS ou quando a conexão falha parcialmente.
       return null;
     }
 
