@@ -233,3 +233,20 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Mantém o acesso inteiro visível em alturas menores sem reduzir a legibilidade. */
+.auth-form-content {
+  transform-origin: center;
+}
+
+@media (max-height: 820px) {
+  .auth-form-content {
+    transform: scale(0.9);
+  }
+}
+
+@media (max-height: 700px) {
+  .auth-form-content {
+    transform: scale(0.82);
+  }
+}

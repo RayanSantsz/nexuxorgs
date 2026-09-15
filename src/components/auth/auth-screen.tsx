@@ -67,7 +67,7 @@ function AuthBenefits() {
   }, []);
 
   return (
-    <aside className="relative hidden min-h-[calc(100vh-1.5rem)] flex-[0.9] overflow-hidden border-r border-white/10 bg-[#050608] p-8 text-white lg:flex lg:flex-col lg:justify-between xl:p-14">
+    <aside className="relative hidden h-full min-h-0 flex-[0.9] overflow-hidden border-r border-white/10 bg-[#050608] p-8 text-white lg:flex lg:flex-col lg:justify-between xl:p-14">
       {splineEnabled ? (
         <div className="pointer-events-none absolute inset-0 z-0" aria-hidden="true">
           <SplineScene scene={AUTH_SCENE} className="h-full w-full" />
@@ -348,8 +348,8 @@ export function AuthScreen() {
   const isRegister = activeTab === "register";
 
   return (
-    <div className="relative flex min-h-screen w-full items-center justify-center bg-[#050608] p-3 text-white selection:bg-accent/20 sm:p-6">
-      <div className="flex min-h-[calc(100vh-1.5rem)] w-full max-w-[1440px] overflow-hidden rounded-[3rem] border border-white/10 bg-[#090b12] shadow-[0_24px_100px_rgba(0,0,0,0.5)] sm:min-h-[calc(100vh-3rem)]">
+    <div className="relative flex h-[100dvh] w-full items-center justify-center overflow-hidden bg-[#050608] p-2 text-white selection:bg-accent/20 sm:p-4">
+      <div className="flex h-full min-h-0 w-full max-w-[1440px] overflow-hidden rounded-[3rem] border border-white/10 bg-[#090b12] shadow-[0_24px_100px_rgba(0,0,0,0.5)]">
         <AuthBenefits />
         <div
           className="pointer-events-none absolute inset-0 z-0 opacity-35 lg:hidden"
@@ -357,14 +357,14 @@ export function AuthScreen() {
         >
           <SplineScene scene={AUTH_SCENE} className="h-full w-full" />
         </div>
-        <main className="relative z-10 flex min-h-[calc(100vh-1.5rem)] w-full flex-1 items-center justify-center overflow-hidden bg-[#050608]/90 px-4 py-8 sm:min-h-[calc(100vh-3rem)] sm:px-8 lg:flex-[1.1]">
+        <main className="relative z-10 flex h-full min-h-0 w-full flex-1 items-center justify-center overflow-hidden bg-[#050608]/90 px-4 py-4 sm:px-8 sm:py-6 lg:flex-[1.1]">
           <div className="pointer-events-none absolute -bottom-40 -right-40 size-96 rounded-full bg-cyan-400/10 blur-[130px]" />
-          <div className="relative w-full max-w-xl overflow-hidden px-5 py-6 sm:px-10 sm:py-10">
+          <div className="auth-form-content relative w-full max-w-xl overflow-hidden px-5 py-4 sm:px-10 sm:py-6">
             <div className="pointer-events-none absolute inset-x-0 top-0 h-44 overflow-hidden">
               <div className="absolute -left-[18%] -top-36 h-[25rem] w-[136%] rounded-[50%] bg-[radial-gradient(circle_at_50%_65%,rgba(56,189,248,0.35),rgba(79,70,229,0.52)_36%,rgba(15,17,23,0)_69%)]" />
               <div className="absolute inset-x-12 bottom-0 h-px bg-gradient-to-r from-transparent via-cyan-200/25 to-transparent" />
             </div>
-            <div className="relative z-10 mb-8 flex items-center gap-3 lg:hidden">
+            <div className="relative z-10 mb-6 flex items-center gap-3 lg:hidden">
               <span className="flex size-10 items-center justify-center rounded-xl bg-white text-sm font-black text-[#10131c]">
                 N
               </span>
@@ -374,7 +374,7 @@ export function AuthScreen() {
               </div>
             </div>
 
-            <div className="relative z-10 mb-8">
+            <div className="relative z-10 mb-6">
               <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-accent">
                 Acesso privado
               </p>
@@ -388,7 +388,7 @@ export function AuthScreen() {
               </p>
             </div>
 
-            <div className="relative z-10 border-t border-white/10 bg-black/20 p-5 shadow-inner shadow-black/20 sm:p-7">
+            <div className="relative z-10 border-t border-white/10 bg-black/20 p-4 shadow-inner shadow-black/20 sm:p-6">
               <div
                 role="tablist"
                 aria-label="Tipo de acesso"
@@ -414,12 +414,12 @@ export function AuthScreen() {
                 </button>
               </div>
 
-              <div className="mt-5">
+              <div className="mt-4">
                 <AuthError message={errorMessage} />
               </div>
 
               {isRegister ? (
-                <form onSubmit={handleRegister} className="mt-5 space-y-4" noValidate>
+                <form onSubmit={handleRegister} className="mt-4 space-y-3" noValidate>
                   <div className="space-y-1.5">
                     <Label htmlFor="reg-name" className="text-xs font-semibold text-white/80">
                       Nome completo
@@ -555,7 +555,7 @@ export function AuthScreen() {
                   </Button>
                 </form>
               ) : (
-                <form onSubmit={handleLogin} className="mt-5 space-y-4" noValidate>
+                <form onSubmit={handleLogin} className="mt-4 space-y-3" noValidate>
                   <div className="space-y-1.5">
                     <Label htmlFor="login-email" className="text-xs font-semibold text-white/80">
                       E-mail
