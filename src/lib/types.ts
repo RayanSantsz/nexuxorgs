@@ -9,6 +9,29 @@ export type ProspectStage =
   "new" | "researching" | "contacted" | "responded" | "qualified" | "proposal" | "won" | "lost";
 export type BusinessDocumentType = "budget" | "proposal" | "contract";
 export type BudgetUnit = "unit" | "hour" | "day" | "week" | "month";
+export type BudgetCategory = "frontend" | "backend" | "automation" | "design" | "strategy";
+export type BudgetComplexity = "simple" | "medium" | "complex";
+
+export interface BudgetFixedCost {
+  id: ID;
+  name: string;
+  amount: number;
+}
+
+export interface BudgetPricingRules {
+  hourlyRates: Record<BudgetCategory, number>;
+  complexityMultipliers: Record<BudgetComplexity, number>;
+  urgencyPercent: number;
+  includedRevisions: number;
+  plannedRevisions: number;
+  extraRevisionHours: number;
+  extraRevisionRate: number;
+  fixedCosts: BudgetFixedCost[];
+  safetyMarginPercent: number;
+  discount: number;
+  taxPercent: number;
+  taxNote: string;
+}
 
 export interface Client {
   id: ID;
@@ -46,6 +69,8 @@ export interface BudgetItem {
   quantity: number;
   unitPrice: number;
   unit?: BudgetUnit | undefined;
+  category?: BudgetCategory | undefined;
+  complexity?: BudgetComplexity | undefined;
 }
 
 export interface ServicePrice {
@@ -185,6 +210,7 @@ export interface AppData {
   prospects: Prospect[];
   messageTemplates: MessageTemplate[];
   serviceCatalog: ServicePrice[];
+  budgetPricingRules: BudgetPricingRules;
   documents: BusinessDocument[];
   contractTemplate: string;
   projects: Project[];
@@ -203,60 +229,52 @@ export const DEFAULT_SERVICE_CATALOG: ServicePrice[] = [
   { id: "maintenance", name: "Manutenção mensal", defaultPrice: 800, unit: "month" },
 ];
 
+export const DEFAULT_BUDGET_PRICING_RULES: BudgetPricingRules = {
+  hourlyRates: {
+    frontend: 150,
+    backend: 180,
+    automation: 170,
+    design: 130,
+    strategy: 160,
+  },
+  complexityMultipliers: { simple: 1, medium: 1.15, complex: 1.35 },
+  urgencyPercent: 0,
+  includedRevisions: 2,
+  plannedRevisions: 2,
+  extraRevisionHours: 2,
+  extraRevisionRate: 150,
+  fixedCosts: [],
+  safetyMarginPercent: 10,
+  discount: 0,
+  taxPercent: 0,
+  taxNote: "",
+};
+
 export const DEFAULT_CONTRACT_TEMPLATE = `NEXUS
-Desenvolvimento de Sites e Sistemas de Automação
-
-CONTRATO DE PRESTAÇÃO DE SERVIÇOS DE DESENVOLVIMENTO
-
-Pelo presente instrumento particular, as partes abaixo identificadas têm, entre si, justo e contratado o seguinte:
-
-CONTRATADO(A): _____________________________________________
-____________________________________________, portador(a) do CPF nº ____________, residente em ____________________________________________, doravante denominado(a) CONTRATADO(A), atuando sob o nome fantasia "NEXUS".
+CONTRATO DE PRESTAÇÃO DE SERVIÇOS
 
 CONTRATANTE: {cliente}
-{empresa}, portador(a) do CPF/CNPJ nº ____________, residente/sediado(a) em ____________________________________________, doravante denominado(a) CONTRATANTE.
+EMPRESA: {empresa}
+PROJETO/SERVIÇO: {projeto}
+VALOR TOTAL: {valor}
+FORMA DE PAGAMENTO: {forma_pagamento}
+VALIDADE: {validade}
 
-1. Objeto
+4. Multa por quebra de contrato
 
-O(A) CONTRATADO(A) prestará ao(à) CONTRATANTE serviço de desenvolvimento descrito a seguir:
+Caso qualquer das partes descumpra o combinado neste contrato e não resolva a pendência em até 5 (cinco) dias após aviso da outra parte, a parte responsável pagará à outra multa de 20% (vinte por cento) sobre o valor total do contrato.
 
-Descrição do projeto/serviço: {projeto}
-Principais funcionalidades/entregas: _____________________________________________
-Qualquer funcionalidade ou entrega não descrita acima não faz parte deste contrato, salvo acordo por escrito entre as partes.
+Se a desistência for do(a) CONTRATANTE, o valor da entrada não será devolvido e será cobrado o valor proporcional ao serviço já executado. Se o abandono for do(a) CONTRATADO(A), os valores pagos que excederem o serviço já executado serão devolvidos ao(à) CONTRATANTE.
 
-2. Prazo
+5. Propriedade e entrega
 
-O prazo estimado de entrega é de ____ (____) dias corridos, contado a partir do pagamento da entrada e do recebimento de todo material necessário. O prazo poderá ser prorrogado em caso de atraso do(a) CONTRATANTE no envio de informações ou materiais, pedidos de alteração de escopo ou força maior.
-
-3. Valor e Forma de Pagamento
-
-O valor total dos serviços é de {valor}, pago em {forma_pagamento}.
-
-Pagamento via ____________ (PIX/transferência). Em caso de atraso, incidirá multa de 2% + juros de 1% ao mês sobre o valor em atraso.
-
-4. Multa por Quebra de Contrato
-
-Caso qualquer das partes descumpra o combinado neste contrato e não resolva a pendência em até 5 (cinco) dias após aviso da outra parte, a parte responsável pagará à outra multa de 20% (vinte por cento) sobre o valor total do contrato, além de:
-
-Se a desistência for do(a) CONTRATANTE: o valor da entrada não será devolvido, e será cobrado o valor proporcional ao já executado;
-
-Se o abandono for do(a) CONTRATADO(A): os valores pagos que excederem o já executado serão devolvidos ao(à) CONTRATANTE.
-
-5. Propriedade e Entrega
-
-Após a quitação integral do valor, os arquivos, código-fonte e acessos referentes ao projeto serão entregues ao(à) CONTRATANTE. Até lá, permanecem sob responsabilidade do(a) CONTRATADO(A), que poderá disponibilizar apenas versão de demonstração.
+Após a quitação integral do valor, os arquivos, código-fonte e acessos referentes ao projeto serão entregues ao(à) CONTRATANTE. Até lá, permanecem sob responsabilidade do(a) CONTRATADO(A), que poderá disponibilizar apenas uma versão de demonstração.
 
 6. Garantia
 
-O(A) CONTRATADO(A) garante correção gratuita de eventuais erros técnicos (bugs) por ____ (____) dias após a entrega, não incluindo alterações de layout, novas funcionalidades ou problemas causados por terceiros.
+O(A) CONTRATADO(A) garante a correção gratuita de eventuais erros técnicos (bugs) por 30 (trinta) dias após a entrega. A garantia não inclui alterações de layout, novas funcionalidades ou problemas causados por terceiros.
 
-7. Disposições Gerais
-
-Não há vínculo empregatício entre as partes. Fica eleito o foro da comarca de ____________________/____ para resolver eventuais dúvidas deste contrato.
-
-E, por estarem de acordo, as partes assinam o presente contrato em 2 (duas) vias de igual teor.
-
-____________________, ____ de ____________________ de 2026.
+E, por estarem de acordo, as partes assinam o presente contrato.
 
 ____________________________________________
 CONTRATADO(A) — NEXUS

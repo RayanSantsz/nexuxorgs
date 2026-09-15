@@ -12,6 +12,7 @@ import { buildMockData, EMPTY_DATA } from "./mock-data";
 import { isSupabaseConfigured, fetchRemoteAppData } from "./supabase";
 import { useAuth } from "./auth-context";
 import { effectiveTransactionStatus, todayISO } from "./format";
+import { DEFAULT_BUDGET_PRICING_RULES } from "./types";
 import type {
   ActivityEntry,
   AppData,
@@ -25,6 +26,7 @@ import type {
   ProspectStage,
   ServicePrice,
   BudgetUnit,
+  BudgetPricingRules,
   ShowcaseProject,
   Task,
   TaskStatus,
@@ -70,9 +72,86 @@ function normalizeServiceCatalog(value: unknown): ServicePrice[] {
     }));
 }
 
+function normalizedNumber(value: unknown, fallback: number, max = 1_000_000_000) {
+  const parsed = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(parsed) ? Math.min(max, Math.max(0, parsed)) : fallback;
+}
+
+function normalizeBudgetPricingRules(value: unknown): BudgetPricingRules {
+  const source = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+  const sourceRates =
+    source.hourlyRates && typeof source.hourlyRates === "object"
+      ? (source.hourlyRates as Record<string, unknown>)
+      : {};
+  const sourceMultipliers =
+    source.complexityMultipliers && typeof source.complexityMultipliers === "object"
+      ? (source.complexityMultipliers as Record<string, unknown>)
+      : {};
+  const fixedCosts = Array.isArray(source.fixedCosts)
+    ? source.fixedCosts
+        .slice(0, 100)
+        .filter((cost): cost is Record<string, unknown> =>
+          Boolean(cost && typeof cost === "object"),
+        )
+        .map((cost, index) => ({
+          id:
+            typeof cost.id === "string" && cost.id.trim().length <= 120
+              ? cost.id.trim()
+              : `fixed-cost-${index}`,
+          name:
+            typeof cost.name === "string" && cost.name.trim()
+              ? cost.name.trim().slice(0, 120)
+              : `Custo fixo ${index + 1}`,
+          amount: normalizedNumber(cost.amount, 0),
+        }))
+    : [];
+
+  return {
+    hourlyRates: {
+      frontend: normalizedNumber(
+        sourceRates.frontend,
+        DEFAULT_BUDGET_PRICING_RULES.hourlyRates.frontend,
+      ),
+      backend: normalizedNumber(
+        sourceRates.backend,
+        DEFAULT_BUDGET_PRICING_RULES.hourlyRates.backend,
+      ),
+      automation: normalizedNumber(
+        sourceRates.automation,
+        DEFAULT_BUDGET_PRICING_RULES.hourlyRates.automation,
+      ),
+      design: normalizedNumber(sourceRates.design, DEFAULT_BUDGET_PRICING_RULES.hourlyRates.design),
+      strategy: normalizedNumber(
+        sourceRates.strategy,
+        DEFAULT_BUDGET_PRICING_RULES.hourlyRates.strategy,
+      ),
+    },
+    complexityMultipliers: {
+      simple: normalizedNumber(sourceMultipliers.simple, 1, 10),
+      medium: normalizedNumber(sourceMultipliers.medium, 1.15, 10),
+      complex: normalizedNumber(sourceMultipliers.complex, 1.35, 10),
+    },
+    urgencyPercent: normalizedNumber(source.urgencyPercent, 0, 100),
+    includedRevisions: normalizedNumber(source.includedRevisions, 2, 100),
+    plannedRevisions: normalizedNumber(source.plannedRevisions, 2, 100),
+    extraRevisionHours: normalizedNumber(source.extraRevisionHours, 2, 1_000_000),
+    extraRevisionRate: normalizedNumber(source.extraRevisionRate, 150),
+    fixedCosts,
+    safetyMarginPercent: normalizedNumber(source.safetyMarginPercent, 10, 100),
+    discount: normalizedNumber(source.discount, 0),
+    taxPercent: normalizedNumber(source.taxPercent, 0, 100),
+    taxNote: typeof source.taxNote === "string" ? source.taxNote.slice(0, 1000) : "",
+  };
+}
+
 function normalizeContractTemplate(value: unknown): string {
   if (typeof value !== "string" || !value.trim()) return EMPTY_DATA.contractTemplate;
-  if (value.includes("Pelo presente instrumento, {empresa}, representada por {cliente}")) {
+  if (
+    value.includes("Pelo presente instrumento, {empresa}, representada por {cliente}") ||
+    value.includes("1. Objeto") ||
+    value.includes("7. Disposições Gerais") ||
+    (value.includes("30 (trinta) dias") && !value.includes("VALIDADE:"))
+  ) {
     return EMPTY_DATA.contractTemplate;
   }
   return value.slice(0, 50_000);
@@ -92,6 +171,7 @@ function parseAppData(raw: string | null): AppData | null {
       prospects: Array.isArray(parsed.prospects) ? parsed.prospects : [],
       messageTemplates: Array.isArray(parsed.messageTemplates) ? parsed.messageTemplates : [],
       serviceCatalog: normalizeServiceCatalog(parsed.serviceCatalog),
+      budgetPricingRules: normalizeBudgetPricingRules(parsed.budgetPricingRules),
       documents: Array.isArray(parsed.documents) ? parsed.documents : [],
       contractTemplate: normalizeContractTemplate(parsed.contractTemplate),
       projects: Array.isArray(parsed.projects) ? parsed.projects : [],
@@ -124,6 +204,7 @@ interface StoreValue {
   addServicePrice: (service: Omit<ServicePrice, "id">) => string;
   updateServicePrice: (id: string, patch: Partial<ServicePrice>) => void;
   deleteServicePrice: (id: string) => void;
+  updateBudgetPricingRules: (patch: Partial<BudgetPricingRules>) => void;
   addDocument: (document: Omit<BusinessDocument, "id" | "createdAt" | "updatedAt">) => string;
   updateDocument: (id: string, patch: Partial<BusinessDocument>) => void;
   deleteDocument: (id: string) => void;
@@ -406,6 +487,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setData((d) => ({
           ...d,
           serviceCatalog: d.serviceCatalog.filter((service) => service.id !== id),
+        })),
+      updateBudgetPricingRules: (patch) =>
+        setData((d) => ({
+          ...d,
+          budgetPricingRules: normalizeBudgetPricingRules({ ...d.budgetPricingRules, ...patch }),
         })),
       addDocument: (document) => {
         const id = uid();
