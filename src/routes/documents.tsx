@@ -290,12 +290,10 @@ function ItemsEditor({
             key={item.id}
             className={cn(
               "grid gap-2 rounded-2xl border border-border bg-card p-3 sm:items-end",
-              showUnits
-                ? "xl:grid-cols-[minmax(0,1.35fr)_128px_108px_90px_120px_106px_32px]"
-                : "sm:grid-cols-[minmax(0,1fr)_76px_112px_32px]",
+              showUnits ? "sm:grid-cols-2" : "sm:grid-cols-[minmax(0,1fr)_76px_112px_32px]",
             )}
           >
-            <div className="space-y-1.5">
+            <div className={cn("space-y-1.5", showUnits && "sm:col-span-2")}>
               <Label
                 htmlFor={`item-service-${item.id}`}
                 className="text-[10px] text-muted-foreground"
@@ -313,7 +311,7 @@ function ItemsEditor({
                       ? {
                           description: service.name,
                           unitPrice: service.defaultPrice,
-                          unit: service.unit || "unit",
+                          unit: showUnits ? "hour" : service.unit || "unit",
                           ...(showUnits
                             ? {
                                 category: item.category || "frontend",
@@ -480,15 +478,19 @@ function ServiceCatalogEditor({
   onDelete: (service: ServicePrice) => void;
 }) {
   return (
-    <section className="mt-5 space-y-4 border-t border-border pt-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <details className="mt-5 border-t border-border pt-5">
+      <summary className="flex cursor-pointer list-none items-start justify-between gap-3 [&::-webkit-details-marker]:hidden">
         <div>
-          <h2 className="text-sm font-bold text-foreground">Tabela de preços padrão</h2>
+          <h2 className="text-sm font-bold text-foreground">Atalhos de serviço</h2>
           <p className="mt-1 max-w-lg text-[11px] leading-5 text-muted-foreground">
-            Defina o valor de cada serviço. Ele será aplicado automaticamente ao escolher o tipo no
-            cálculo.
+            Salve serviços usados com frequência para preencher uma tarefa mais rápido.
           </p>
         </div>
+        <span className="shrink-0 rounded-full border border-border px-2.5 py-1 text-[10px] font-semibold text-muted-foreground">
+          Editar
+        </span>
+      </summary>
+      <div className="mt-4 space-y-3">
         <Button
           type="button"
           variant="outline"
@@ -498,66 +500,68 @@ function ServiceCatalogEditor({
         >
           <Plus className="size-3.5" /> Novo serviço
         </Button>
-      </div>
-      <div className="space-y-2">
-        {services.map((service) => (
-          <div
-            key={service.id}
-            className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_112px_140px_32px] sm:items-center"
-          >
-            <Input
-              aria-label={`Nome do serviço ${service.name}`}
-              value={service.name}
-              onChange={(event) => onUpdate(service.id, { name: event.target.value })}
-              placeholder="Nome do serviço"
-            />
-            <select
-              aria-label={`Unidade padrão de ${service.name}`}
-              value={service.unit || "unit"}
-              onChange={(event) => onUpdate(service.id, { unit: event.target.value as BudgetUnit })}
-              className="flex h-10 w-full rounded-xl border border-border bg-background px-2 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
+        <div className="space-y-2">
+          {services.map((service) => (
+            <div
+              key={service.id}
+              className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_112px_140px_32px] sm:items-center"
             >
-              {BUDGET_UNITS.map((unit) => (
-                <option key={unit.value} value={unit.value}>
-                  {unit.label}
-                </option>
-              ))}
-            </select>
-            <div className="relative">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground">
-                R$
-              </span>
               <Input
-                aria-label={`Preço padrão de ${service.name}`}
-                type="number"
-                min="0"
-                max="1000000000"
-                step="0.01"
-                value={service.defaultPrice || ""}
-                onChange={(event) =>
-                  onUpdate(service.id, {
-                    defaultPrice: Math.max(0, Number(event.target.value) || 0),
-                  })
-                }
-                className="pl-9"
-                placeholder="0,00"
+                aria-label={`Nome do serviço ${service.name}`}
+                value={service.name}
+                onChange={(event) => onUpdate(service.id, { name: event.target.value })}
+                placeholder="Nome do serviço"
               />
+              <select
+                aria-label={`Unidade padrão de ${service.name}`}
+                value={service.unit || "unit"}
+                onChange={(event) =>
+                  onUpdate(service.id, { unit: event.target.value as BudgetUnit })
+                }
+                className="flex h-10 w-full rounded-xl border border-border bg-background px-2 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
+              >
+                {BUDGET_UNITS.map((unit) => (
+                  <option key={unit.value} value={unit.value}>
+                    {unit.label}
+                  </option>
+                ))}
+              </select>
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground">
+                  R$
+                </span>
+                <Input
+                  aria-label={`Preço padrão de ${service.name}`}
+                  type="number"
+                  min="0"
+                  max="1000000000"
+                  step="0.01"
+                  value={service.defaultPrice || ""}
+                  onChange={(event) =>
+                    onUpdate(service.id, {
+                      defaultPrice: Math.max(0, Number(event.target.value) || 0),
+                    })
+                  }
+                  className="pl-9"
+                  placeholder="0,00"
+                />
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                disabled={services.length === 1}
+                onClick={() => onDelete(service)}
+                aria-label={`Excluir serviço ${service.name}`}
+                className="size-9 text-muted-foreground hover:bg-danger-soft hover:text-danger"
+              >
+                <Trash2 className="size-3.5" />
+              </Button>
             </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              disabled={services.length === 1}
-              onClick={() => onDelete(service)}
-              aria-label={`Excluir serviço ${service.name}`}
-              className="size-9 text-muted-foreground hover:bg-danger-soft hover:text-danger"
-            >
-              <Trash2 className="size-3.5" />
-            </Button>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
-    </section>
+    </details>
   );
 }
 
@@ -1517,7 +1521,7 @@ function DocumentsPage() {
           </div>
         </div>
 
-        <div className="min-w-0 space-y-3">
+        <div className="min-w-0 space-y-3 xl:sticky xl:top-24 xl:self-start">
           <div className="flex items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-bold text-foreground">Prévia em tempo real</h2>
