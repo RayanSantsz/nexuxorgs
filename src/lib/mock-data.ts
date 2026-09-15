@@ -517,11 +517,48 @@ export function buildMockData(): AppData {
     },
   ];
 
-  return { clients, projects, tasks, transactions, events, activity, files, showcase };
+  const messageTemplates: AppData["messageTemplates"] = [
+    {
+      id: "mt1",
+      name: "Primeiro contato",
+      body: "Olá, {empresa}! Encontrei o trabalho de vocês e acredito que posso ajudar a melhorar a presença digital. Posso te mostrar algumas ideias?",
+      createdAt: iso(-20),
+      updatedAt: iso(-2),
+    },
+    {
+      id: "mt2",
+      name: "Landing page",
+      body: "Olá, {empresa}! Trabalho com landing pages focadas em conversão. Notei uma oportunidade para {categoria} e preparei uma sugestão rápida. Podemos conversar?",
+      createdAt: iso(-18),
+      updatedAt: iso(-2),
+    },
+    {
+      id: "mt3",
+      name: "Automação",
+      body: "Oi, {empresa}! Eu desenvolvo automações para reduzir tarefas repetitivas e acelerar o atendimento. Quer ver como isso poderia funcionar no seu negócio?",
+      createdAt: iso(-15),
+      updatedAt: iso(-2),
+    },
+  ];
+
+  return {
+    clients,
+    prospects: [],
+    messageTemplates,
+    projects,
+    tasks,
+    transactions,
+    events,
+    activity,
+    files,
+    showcase,
+  };
 }
 
 export const EMPTY_DATA: AppData = {
   clients: [],
+  prospects: [],
+  messageTemplates: [],
   projects: [],
   tasks: [],
   transactions: [],

@@ -18,7 +18,10 @@ import type {
   CalendarEvent,
   Client,
   FileItem,
+  MessageTemplate,
   Project,
+  Prospect,
+  ProspectStage,
   ShowcaseProject,
   Task,
   TaskStatus,
@@ -39,6 +42,8 @@ function parseAppData(raw: string | null): AppData | null {
     if (!parsed || typeof parsed !== "object") return null;
     return {
       clients: Array.isArray(parsed.clients) ? parsed.clients : [],
+      prospects: Array.isArray(parsed.prospects) ? parsed.prospects : [],
+      messageTemplates: Array.isArray(parsed.messageTemplates) ? parsed.messageTemplates : [],
       projects: Array.isArray(parsed.projects) ? parsed.projects : [],
       tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
       transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
@@ -58,6 +63,13 @@ interface StoreValue {
   addClient: (c: Omit<Client, "id" | "createdAt">) => void;
   updateClient: (id: string, patch: Partial<Client>) => void;
   deleteClient: (id: string) => void;
+  addProspect: (prospect: Omit<Prospect, "id" | "createdAt" | "updatedAt">) => string;
+  updateProspect: (id: string, patch: Partial<Prospect>) => void;
+  moveProspect: (id: string, stage: ProspectStage) => void;
+  deleteProspect: (id: string) => void;
+  addMessageTemplate: (template: Omit<MessageTemplate, "id" | "createdAt" | "updatedAt">) => string;
+  updateMessageTemplate: (id: string, patch: Partial<MessageTemplate>) => void;
+  deleteMessageTemplate: (id: string) => void;
   addProject: (p: Omit<Project, "id" | "members">) => void;
   updateProject: (id: string, patch: Partial<Project>) => void;
   deleteProject: (id: string) => void;
@@ -225,6 +237,77 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setData((d) => ({
           ...d,
           clients: d.clients.filter((c) => c.id !== id),
+        })),
+      addProspect: (prospect) => {
+        const id = uid();
+        const now = new Date().toISOString();
+        setData((d) =>
+          log({
+            actor: "Você",
+            action: "importou prospect",
+            target: prospect.placeId,
+            kind: "prospect",
+          })({
+            ...d,
+            prospects: [...d.prospects, { ...prospect, id, createdAt: now, updatedAt: now }],
+          }),
+        );
+        return id;
+      },
+      updateProspect: (id, patch) =>
+        setData((d) => ({
+          ...d,
+          prospects: d.prospects.map((prospect) =>
+            prospect.id === id
+              ? { ...prospect, ...patch, updatedAt: new Date().toISOString() }
+              : prospect,
+          ),
+        })),
+      moveProspect: (id, stage) =>
+        setData((d) => ({
+          ...d,
+          prospects: d.prospects.map((prospect) =>
+            prospect.id === id
+              ? {
+                  ...prospect,
+                  stage,
+                  updatedAt: new Date().toISOString(),
+                  lastContactedAt:
+                    stage === "contacted" ? new Date().toISOString() : prospect.lastContactedAt,
+                }
+              : prospect,
+          ),
+        })),
+      deleteProspect: (id) =>
+        setData((d) => ({
+          ...d,
+          prospects: d.prospects.filter((prospect) => prospect.id !== id),
+        })),
+      addMessageTemplate: (template) => {
+        const id = uid();
+        const now = new Date().toISOString();
+        setData((d) => ({
+          ...d,
+          messageTemplates: [
+            ...d.messageTemplates,
+            { ...template, id, createdAt: now, updatedAt: now },
+          ],
+        }));
+        return id;
+      },
+      updateMessageTemplate: (id, patch) =>
+        setData((d) => ({
+          ...d,
+          messageTemplates: d.messageTemplates.map((template) =>
+            template.id === id
+              ? { ...template, ...patch, updatedAt: new Date().toISOString() }
+              : template,
+          ),
+        })),
+      deleteMessageTemplate: (id) =>
+        setData((d) => ({
+          ...d,
+          messageTemplates: d.messageTemplates.filter((template) => template.id !== id),
         })),
       addProject: (p) =>
         setData((d) =>

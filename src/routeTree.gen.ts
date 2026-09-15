@@ -16,6 +16,7 @@ import { Route as FinanceRouteImport } from './routes/finance'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as PortfolioRouteImport } from './routes/portfolio'
 import { Route as ProfileRouteImport } from './routes/profile'
+import { Route as ProspectingRouteImport } from './routes/prospecting'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as TasksRouteImport } from './routes/tasks'
 import { Route as ClientsIndexRouteImport } from './routes/clients/index'
@@ -58,6 +59,11 @@ const ProfileRoute = ProfileRouteImport.update({
   path: '/profile',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProspectingRoute = ProspectingRouteImport.update({
+  id: '/prospecting',
+  path: '/prospecting',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsRoute = SettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -97,6 +103,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/portfolio': typeof PortfolioRoute
   '/profile': typeof ProfileRoute
+  '/prospecting': typeof ProspectingRoute
   '/settings': typeof SettingsRoute
   '/tasks': typeof TasksRoute
   '/clients/$id': typeof ClientsIdRoute
@@ -112,6 +119,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/portfolio': typeof PortfolioRoute
   '/profile': typeof ProfileRoute
+  '/prospecting': typeof ProspectingRoute
   '/settings': typeof SettingsRoute
   '/tasks': typeof TasksRoute
   '/clients/$id': typeof ClientsIdRoute
@@ -128,6 +136,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/portfolio': typeof PortfolioRoute
   '/profile': typeof ProfileRoute
+  '/prospecting': typeof ProspectingRoute
   '/settings': typeof SettingsRoute
   '/tasks': typeof TasksRoute
   '/clients/$id': typeof ClientsIdRoute
@@ -145,6 +154,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/portfolio'
     | '/profile'
+    | '/prospecting'
     | '/settings'
     | '/tasks'
     | '/clients/$id'
@@ -160,6 +170,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/portfolio'
     | '/profile'
+    | '/prospecting'
     | '/settings'
     | '/tasks'
     | '/clients/$id'
@@ -175,6 +186,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/portfolio'
     | '/profile'
+    | '/prospecting'
     | '/settings'
     | '/tasks'
     | '/clients/$id'
@@ -191,6 +203,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   PortfolioRoute: typeof PortfolioRoute
   ProfileRoute: typeof ProfileRoute
+  ProspectingRoute: typeof ProspectingRoute
   SettingsRoute: typeof SettingsRoute
   TasksRoute: typeof TasksRoute
   ClientsIdRoute: typeof ClientsIdRoute
@@ -250,6 +263,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProfileRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/prospecting': {
+      id: '/prospecting'
+      path: '/prospecting'
+      fullPath: '/prospecting'
+      preLoaderRoute: typeof ProspectingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings': {
       id: '/settings'
       path: '/settings'
@@ -303,6 +323,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   PortfolioRoute: PortfolioRoute,
   ProfileRoute: ProfileRoute,
+  ProspectingRoute: ProspectingRoute,
   SettingsRoute: SettingsRoute,
   TasksRoute: TasksRoute,
   ClientsIdRoute: ClientsIdRoute,

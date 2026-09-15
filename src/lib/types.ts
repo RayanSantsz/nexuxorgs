@@ -5,6 +5,8 @@ export type TaskStatus = "backlog" | "todo" | "in_progress" | "review" | "done";
 export type Priority = "low" | "medium" | "high";
 export type TxType = "income" | "expense";
 export type TxStatus = "paid" | "pending" | "overdue";
+export type ProspectStage =
+  "new" | "researching" | "contacted" | "responded" | "qualified" | "proposal" | "won" | "lost";
 
 export interface Client {
   id: ID;
@@ -13,6 +15,27 @@ export interface Client {
   email: string;
   phone: string;
   createdAt: string;
+}
+
+/** CRM-owned fields for a prospect. Google Places content is resolved on demand by placeId. */
+export interface Prospect {
+  id: ID;
+  placeId: string;
+  stage: ProspectStage;
+  notes: string;
+  tags: string[];
+  nextActionAt?: string | undefined;
+  lastContactedAt?: string | undefined;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MessageTemplate {
+  id: ID;
+  name: string;
+  body: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface Project {
@@ -95,7 +118,7 @@ export interface ActivityEntry {
   action: string;
   target: string;
   createdAt: string;
-  kind: "task" | "file" | "payment" | "project" | "client" | "showcase";
+  kind: "task" | "file" | "payment" | "project" | "client" | "prospect" | "showcase";
 }
 
 export interface FileItem {
@@ -123,6 +146,8 @@ export interface ShowcaseProject {
 
 export interface AppData {
   clients: Client[];
+  prospects: Prospect[];
+  messageTemplates: MessageTemplate[];
   projects: Project[];
   tasks: Task[];
   transactions: Transaction[];

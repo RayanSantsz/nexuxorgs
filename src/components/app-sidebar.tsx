@@ -7,6 +7,7 @@ import {
   ListChecks,
   Paperclip,
   PanelLeft,
+  Search,
   Settings,
   Users,
   Wallet,
@@ -20,6 +21,7 @@ const primary = [
   { label: "Portfólio", to: "/portfolio", icon: Globe },
   { label: "Tarefas", to: "/tasks", icon: ListChecks },
   { label: "Clientes", to: "/clients", icon: Users },
+  { label: "Prospecção", to: "/prospecting", icon: Search },
   { label: "Financeiro", to: "/finance", icon: Wallet },
 ] as const;
 

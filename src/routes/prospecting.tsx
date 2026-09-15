@@ -1,0 +1,1302 @@
+import { useEffect, useMemo, useState, type DragEvent, type FormEvent } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import {
+  ArrowUpRight,
+  BriefcaseBusiness,
+  Check,
+  ChevronRight,
+  CircleAlert,
+  Clock3,
+  ExternalLink,
+  Globe2,
+  GripVertical,
+  LayoutGrid,
+  MapPin,
+  MessageCircle,
+  MessageSquareText,
+  Pencil,
+  Phone,
+  Plus,
+  Search,
+  Send,
+  Sparkles,
+  Star,
+  Trash2,
+  Users,
+} from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { useAuth } from "@/lib/auth-context";
+import {
+  getGooglePlaceDetails,
+  placesErrorMessage,
+  searchGooglePlaces,
+  type GooglePlaceResult,
+} from "@/lib/google-places";
+import { useStore } from "@/lib/store";
+import type { MessageTemplate, Prospect, ProspectStage } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+export const Route = createFileRoute("/prospecting")({
+  component: ProspectingPage,
+});
+
+type WorkspaceTab = "search" | "pipeline" | "templates";
+
+const STAGES: Array<{ id: ProspectStage; label: string; short: string; tone: string }> = [
+  { id: "new", label: "Novos", short: "Novos", tone: "bg-slate-500" },
+  { id: "researching", label: "Em análise", short: "Análise", tone: "bg-blue-500" },
+  { id: "contacted", label: "Contato feito", short: "Contato", tone: "bg-violet-500" },
+  { id: "responded", label: "Respondeu", short: "Respondeu", tone: "bg-amber-500" },
+  { id: "qualified", label: "Qualificado", short: "Qualificado", tone: "bg-cyan-500" },
+  { id: "proposal", label: "Proposta", short: "Proposta", tone: "bg-orange-500" },
+  { id: "won", label: "Fechado", short: "Fechado", tone: "bg-emerald-500" },
+  { id: "lost", label: "Sem fit", short: "Sem fit", tone: "bg-rose-500" },
+];
+
+const DEFAULT_TEMPLATE = {
+  name: "",
+  body: "Olá, {empresa}! Encontrei o trabalho de vocês e acredito que posso ajudar a melhorar a presença digital. Posso te mostrar algumas ideias?",
+};
+
+function displayCategory(value: string): string {
+  return value
+    .split(" ")
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+function normalizePhone(phone: string): string {
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length === 10 || digits.length === 11) return `55${digits}`;
+  return digits;
+}
+
+function whatsAppUrl(phone: string, message: string): string | null {
+  const normalized = normalizePhone(phone);
+  if (normalized.length < 10) return null;
+  return `https://wa.me/${normalized}?text=${encodeURIComponent(message)}`;
+}
+
+function templateMessage(
+  template: MessageTemplate | undefined,
+  place: GooglePlaceResult | undefined,
+) {
+  if (!template || !place) return "";
+  return template.body
+    .replaceAll("{empresa}", place.name)
+    .replaceAll("{categoria}", displayCategory(place.category))
+    .replaceAll("{endereco}", place.address);
+}
+
+function shortAddress(address: string): string {
+  return address.split(",").slice(0, 2).join(",");
+}
+
+function PlaceMeta({ place }: { place: GooglePlaceResult }) {
+  return (
+    <div className="space-y-2 text-xs text-muted-foreground">
+      <div className="flex items-start gap-2">
+        <MapPin className="mt-0.5 size-3.5 shrink-0 text-accent" />
+        <span className="line-clamp-2">{shortAddress(place.address)}</span>
+      </div>
+      {place.phone ? (
+        <div className="flex items-center gap-2">
+          <Phone className="size-3.5 shrink-0 text-accent" />
+          <span>{place.phone}</span>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function PlaceCard({
+  place,
+  imported,
+  onImport,
+  onView,
+}: {
+  place: GooglePlaceResult;
+  imported: boolean;
+  onImport: () => void;
+  onView: () => void;
+}) {
+  return (
+    <article className="surface-card group flex min-h-[272px] flex-col justify-between p-5 transition-colors hover:border-accent/40">
+      <div>
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-accent">
+              <BriefcaseBusiness className="size-5" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="truncate text-sm font-bold text-foreground" title={place.name}>
+                {place.name}
+              </h3>
+              <p className="truncate text-xs capitalize text-muted-foreground">
+                {displayCategory(place.category)}
+              </p>
+            </div>
+          </div>
+          {place.rating ? (
+            <span className="flex shrink-0 items-center gap-1 rounded-full bg-warning/10 px-2 py-1 text-[10px] font-bold text-warning">
+              <Star className="size-3 fill-current" /> {place.rating.toFixed(1)}
+            </span>
+          ) : null}
+        </div>
+        <div className="mt-5">
+          <PlaceMeta place={place} />
+          <div className="mt-4 flex flex-wrap gap-1.5">
+            <span className="rounded-full bg-surface-muted px-2 py-1 text-[10px] font-semibold text-muted-foreground">
+              {place.website ? "Tem site" : "Sem site"}
+            </span>
+            {place.reviewCount ? (
+              <span className="rounded-full bg-surface-muted px-2 py-1 text-[10px] font-semibold text-muted-foreground">
+                {place.reviewCount} avaliações
+              </span>
+            ) : null}
+          </div>
+        </div>
+      </div>
+      <div className="mt-5 flex items-center gap-2 border-t border-border pt-4">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={onView}
+          className="h-9 flex-1 rounded-full text-xs font-semibold"
+        >
+          Visualizar <ChevronRight className="ml-1 size-3.5" />
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          onClick={onImport}
+          disabled={imported}
+          className={cn(
+            "h-9 rounded-full px-3 text-xs font-semibold",
+            imported
+              ? "bg-success/10 text-success hover:bg-success/10"
+              : "bg-ink text-ink-foreground hover:opacity-90",
+          )}
+        >
+          {imported ? <Check className="size-3.5" /> : <Plus className="size-3.5" />}
+          <span className="sr-only">{imported ? "Importado" : "Importar"}</span>
+        </Button>
+      </div>
+    </article>
+  );
+}
+
+function PlaceDetailsDialog({
+  place,
+  open,
+  onOpenChange,
+  onImport,
+  imported,
+  templates,
+}: {
+  place: GooglePlaceResult | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onImport: () => void;
+  imported: boolean;
+  templates: MessageTemplate[];
+}) {
+  const [selectedTemplateId, setSelectedTemplateId] = useState(templates[0]?.id || "");
+  const template = templates.find((item) => item.id === selectedTemplateId) || templates[0];
+  const message = templateMessage(template, place || undefined);
+
+  useEffect(() => {
+    if (open) setSelectedTemplateId(templates[0]?.id || "");
+  }, [open, templates]);
+
+  if (!place) return null;
+  const whatsapp = whatsAppUrl(place.phone, message);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-2xl gap-0 overflow-hidden p-0">
+        <div className="border-b border-border bg-surface-muted/35 p-6 sm:p-7">
+          <div className="flex items-start justify-between gap-4 pr-5">
+            <div className="flex min-w-0 items-start gap-3">
+              <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-accent">
+                <MapPin className="size-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-accent">
+                  Google Maps · Detalhes ao vivo
+                </p>
+                <DialogTitle className="mt-1 truncate text-xl font-black tracking-tight">
+                  {place.name}
+                </DialogTitle>
+                <DialogDescription className="mt-1 capitalize">
+                  {displayCategory(place.category)}
+                </DialogDescription>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div className="grid gap-6 p-6 sm:grid-cols-[1fr_0.85fr] sm:p-7">
+          <div className="space-y-5">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="rounded-2xl bg-surface-muted/60 p-3.5">
+                <MapPin className="size-4 text-accent" />
+                <p className="mt-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Endereço
+                </p>
+                <p className="mt-1 text-xs leading-5 text-foreground">{place.address}</p>
+              </div>
+              <div className="rounded-2xl bg-surface-muted/60 p-3.5">
+                <Phone className="size-4 text-accent" />
+                <p className="mt-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Telefone
+                </p>
+                <p className="mt-1 text-xs leading-5 text-foreground">
+                  {place.phone || "Não informado"}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {place.rating ? (
+                <span className="rounded-full bg-warning/10 px-2.5 py-1 text-[11px] font-semibold text-warning">
+                  <Star className="mr-1 inline size-3 fill-current" />
+                  {place.rating.toFixed(1)} de 5
+                </span>
+              ) : null}
+              {place.reviewCount ? (
+                <span className="rounded-full bg-surface-muted px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">
+                  {place.reviewCount} avaliações
+                </span>
+              ) : null}
+              <span className="rounded-full bg-surface-muted px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">
+                {place.website ? "Website encontrado" : "Sem website"}
+              </span>
+            </div>
+            {place.openingHours.length > 0 ? (
+              <div>
+                <p className="mb-2 flex items-center gap-2 text-xs font-bold text-foreground">
+                  <Clock3 className="size-3.5 text-accent" /> Horário de funcionamento
+                </p>
+                <div className="space-y-1 text-xs text-muted-foreground">
+                  {place.openingHours.map((hour) => (
+                    <p key={hour}>{hour}</p>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+            <div className="flex flex-wrap gap-2">
+              <a
+                href={place.mapsUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border px-3 text-xs font-semibold text-foreground transition-colors hover:bg-secondary"
+              >
+                Abrir no Google Maps <ExternalLink className="size-3.5" />
+              </a>
+              {place.website ? (
+                <a
+                  href={place.website}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border px-3 text-xs font-semibold text-foreground transition-colors hover:bg-secondary"
+                >
+                  <Globe2 className="size-3.5" /> Site <ExternalLink className="size-3.5" />
+                </a>
+              ) : null}
+            </div>
+          </div>
+          <div className="rounded-2xl border border-border bg-surface-muted/35 p-4">
+            <div className="flex items-center gap-2">
+              <MessageCircle className="size-4 text-success" />
+              <p className="text-xs font-bold text-foreground">Contato rápido</p>
+            </div>
+            <p className="mt-2 text-xs leading-5 text-muted-foreground">
+              Use um modelo editável para iniciar a conversa pelo WhatsApp.
+            </p>
+            <Label className="mt-4 block text-[11px]">Modelo de mensagem</Label>
+            <select
+              value={selectedTemplateId}
+              onChange={(event) => setSelectedTemplateId(event.target.value)}
+              className="mt-1.5 h-9 w-full rounded-xl border border-border bg-background px-3 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+            >
+              {templates.length === 0 ? (
+                <option value="">Nenhum modelo criado</option>
+              ) : (
+                templates.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))
+              )}
+            </select>
+            <div className="mt-3 min-h-28 rounded-xl border border-border bg-background p-3 text-xs leading-5 text-muted-foreground">
+              {message || "Crie um modelo na aba Mensagens para gerar o texto automaticamente."}
+            </div>
+            <div className="mt-3 flex gap-2">
+              {whatsapp ? (
+                <a
+                  href={whatsapp}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#25D366] px-3 text-xs font-bold text-white hover:brightness-95"
+                >
+                  <Send className="size-3.5" /> WhatsApp
+                </a>
+              ) : (
+                <span className="flex h-9 flex-1 items-center justify-center rounded-full bg-secondary px-3 text-center text-[11px] font-semibold text-muted-foreground">
+                  Telefone não disponível
+                </span>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onImport}
+                disabled={imported}
+                className="h-9 rounded-full text-xs"
+              >
+                {imported ? (
+                  <Check className="size-3.5 text-success" />
+                ) : (
+                  <>
+                    <Plus className="size-3.5" /> Importar
+                  </>
+                )}
+              </Button>
+            </div>
+          </div>
+        </div>
+        <div className="flex items-start gap-2 border-t border-border px-6 py-3.5 text-[10px] leading-4 text-muted-foreground sm:px-7">
+          <MapPin className="mt-0.5 size-3 shrink-0" />
+          Informações fornecidas pelo Google Maps. Verifique os dados antes de entrar em contato.
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ProspectEditorDialog({
+  prospect,
+  place,
+  open,
+  onOpenChange,
+  onSave,
+  onDelete,
+  onWhatsApp,
+}: {
+  prospect: Prospect | null;
+  place: GooglePlaceResult | undefined;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSave: (patch: Partial<Prospect>) => void;
+  onDelete: () => void;
+  onWhatsApp: () => void;
+}) {
+  const [stage, setStage] = useState<ProspectStage>("new");
+  const [notes, setNotes] = useState("");
+  const [tags, setTags] = useState("");
+  const [nextActionAt, setNextActionAt] = useState("");
+
+  useEffect(() => {
+    if (!prospect) return;
+    setStage(prospect.stage);
+    setNotes(prospect.notes);
+    setTags(prospect.tags.join(", "));
+    setNextActionAt(prospect.nextActionAt?.slice(0, 10) || "");
+  }, [prospect, open]);
+
+  if (!prospect) return null;
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    onSave({
+      stage,
+      notes: notes.trim(),
+      tags: tags
+        .split(",")
+        .map((tag) => tag.trim())
+        .filter(Boolean)
+        .slice(0, 8),
+      nextActionAt: nextActionAt ? new Date(`${nextActionAt}T09:00:00`).toISOString() : undefined,
+    });
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-xl">
+        <DialogHeader>
+          <DialogTitle>Controle do prospect</DialogTitle>
+          <DialogDescription>
+            Atualize a etapa, o próximo passo e as anotações deste estabelecimento.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="rounded-2xl border border-border bg-surface-muted/40 p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-bold text-foreground">
+                {place?.name || "Estabelecimento importado"}
+              </p>
+              <p className="mt-1 truncate text-xs text-muted-foreground">
+                {place?.address || `ID do local: ${prospect.placeId}`}
+              </p>
+            </div>
+            {place?.phone ? (
+              <Button
+                type="button"
+                size="sm"
+                onClick={onWhatsApp}
+                className="shrink-0 rounded-full bg-[#25D366] text-xs font-bold text-white hover:brightness-95"
+              >
+                <MessageCircle className="size-3.5" /> WhatsApp
+              </Button>
+            ) : null}
+          </div>
+        </div>
+        <form onSubmit={submit} className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="prospect-stage">Etapa</Label>
+              <select
+                id="prospect-stage"
+                value={stage}
+                onChange={(event) => setStage(event.target.value as ProspectStage)}
+                className="flex h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+              >
+                {STAGES.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="prospect-next-action">Próximo contato</Label>
+              <Input
+                id="prospect-next-action"
+                type="date"
+                value={nextActionAt}
+                onChange={(event) => setNextActionAt(event.target.value)}
+              />
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="prospect-tags">Etiquetas</Label>
+            <Input
+              id="prospect-tags"
+              value={tags}
+              onChange={(event) => setTags(event.target.value)}
+              placeholder="Ex.: sem site, alta prioridade, restaurante"
+            />
+            <p className="text-[10px] text-muted-foreground">Separe as etiquetas por vírgula.</p>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="prospect-notes">Notas internas</Label>
+            <Textarea
+              id="prospect-notes"
+              value={notes}
+              onChange={(event) => setNotes(event.target.value)}
+              placeholder="Registre contexto, objeções e próximos passos…"
+              className="min-h-28 resize-y"
+            />
+          </div>
+          <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:justify-between">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                if (window.confirm("Remover este prospect do pipeline?")) onDelete();
+              }}
+              className="justify-start text-xs text-danger hover:bg-danger-soft hover:text-danger sm:mr-auto"
+            >
+              <Trash2 className="size-3.5" /> Remover do pipeline
+            </Button>
+            <div className="flex gap-2">
+              <DialogClose asChild>
+                <Button type="button" variant="outline">
+                  Cancelar
+                </Button>
+              </DialogClose>
+              <Button type="submit" className="bg-ink text-ink-foreground hover:opacity-90">
+                Salvar alterações
+              </Button>
+            </div>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ProspectCard({
+  prospect,
+  place,
+  onView,
+  onMove,
+  onWhatsApp,
+}: {
+  prospect: Prospect;
+  place: GooglePlaceResult | undefined;
+  onView: () => void;
+  onMove: (stage: ProspectStage) => void;
+  onWhatsApp: () => void;
+}) {
+  return (
+    <article
+      draggable
+      onDragStart={(event) => event.dataTransfer.setData("text/plain", prospect.id)}
+      className="group rounded-2xl border border-border bg-card p-3.5 shadow-sm transition-colors hover:border-accent/40"
+    >
+      <div className="flex items-start gap-2">
+        <GripVertical className="mt-0.5 size-4 shrink-0 cursor-grab text-muted-foreground/50" />
+        <button type="button" onClick={onView} className="min-w-0 flex-1 text-left">
+          <p className="truncate text-xs font-bold text-foreground group-hover:text-accent">
+            {place?.name || "Carregando estabelecimento…"}
+          </p>
+          <p className="mt-1 truncate text-[10px] text-muted-foreground">
+            {place ? shortAddress(place.address) : `ID ${prospect.placeId.slice(0, 10)}…`}
+          </p>
+        </button>
+        <button
+          type="button"
+          onClick={onView}
+          aria-label="Visualizar prospect"
+          className="rounded-lg p-1 text-muted-foreground hover:bg-secondary hover:text-foreground"
+        >
+          <ArrowUpRight className="size-3.5" />
+        </button>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-1.5">
+        {prospect.tags.map((tag) => (
+          <span
+            key={tag}
+            className="rounded-full bg-accent-soft px-2 py-0.5 text-[9px] font-semibold text-accent"
+          >
+            {tag}
+          </span>
+        ))}
+        {!place?.website ? (
+          <span className="rounded-full bg-warning/10 px-2 py-0.5 text-[9px] font-semibold text-warning">
+            Sem site
+          </span>
+        ) : null}
+      </div>
+      {prospect.notes ? (
+        <p className="mt-3 line-clamp-2 text-[11px] leading-4 text-muted-foreground">
+          {prospect.notes}
+        </p>
+      ) : null}
+      <div className="mt-3 flex items-center gap-1.5 border-t border-border pt-3">
+        <select
+          value={prospect.stage}
+          onChange={(event) => onMove(event.target.value as ProspectStage)}
+          aria-label="Mover etapa do prospect"
+          className="h-7 min-w-0 flex-1 rounded-lg border border-border bg-background px-2 text-[10px] font-semibold text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+        >
+          {STAGES.map((stage) => (
+            <option key={stage.id} value={stage.id}>
+              {stage.short}
+            </option>
+          ))}
+        </select>
+        {place?.phone ? (
+          <button
+            type="button"
+            onClick={onWhatsApp}
+            aria-label="Abrir WhatsApp"
+            className="flex size-7 items-center justify-center rounded-lg bg-success/10 text-success hover:bg-success/20"
+          >
+            <MessageCircle className="size-3.5" />
+          </button>
+        ) : null}
+      </div>
+    </article>
+  );
+}
+
+function TemplateEditorDialog({
+  open,
+  onOpenChange,
+  template,
+  onSave,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  template: Partial<MessageTemplate> | null;
+  onSave: (name: string, body: string) => void;
+}) {
+  const [name, setName] = useState("");
+  const [body, setBody] = useState("");
+  useEffect(() => {
+    setName(template?.name || "");
+    setBody(template?.body || DEFAULT_TEMPLATE.body);
+  }, [template, open]);
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!name.trim() || !body.trim()) return;
+    onSave(name.trim(), body.trim());
+  };
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{template?.id ? "Editar modelo" : "Novo modelo de mensagem"}</DialogTitle>
+          <DialogDescription>
+            Use {"{empresa}"}, {"{categoria}"} e {"{endereco}"} para personalizar automaticamente.
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="template-name">Nome do modelo</Label>
+            <Input
+              id="template-name"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="Ex.: Primeiro contato"
+              required
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="template-body">Texto da mensagem</Label>
+            <Textarea
+              id="template-body"
+              value={body}
+              onChange={(event) => setBody(event.target.value)}
+              className="min-h-36 resize-y"
+              required
+            />
+          </div>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button type="button" variant="outline">
+                Cancelar
+              </Button>
+            </DialogClose>
+            <Button type="submit" className="bg-ink text-ink-foreground hover:opacity-90">
+              Salvar modelo
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function SearchPanel({
+  results,
+  loading,
+  error,
+  importedPlaceIds,
+  onSearch,
+  onImport,
+  onView,
+}: {
+  results: GooglePlaceResult[];
+  loading: boolean;
+  error: string | null;
+  importedPlaceIds: Set<string>;
+  onSearch: (query: string) => void;
+  onImport: (place: GooglePlaceResult) => void;
+  onView: (place: GooglePlaceResult) => void;
+}) {
+  const [category, setCategory] = useState("");
+  const [location, setLocation] = useState("");
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const query = [category.trim(), location.trim()].filter(Boolean).join(" em ");
+    if (query.length < 2) return;
+    onSearch(query);
+  };
+  return (
+    <div className="space-y-6">
+      <div className="surface-card relative overflow-hidden border-accent/20 bg-accent-soft/10 p-5 sm:p-7">
+        <div className="pointer-events-none absolute -right-20 -top-20 size-56 rounded-full bg-accent/10 blur-3xl" />
+        <div className="relative">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-accent">
+                <Sparkles className="size-3.5" /> Pesquisa ao vivo
+              </p>
+              <h2 className="mt-2 max-w-xl text-xl font-black tracking-tight text-foreground sm:text-2xl">
+                Encontre negócios que precisam do seu próximo projeto.
+              </h2>
+              <p className="mt-2 max-w-2xl text-xs leading-5 text-muted-foreground sm:text-sm">
+                Pesquise por segmento e região. Veja site, telefone, endereço e avaliações antes de
+                decidir quem entra no seu pipeline.
+              </p>
+            </div>
+            <div className="hidden size-12 items-center justify-center rounded-2xl border border-accent/20 bg-background/50 text-accent sm:flex">
+              <Search className="size-5" />
+            </div>
+          </div>
+          <form onSubmit={submit} className="mt-6 grid gap-2 sm:grid-cols-[1.3fr_1fr_auto]">
+            <div className="relative">
+              <BriefcaseBusiness className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={category}
+                onChange={(event) => setCategory(event.target.value)}
+                placeholder="Tipo de estabelecimento"
+                aria-label="Tipo de estabelecimento"
+                className="h-11 rounded-xl bg-background pl-9"
+              />
+            </div>
+            <div className="relative">
+              <MapPin className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={location}
+                onChange={(event) => setLocation(event.target.value)}
+                placeholder="Cidade, bairro ou endereço"
+                aria-label="Cidade, bairro ou endereço"
+                className="h-11 rounded-xl bg-background pl-9"
+              />
+            </div>
+            <Button
+              type="submit"
+              disabled={loading || !category.trim()}
+              className="h-11 rounded-xl bg-ink px-5 text-xs font-bold text-ink-foreground hover:opacity-90"
+            >
+              {loading ? (
+                <>
+                  <span className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" />{" "}
+                  Buscando
+                </>
+              ) : (
+                <>
+                  <Search className="size-4" /> Buscar no Maps
+                </>
+              )}
+            </Button>
+          </form>
+          {error ? (
+            <div
+              role="alert"
+              className="mt-4 flex items-start gap-2 rounded-xl border border-danger/25 bg-danger-soft/20 p-3 text-xs text-danger"
+            >
+              <CircleAlert className="mt-0.5 size-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          ) : null}
+          <p className="relative mt-4 text-[10px] leading-4 text-muted-foreground">
+            Resultados fornecidos pelo Google Maps. A busca exige a chave server-side{" "}
+            <code className="rounded bg-background/70 px-1">GOOGLE_PLACES_API_KEY</code> e uma
+            sessão autenticada.
+          </p>
+        </div>
+      </div>
+      {results.length > 0 ? (
+        <div>
+          <div className="mb-3 flex items-center justify-between">
+            <div>
+              <p className="text-xs font-bold text-foreground">Resultados encontrados</p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">
+                {results.length} estabelecimentos · confira os dados antes do contato
+              </p>
+            </div>
+            <span className="flex items-center gap-1 text-[10px] font-semibold text-muted-foreground">
+              <MapPin className="size-3" /> Google Maps
+            </span>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {results.map((place) => (
+              <PlaceCard
+                key={place.id}
+                place={place}
+                imported={importedPlaceIds.has(place.id)}
+                onImport={() => onImport(place)}
+                onView={() => onView(place)}
+              />
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function PipelineBoard({
+  prospects,
+  placeDetails,
+  onView,
+  onMove,
+  onWhatsApp,
+}: {
+  prospects: Prospect[];
+  placeDetails: Map<string, GooglePlaceResult>;
+  onView: (prospect: Prospect) => void;
+  onMove: (id: string, stage: ProspectStage) => void;
+  onWhatsApp: (prospect: Prospect) => void;
+}) {
+  const [dragOver, setDragOver] = useState<ProspectStage | null>(null);
+  const handleDrop = (event: DragEvent<HTMLDivElement>, stage: ProspectStage) => {
+    event.preventDefault();
+    const id = event.dataTransfer.getData("text/plain");
+    if (id) onMove(id, stage);
+    setDragOver(null);
+  };
+  return (
+    <div className="overflow-x-auto pb-3">
+      <div className="flex min-w-max gap-3">
+        {STAGES.map((stage) => {
+          const items = prospects.filter((prospect) => prospect.stage === stage.id);
+          return (
+            <div
+              key={stage.id}
+              onDragOver={(event) => {
+                event.preventDefault();
+                setDragOver(stage.id);
+              }}
+              onDragLeave={() => setDragOver(null)}
+              onDrop={(event) => handleDrop(event, stage.id)}
+              className={cn(
+                "w-[264px] rounded-2xl border border-border bg-surface-muted/30 p-3 transition-colors",
+                dragOver === stage.id && "border-accent bg-accent-soft/30",
+              )}
+            >
+              <div className="flex items-center justify-between px-1 pb-3">
+                <div className="flex items-center gap-2">
+                  <span className={cn("size-2 rounded-full", stage.tone)} />
+                  <h3 className="text-xs font-bold text-foreground">{stage.label}</h3>
+                </div>
+                <span className="flex size-6 items-center justify-center rounded-full bg-background text-[10px] font-bold text-muted-foreground">
+                  {items.length}
+                </span>
+              </div>
+              <div className="space-y-2">
+                {items.length === 0 ? (
+                  <div className="flex min-h-28 flex-col items-center justify-center rounded-xl border border-dashed border-border px-4 text-center">
+                    <LayoutGrid className="size-4 text-muted-foreground/50" />
+                    <p className="mt-2 text-[10px] leading-4 text-muted-foreground">
+                      Arraste um prospect para cá
+                    </p>
+                  </div>
+                ) : (
+                  items.map((prospect) => (
+                    <ProspectCard
+                      key={prospect.id}
+                      prospect={prospect}
+                      place={placeDetails.get(prospect.placeId)}
+                      onView={() => onView(prospect)}
+                      onMove={(next) => onMove(prospect.id, next)}
+                      onWhatsApp={() => onWhatsApp(prospect)}
+                    />
+                  ))
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function TemplatesPanel({
+  templates,
+  onNew,
+  onEdit,
+  onDelete,
+}: {
+  templates: MessageTemplate[];
+  onNew: () => void;
+  onEdit: (template: MessageTemplate) => void;
+  onDelete: (template: MessageTemplate) => void;
+}) {
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-xs font-bold text-foreground">Modelos para iniciar conversas</p>
+          <p className="mt-1 max-w-xl text-xs leading-5 text-muted-foreground">
+            Crie textos com contexto e personalize automaticamente cada abordagem pelo WhatsApp.
+          </p>
+        </div>
+        <Button
+          type="button"
+          onClick={onNew}
+          className="rounded-full bg-ink text-xs font-semibold text-ink-foreground hover:opacity-90"
+        >
+          <Plus className="size-3.5" /> Novo modelo
+        </Button>
+      </div>
+      {templates.length === 0 ? (
+        <div className="surface-card flex min-h-48 flex-col items-center justify-center p-8 text-center">
+          <MessageSquareText className="size-7 text-accent" />
+          <p className="mt-3 text-sm font-bold text-foreground">
+            Comece sua biblioteca de mensagens
+          </p>
+          <p className="mt-1 max-w-sm text-xs leading-5 text-muted-foreground">
+            Salve uma abordagem para não reescrever o mesmo texto em cada prospecção.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onNew}
+            className="mt-4 rounded-full text-xs"
+          >
+            Criar primeiro modelo
+          </Button>
+        </div>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2">
+          {templates.map((template) => (
+            <article key={template.id} className="surface-card p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-2">
+                  <div className="flex size-9 items-center justify-center rounded-xl bg-accent-soft text-accent">
+                    <MessageSquareText className="size-4" />
+                  </div>
+                  <h3 className="truncate text-sm font-bold text-foreground">{template.name}</h3>
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => onEdit(template)}
+                    aria-label={`Editar modelo ${template.name}`}
+                    className="rounded-lg p-2 text-muted-foreground hover:bg-secondary hover:text-foreground"
+                  >
+                    <Pencil className="size-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onDelete(template)}
+                    aria-label={`Excluir modelo ${template.name}`}
+                    className="rounded-lg p-2 text-muted-foreground hover:bg-danger-soft hover:text-danger"
+                  >
+                    <Trash2 className="size-3.5" />
+                  </button>
+                </div>
+              </div>
+              <p className="mt-4 whitespace-pre-wrap text-xs leading-5 text-muted-foreground">
+                {template.body}
+              </p>
+              <div className="mt-4 flex flex-wrap gap-1.5 border-t border-border pt-3">
+                {["{empresa}", "{categoria}", "{endereco}"].map((tag) => (
+                  <span
+                    key={tag}
+                    className="rounded-full bg-surface-muted px-2 py-1 font-mono text-[9px] text-muted-foreground"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ProspectingPage() {
+  const { session } = useAuth();
+  const {
+    data,
+    addProspect,
+    updateProspect,
+    moveProspect,
+    deleteProspect,
+    addMessageTemplate,
+    updateMessageTemplate,
+    deleteMessageTemplate,
+  } = useStore();
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>("search");
+  const [results, setResults] = useState<GooglePlaceResult[]>([]);
+  const [placeDetails, setPlaceDetails] = useState<Map<string, GooglePlaceResult>>(new Map());
+  const [isSearching, setIsSearching] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [selectedPlace, setSelectedPlace] = useState<GooglePlaceResult | null>(null);
+  const [selectedProspect, setSelectedProspect] = useState<Prospect | null>(null);
+  const [templateDialogOpen, setTemplateDialogOpen] = useState(false);
+  const [editingTemplate, setEditingTemplate] = useState<Partial<MessageTemplate> | null>(null);
+  const [pipelineSearch, setPipelineSearch] = useState("");
+
+  const importedPlaceIds = useMemo(
+    () => new Set(data.prospects.map((prospect) => prospect.placeId)),
+    [data.prospects],
+  );
+  const filteredProspects = useMemo(() => {
+    const query = pipelineSearch.toLowerCase().trim();
+    if (!query) return data.prospects;
+    return data.prospects.filter((prospect) => {
+      const place = placeDetails.get(prospect.placeId);
+      return (
+        place?.name.toLowerCase().includes(query) ||
+        place?.address.toLowerCase().includes(query) ||
+        prospect.tags.some((tag) => tag.toLowerCase().includes(query))
+      );
+    });
+  }, [data.prospects, pipelineSearch, placeDetails]);
+
+  useEffect(() => {
+    const token = session?.access_token;
+    if (!token || data.prospects.length === 0) return;
+    const missing = data.prospects
+      .filter((prospect) => !placeDetails.has(prospect.placeId))
+      .slice(0, 12);
+    if (missing.length === 0) return;
+    let active = true;
+    void Promise.all(
+      missing.map(async (prospect) => {
+        try {
+          const response = await getGooglePlaceDetails({
+            data: { accessToken: token, placeId: prospect.placeId },
+          });
+          return response.place;
+        } catch {
+          return null;
+        }
+      }),
+    ).then((places) => {
+      if (!active) return;
+      setPlaceDetails((current) => {
+        const next = new Map(current);
+        places.forEach((place) => {
+          if (place) next.set(place.id, place);
+        });
+        return next;
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, [data.prospects, placeDetails, session?.access_token]);
+
+  const handleSearch = async (query: string) => {
+    if (!session?.access_token) {
+      setError("Entre no sistema para pesquisar estabelecimentos.");
+      return;
+    }
+    setIsSearching(true);
+    setError(null);
+    try {
+      const response = await searchGooglePlaces({
+        data: { accessToken: session.access_token, query, pageSize: 12 },
+      });
+      setResults(response.places);
+      setPlaceDetails(
+        (current) =>
+          new Map([...current, ...response.places.map((place) => [place.id, place] as const)]),
+      );
+      if (response.places.length === 0)
+        toast.info("Nenhum estabelecimento encontrado para essa busca.");
+    } catch (searchError) {
+      setError(placesErrorMessage(searchError));
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
+  const handleImport = (place: GooglePlaceResult) => {
+    if (importedPlaceIds.has(place.id)) return;
+    addProspect({
+      placeId: place.id,
+      stage: "new",
+      notes: "",
+      tags: place.website ? ["tem site"] : ["sem site"],
+    });
+    setPlaceDetails((current) => new Map(current).set(place.id, place));
+    toast.success("Prospect adicionado ao pipeline.");
+  };
+
+  const handleViewProspect = (prospect: Prospect) => {
+    setSelectedProspect(prospect);
+  };
+
+  const handleWhatsApp = (prospect: Prospect) => {
+    const place = placeDetails.get(prospect.placeId);
+    const template = data.messageTemplates[0];
+    const url = place && whatsAppUrl(place.phone, templateMessage(template, place));
+    if (!url) {
+      toast.error("Este estabelecimento não possui telefone disponível.");
+      return;
+    }
+    window.open(url, "_blank", "noopener,noreferrer");
+    moveProspect(prospect.id, "contacted");
+  };
+
+  const saveTemplate = (name: string, body: string) => {
+    if (editingTemplate?.id) updateMessageTemplate(editingTemplate.id, { name, body });
+    else addMessageTemplate({ name, body });
+    setTemplateDialogOpen(false);
+    setEditingTemplate(null);
+    toast.success("Modelo de mensagem salvo.");
+  };
+
+  const openNewTemplate = () => {
+    setEditingTemplate(DEFAULT_TEMPLATE);
+    setTemplateDialogOpen(true);
+  };
+  const openEditTemplate = (template: MessageTemplate) => {
+    setEditingTemplate(template);
+    setTemplateDialogOpen(true);
+  };
+
+  return (
+    <div className="space-y-6 pb-12 animate-in fade-in-50 duration-300">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-accent">
+            <Users className="size-3.5" /> Prospecção
+          </p>
+          <h1 className="mt-1 text-2xl font-black tracking-tight text-foreground sm:text-3xl">
+            Descubra. Conecte. Converta.
+          </h1>
+          <p className="mt-1 max-w-2xl text-xs leading-5 text-muted-foreground sm:text-sm">
+            Uma central para encontrar negócios no Google Maps e conduzir cada oportunidade até o
+            próximo contato.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 rounded-full border border-border bg-card px-3 py-2 text-[10px] font-semibold text-muted-foreground">
+          <span className="size-1.5 rounded-full bg-success" /> {data.prospects.length} no pipeline
+        </div>
+      </div>
+      <div className="flex gap-1 overflow-x-auto rounded-2xl border border-border bg-surface-muted/40 p-1.5 sm:w-fit">
+        {(
+          [
+            { id: "search", label: "Buscar negócios", icon: Search },
+            { id: "pipeline", label: "Pipeline Kanban", icon: LayoutGrid },
+            { id: "templates", label: "Mensagens prontas", icon: MessageSquareText },
+          ] as const
+        ).map((tabItem) => {
+          const Icon = tabItem.icon;
+          return (
+            <button
+              key={tabItem.id}
+              type="button"
+              onClick={() => setActiveTab(tabItem.id)}
+              className={cn(
+                "flex h-9 shrink-0 items-center gap-2 rounded-xl px-3 text-xs font-semibold transition-colors",
+                activeTab === tabItem.id
+                  ? "bg-ink text-ink-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Icon className="size-3.5" />
+              {tabItem.label}
+            </button>
+          );
+        })}
+      </div>
+      {activeTab === "search" ? (
+        <SearchPanel
+          results={results}
+          loading={isSearching}
+          error={error}
+          importedPlaceIds={importedPlaceIds}
+          onSearch={handleSearch}
+          onImport={handleImport}
+          onView={setSelectedPlace}
+        />
+      ) : null}
+      {activeTab === "pipeline" ? (
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold text-foreground">Seu processo comercial</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Arraste os cards entre etapas ou altere o estágio diretamente.
+              </p>
+            </div>
+            <div className="relative w-full sm:w-64">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={pipelineSearch}
+                onChange={(event) => setPipelineSearch(event.target.value)}
+                placeholder="Filtrar pipeline"
+                aria-label="Filtrar pipeline"
+                className="h-9 rounded-full pl-9 text-xs"
+              />
+            </div>
+          </div>
+          <PipelineBoard
+            prospects={filteredProspects}
+            placeDetails={placeDetails}
+            onView={handleViewProspect}
+            onMove={(id, stage) => moveProspect(id, stage)}
+            onWhatsApp={handleWhatsApp}
+          />
+        </div>
+      ) : null}
+      {activeTab === "templates" ? (
+        <TemplatesPanel
+          templates={data.messageTemplates}
+          onNew={openNewTemplate}
+          onEdit={openEditTemplate}
+          onDelete={(template) => {
+            deleteMessageTemplate(template.id);
+            toast.success("Modelo removido.");
+          }}
+        />
+      ) : null}
+      <div className="flex flex-wrap items-start gap-2 rounded-2xl border border-border bg-surface-muted/30 px-4 py-3 text-[10px] leading-4 text-muted-foreground">
+        <CircleAlert className="mt-0.5 size-3.5 shrink-0 text-accent" />
+        <span>
+          Use os dados do Google Maps como apoio à pesquisa e confirme as informações antes do
+          contato. O Nexus guarda o ID do local, seu estágio, notas e etiquetas; os detalhes do
+          Google são atualizados sob demanda.
+        </span>
+      </div>
+      <PlaceDetailsDialog
+        place={selectedPlace}
+        open={Boolean(selectedPlace)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setSelectedPlace(null);
+            setSelectedProspect(null);
+          }
+        }}
+        onImport={() => {
+          if (selectedPlace) handleImport(selectedPlace);
+        }}
+        imported={Boolean(selectedPlace && importedPlaceIds.has(selectedPlace.id))}
+        templates={data.messageTemplates}
+      />
+      <ProspectEditorDialog
+        prospect={selectedProspect}
+        place={selectedProspect ? placeDetails.get(selectedProspect.placeId) : undefined}
+        open={Boolean(selectedProspect)}
+        onOpenChange={(open) => {
+          if (!open) setSelectedProspect(null);
+        }}
+        onSave={(patch) => {
+          if (!selectedProspect) return;
+          updateProspect(selectedProspect.id, patch);
+          setSelectedProspect(null);
+          toast.success("Prospect atualizado.");
+        }}
+        onDelete={() => {
+          if (!selectedProspect) return;
+          deleteProspect(selectedProspect.id);
+          setSelectedProspect(null);
+          toast.success("Prospect removido do pipeline.");
+        }}
+        onWhatsApp={() => {
+          if (selectedProspect) handleWhatsApp(selectedProspect);
+        }}
+      />
+      <TemplateEditorDialog
+        open={templateDialogOpen}
+        onOpenChange={(open) => {
+          setTemplateDialogOpen(open);
+          if (!open) setEditingTemplate(null);
+        }}
+        template={editingTemplate}
+        onSave={saveTemplate}
+      />
+    </div>
+  );
+}
