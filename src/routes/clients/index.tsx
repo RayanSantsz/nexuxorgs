@@ -8,7 +8,6 @@ import {
   Mail,
   MapPin,
   Phone,
-  Plus,
   Search,
   Upload,
   Users,
@@ -32,7 +31,6 @@ import { useAuth } from "@/lib/auth-context";
 import { getGooglePlaceDetails, type GooglePlaceResult } from "@/lib/google-places";
 import { useStore } from "@/lib/store";
 import type { Client, Prospect } from "@/lib/types";
-import { useUI } from "@/components/ui-context";
 
 export const Route = createFileRoute("/clients/")({
   component: ClientsPage,
@@ -251,9 +249,11 @@ function ImportClientsDialog({
 
 function ProspectSummary({
   prospects,
+  clients,
   session,
 }: {
   prospects: Prospect[];
+  clients: Client[];
   session: ReturnType<typeof useAuth>["session"];
 }) {
   const [places, setPlaces] = useState<Map<string, GooglePlaceResult>>(new Map());
@@ -286,13 +286,22 @@ function ProspectSummary({
     };
   }, [prospects, session?.access_token]);
 
-  if (prospects.length === 0) {
+  const prospectsWithoutWebsite = useMemo(
+    () =>
+      prospects.filter((prospect) => {
+        const place = places.get(prospect.placeId);
+        return place ? !place.website : prospect.tags.includes("sem site");
+      }),
+    [places, prospects],
+  );
+
+  if (prospectsWithoutWebsite.length === 0) {
     return (
       <div className="flex min-h-52 flex-col items-center justify-center rounded-2xl border border-dashed border-border p-6 text-center">
         <BriefcaseBusiness className="size-6 text-muted-foreground/60" />
-        <p className="mt-3 text-sm font-bold text-foreground">Sua prospecção aparece aqui</p>
+        <p className="mt-3 text-sm font-bold text-foreground">Nenhuma oportunidade sem site</p>
         <p className="mt-1 max-w-xs text-xs leading-5 text-muted-foreground">
-          Pesquise negócios e importe os que deseja acompanhar.
+          Pesquise negócios sem site e importe os que deseja acompanhar.
         </p>
         <Link
           to="/prospecting"
@@ -306,8 +315,16 @@ function ProspectSummary({
 
   return (
     <div className="space-y-2">
-      {prospects.slice(0, 8).map((prospect) => {
+      {prospectsWithoutWebsite.slice(0, 8).map((prospect) => {
         const place = places.get(prospect.placeId);
+        const client = place
+          ? clients.find(
+              (item) =>
+                String(item.company || "")
+                  .trim()
+                  .toLowerCase() === place.name.trim().toLowerCase(),
+            )
+          : undefined;
         return (
           <Link
             key={prospect.id}
@@ -324,6 +341,12 @@ function ProspectSummary({
               <span className="mt-1 block truncate text-[10px] text-muted-foreground">
                 {place?.address || `Local ${prospect.placeId.slice(0, 12)}…`}
               </span>
+              <span className="mt-1 block truncate text-[10px] text-muted-foreground">
+                Tel.: {client?.phone || place?.phone || "Não informado"}
+              </span>
+              <span className="block truncate text-[10px] text-muted-foreground">
+                E-mail: {client?.email || "Não informado pelo Google"}
+              </span>
             </span>
             <span className="shrink-0 rounded-full bg-surface-muted px-2 py-1 text-[9px] font-semibold text-muted-foreground">
               {stageLabels[prospect.stage]}
@@ -331,9 +354,9 @@ function ProspectSummary({
           </Link>
         );
       })}
-      {prospects.length > 8 ? (
+      {prospectsWithoutWebsite.length > 8 ? (
         <p className="pt-2 text-center text-[10px] text-muted-foreground">
-          + {prospects.length - 8} no pipeline
+          + {prospectsWithoutWebsite.length - 8} no pipeline
         </p>
       ) : null}
     </div>
@@ -343,7 +366,6 @@ function ProspectSummary({
 function ClientsPage() {
   const { data, addClients } = useStore();
   const { session } = useAuth();
-  const { openCreate } = useUI();
   const [searchQuery, setSearchQuery] = useState("");
   const [importOpen, setImportOpen] = useState(false);
   const filteredClients = useMemo(() => {
@@ -385,13 +407,6 @@ function ClientsPage() {
           >
             <Upload className="size-3.5" /> Importar vários
           </Button>
-          <Button
-            type="button"
-            onClick={() => openCreate("client")}
-            className="rounded-full bg-ink text-xs font-semibold text-ink-foreground hover:opacity-90"
-          >
-            <Plus className="size-3.5" /> Novo cliente
-          </Button>
         </div>
       </div>
 
@@ -402,7 +417,9 @@ function ClientsPage() {
         </div>
         <div className="surface-card p-4">
           <p className="text-xs text-muted-foreground">Oportunidades</p>
-          <p className="numeric mt-2 text-2xl font-black text-accent">{data.prospects.length}</p>
+          <p className="numeric mt-2 text-2xl font-black text-accent">
+            {data.prospects.filter((prospect) => prospect.tags.includes("sem site")).length}
+          </p>
         </div>
         <div className="surface-card p-4">
           <p className="text-xs text-muted-foreground">Próximos contatos</p>
@@ -514,7 +531,7 @@ function ClientsPage() {
             </span>
           </div>
           <div className="mt-5">
-            <ProspectSummary prospects={data.prospects} session={session} />
+            <ProspectSummary prospects={data.prospects} clients={data.clients} session={session} />
           </div>
         </section>
       </div>

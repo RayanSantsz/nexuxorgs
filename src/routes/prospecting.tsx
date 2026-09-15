@@ -23,6 +23,7 @@ import {
   Star,
   Trash2,
   Users,
+  SlidersHorizontal,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -54,6 +55,7 @@ export const Route = createFileRoute("/prospecting")({
 });
 
 type WorkspaceTab = "search" | "pipeline" | "templates";
+type WebsiteFilter = "all" | "with_site" | "without_site";
 
 const STAGES: Array<{ id: ProspectStage; label: string; short: string; tone: string }> = [
   { id: "new", label: "Novos", short: "Novos", tone: "bg-slate-500" },
@@ -724,6 +726,18 @@ function SearchPanel({
 }) {
   const [category, setCategory] = useState("");
   const [location, setLocation] = useState("");
+  const [websiteFilter, setWebsiteFilter] = useState<WebsiteFilter>("all");
+  const filteredResults = useMemo(
+    () =>
+      results.filter((place) =>
+        websiteFilter === "all"
+          ? true
+          : websiteFilter === "with_site"
+            ? Boolean(place.website)
+            : !place.website,
+      ),
+    [results, websiteFilter],
+  );
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const query = [category.trim(), location.trim()].filter(Boolean).join(" em ");
@@ -790,6 +804,39 @@ function SearchPanel({
               )}
             </Button>
           </form>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span className="flex items-center gap-1.5 text-[10px] font-semibold text-muted-foreground">
+              <SlidersHorizontal className="size-3.5" /> Filtrar resultados:
+            </span>
+            <div
+              className="flex max-w-full overflow-x-auto rounded-xl border border-border bg-background p-1"
+              role="group"
+              aria-label="Filtrar estabelecimentos por site"
+            >
+              {(
+                [
+                  ["all", "Todos"],
+                  ["with_site", "Com site"],
+                  ["without_site", "Sem site"],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setWebsiteFilter(value)}
+                  aria-pressed={websiteFilter === value}
+                  className={cn(
+                    "h-8 shrink-0 rounded-lg px-3 text-[10px] font-semibold transition-colors",
+                    websiteFilter === value
+                      ? "bg-ink text-ink-foreground"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
           {error ? (
             <div
               role="alert"
@@ -807,24 +854,36 @@ function SearchPanel({
             <div>
               <p className="text-xs font-bold text-foreground">Resultados encontrados</p>
               <p className="mt-0.5 text-[11px] text-muted-foreground">
-                {results.length} estabelecimentos · confira os dados antes do contato
+                {filteredResults.length} de {results.length} estabelecimentos · confira os dados
+                antes do contato
               </p>
             </div>
             <span className="flex items-center gap-1 text-[10px] font-semibold text-muted-foreground">
               <MapPin className="size-3" /> Google Maps
             </span>
           </div>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {results.map((place) => (
-              <PlaceCard
-                key={place.id}
-                place={place}
-                imported={importedPlaceIds.has(place.id)}
-                onImport={() => onImport(place)}
-                onView={() => onView(place)}
-              />
-            ))}
-          </div>
+          {filteredResults.length > 0 ? (
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {filteredResults.map((place) => (
+                <PlaceCard
+                  key={place.id}
+                  place={place}
+                  imported={importedPlaceIds.has(place.id)}
+                  onImport={() => onImport(place)}
+                  onView={() => onView(place)}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="surface-card border-dashed p-8 text-center">
+              <p className="text-sm font-semibold text-foreground">
+                Nenhum estabelecimento corresponde ao filtro.
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Escolha outra opção para visualizar os resultados encontrados.
+              </p>
+            </div>
+          )}
         </div>
       ) : null}
     </div>
@@ -1037,10 +1096,18 @@ function ProspectingPage() {
     () => new Set(data.prospects.map((prospect) => prospect.placeId)),
     [data.prospects],
   );
+  const noWebsiteProspects = useMemo(
+    () =>
+      data.prospects.filter((prospect) => {
+        const place = placeDetails.get(prospect.placeId);
+        return place ? !place.website : prospect.tags.includes("sem site");
+      }),
+    [data.prospects, placeDetails],
+  );
   const filteredProspects = useMemo(() => {
     const query = pipelineSearch.toLowerCase().trim();
-    if (!query) return data.prospects;
-    return data.prospects.filter((prospect) => {
+    if (!query) return noWebsiteProspects;
+    return noWebsiteProspects.filter((prospect) => {
       const place = placeDetails.get(prospect.placeId);
       return (
         place?.name.toLowerCase().includes(query) ||
@@ -1048,7 +1115,7 @@ function ProspectingPage() {
         prospect.tags.some((tag) => tag.toLowerCase().includes(query))
       );
     });
-  }, [data.prospects, pipelineSearch, placeDetails]);
+  }, [noWebsiteProspects, pipelineSearch, placeDetails]);
 
   useEffect(() => {
     const token = session?.access_token;
@@ -1230,8 +1297,8 @@ function ProspectingPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="flex items-center gap-2 rounded-full border border-border bg-card px-3 py-2 text-[10px] font-semibold text-muted-foreground">
-            <span className="size-1.5 rounded-full bg-success" /> {data.prospects.length} no
-            pipeline
+            <span className="size-1.5 rounded-full bg-success" /> {noWebsiteProspects.length}{" "}
+            oportunidades sem site
           </span>
           <Link
             to="/clients"
@@ -1283,9 +1350,9 @@ function ProspectingPage() {
         <div className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-xs font-bold text-foreground">Seu processo comercial</p>
+              <p className="text-xs font-bold text-foreground">Oportunidades sem site</p>
               <p className="mt-1 text-xs text-muted-foreground">
-                Arraste os cards entre etapas ou altere o estágio diretamente.
+                Estabelecimentos sem site, organizados por etapa comercial.
               </p>
             </div>
             <div className="relative w-full sm:w-64">
