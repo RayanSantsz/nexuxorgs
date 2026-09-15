@@ -22,6 +22,7 @@ import {
   type BudgetItem,
   type BusinessDocument,
   type BusinessDocumentType,
+  type ServicePrice,
 } from "@/lib/types";
 import { brlExact, fullDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -62,14 +63,14 @@ function blankItem(): BudgetItem {
   return { id: draftId(), description: "", quantity: 1, unitPrice: 0 };
 }
 
-function blankDraft(body = DEFAULT_PROPOSAL_BODY): DocumentDraft {
+function blankDraft(body = DEFAULT_PROPOSAL_BODY, title = "Novo cálculo interno"): DocumentDraft {
   return {
     clientId: "",
     clientName: "",
     company: "",
     email: "",
     phone: "",
-    title: "Nova proposta comercial",
+    title,
     projectName: "",
     items: [blankItem()],
     discount: 0,
@@ -217,9 +218,11 @@ function ClientFields({
 
 function ItemsEditor({
   items,
+  services,
   onChange,
 }: {
   items: BudgetItem[];
+  services: ServicePrice[];
   onChange: (items: BudgetItem[]) => void;
 }) {
   const updateItem = (id: string, patch: Partial<BudgetItem>) =>
@@ -251,16 +254,37 @@ function ItemsEditor({
           >
             <div className="space-y-1.5">
               <Label
-                htmlFor={`item-description-${item.id}`}
+                htmlFor={`item-service-${item.id}`}
                 className="text-[10px] text-muted-foreground"
               >
-                Serviço {index + 1}
+                Tipo de serviço {index + 1}
               </Label>
+              <select
+                id={`item-service-${item.id}`}
+                value={services.find((service) => service.name === item.description)?.id || ""}
+                onChange={(event) => {
+                  const service = services.find((current) => current.id === event.target.value);
+                  updateItem(
+                    item.id,
+                    service
+                      ? { description: service.name, unitPrice: service.defaultPrice }
+                      : { description: "", unitPrice: 0 },
+                  );
+                }}
+                className="flex h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
+              >
+                <option value="">Personalizado</option>
+                {services.map((service) => (
+                  <option key={service.id} value={service.id}>
+                    {service.name} — {brlExact(service.defaultPrice)}
+                  </option>
+                ))}
+              </select>
               <Input
                 id={`item-description-${item.id}`}
                 value={item.description}
                 onChange={(event) => updateItem(item.id, { description: event.target.value })}
-                placeholder="Ex.: Landing page"
+                placeholder="Descrição do serviço"
               />
             </div>
             <div className="space-y-1.5">
@@ -318,6 +342,86 @@ function ItemsEditor({
   );
 }
 
+function ServiceCatalogEditor({
+  services,
+  onAdd,
+  onUpdate,
+  onDelete,
+}: {
+  services: ServicePrice[];
+  onAdd: () => void;
+  onUpdate: (id: string, patch: Partial<ServicePrice>) => void;
+  onDelete: (service: ServicePrice) => void;
+}) {
+  return (
+    <section className="mt-5 space-y-4 border-t border-border pt-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-bold text-foreground">Tabela de preços padrão</h2>
+          <p className="mt-1 max-w-lg text-[11px] leading-5 text-muted-foreground">
+            Defina o valor de cada serviço. Ele será aplicado automaticamente ao escolher o tipo no
+            cálculo.
+          </p>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={onAdd}
+          className="h-8 rounded-full text-[11px]"
+        >
+          <Plus className="size-3.5" /> Novo serviço
+        </Button>
+      </div>
+      <div className="space-y-2">
+        {services.map((service) => (
+          <div
+            key={service.id}
+            className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_140px_32px] sm:items-center"
+          >
+            <Input
+              aria-label={`Nome do serviço ${service.name}`}
+              value={service.name}
+              onChange={(event) => onUpdate(service.id, { name: event.target.value })}
+              placeholder="Nome do serviço"
+            />
+            <div className="relative">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground">
+                R$
+              </span>
+              <Input
+                aria-label={`Preço padrão de ${service.name}`}
+                type="number"
+                min="0"
+                step="0.01"
+                value={service.defaultPrice || ""}
+                onChange={(event) =>
+                  onUpdate(service.id, {
+                    defaultPrice: Math.max(0, Number(event.target.value) || 0),
+                  })
+                }
+                className="pl-9"
+                placeholder="0,00"
+              />
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              disabled={services.length === 1}
+              onClick={() => onDelete(service)}
+              aria-label={`Excluir serviço ${service.name}`}
+              className="size-9 text-muted-foreground hover:bg-danger-soft hover:text-danger"
+            >
+              <Trash2 className="size-3.5" />
+            </Button>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function Preview({
   draft,
   mode,
@@ -329,6 +433,7 @@ function Preview({
   subtotal: number;
   total: number;
 }) {
+  const isBudget = mode === "budget";
   const isContract = mode === "contract";
   const renderedBody = applyTokens(draft.body, draft, total);
   return (
@@ -340,7 +445,11 @@ function Preview({
             {draft.title || "Documento sem título"}
           </h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            {isContract ? "Contrato de prestação de serviços" : "Proposta comercial"}
+            {isBudget
+              ? "Memória de cálculo interna"
+              : isContract
+                ? "Contrato de prestação de serviços"
+                : "Proposta comercial"}
           </p>
         </div>
         <div className="text-right text-[10px] text-muted-foreground">
@@ -373,11 +482,21 @@ function Preview({
         </div>
       </div>
 
-      <div className="py-5">
-        <p className="whitespace-pre-wrap text-xs leading-6 text-muted-foreground">
-          {renderedBody}
-        </p>
-      </div>
+      {!isBudget ? (
+        <div className="py-5">
+          <p className="whitespace-pre-wrap text-xs leading-6 text-muted-foreground">
+            {renderedBody}
+          </p>
+        </div>
+      ) : (
+        <div className="border-b border-border py-5">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-accent">Uso interno</p>
+          <p className="mt-2 text-xs leading-5 text-muted-foreground">
+            Confira seus custos e defina o valor ideal antes de preparar qualquer documento para o
+            cliente.
+          </p>
+        </div>
+      )}
 
       {!isContract ? (
         <div className="overflow-hidden rounded-xl border border-border">
@@ -431,10 +550,12 @@ function Preview({
         </div>
       )}
 
-      <div className="mt-8 grid gap-8 border-t border-border pt-8 text-center text-[10px] text-muted-foreground sm:grid-cols-2">
-        <div className="border-t border-border pt-2">Contratante</div>
-        <div className="border-t border-border pt-2">Contratado</div>
-      </div>
+      {!isBudget ? (
+        <div className="mt-8 grid gap-8 border-t border-border pt-8 text-center text-[10px] text-muted-foreground sm:grid-cols-2">
+          <div className="border-t border-border pt-2">Contratante</div>
+          <div className="border-t border-border pt-2">Contratado</div>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -495,7 +616,16 @@ function SavedDocuments({
 }
 
 function DocumentsPage() {
-  const { data, addDocument, updateDocument, deleteDocument, updateContractTemplate } = useStore();
+  const {
+    data,
+    addDocument,
+    updateDocument,
+    deleteDocument,
+    updateContractTemplate,
+    addServicePrice,
+    updateServicePrice,
+    deleteServicePrice,
+  } = useStore();
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("budget");
   const [draft, setDraft] = useState<DocumentDraft>(() => blankDraft());
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -522,9 +652,18 @@ function DocumentsPage() {
 
   const switchTab = (tab: WorkspaceTab) => {
     setActiveTab(tab);
-    if (tab === "contract" && !editingId) patchDraft({ body: contractTemplate });
-    if (tab === "proposal" && !editingId && draft.body === contractTemplate)
+    if (editingId) return;
+    if (tab === "contract") {
+      patchDraft({ body: contractTemplate });
+      if (draft.title === "Novo cálculo interno")
+        patchDraft({ title: "Novo contrato de serviços" });
+    }
+    if (tab === "proposal") {
       patchDraft({ body: DEFAULT_PROPOSAL_BODY });
+      if (draft.title === "Novo cálculo interno") patchDraft({ title: "Nova proposta comercial" });
+    }
+    if (tab === "budget" && draft.title === "Nova proposta comercial")
+      patchDraft({ title: "Novo cálculo interno" });
   };
 
   const save = (event?: FormEvent) => {
@@ -537,11 +676,16 @@ function DocumentsPage() {
       toast.error("Informe o nome do projeto.");
       return;
     }
-    const type: BusinessDocumentType = activeTab === "contract" ? "contract" : "proposal";
+    const type: BusinessDocumentType = activeTab;
     const payload = {
       type,
       title:
-        draft.title.trim() || (type === "contract" ? "Contrato de serviços" : "Proposta comercial"),
+        draft.title.trim() ||
+        (type === "budget"
+          ? "Cálculo interno"
+          : type === "contract"
+            ? "Contrato de serviços"
+            : "Proposta comercial"),
       clientId: draft.clientId || undefined,
       clientName: draft.clientName.trim(),
       company: draft.company.trim(),
@@ -566,7 +710,7 @@ function DocumentsPage() {
 
   const openSaved = (document: BusinessDocument) => {
     setEditingId(document.id);
-    setActiveTab(document.type === "contract" ? "contract" : "proposal");
+    setActiveTab(document.type);
     setDraft({
       clientId: document.clientId || "",
       clientName: document.clientName,
@@ -585,7 +729,16 @@ function DocumentsPage() {
 
   const newDocument = () => {
     setEditingId(null);
-    setDraft(blankDraft(activeTab === "contract" ? contractTemplate : DEFAULT_PROPOSAL_BODY));
+    setDraft(
+      blankDraft(
+        activeTab === "contract" ? contractTemplate : DEFAULT_PROPOSAL_BODY,
+        activeTab === "budget"
+          ? "Novo cálculo interno"
+          : activeTab === "contract"
+            ? "Novo contrato de serviços"
+            : "Nova proposta comercial",
+      ),
+    );
   };
 
   const saveContractTemplate = () => {
@@ -610,7 +763,9 @@ function DocumentsPage() {
             Orçamentos e documentos
           </h1>
           <p className="mt-1 max-w-2xl text-xs leading-5 text-muted-foreground sm:text-sm">
-            Calcule o valor, gere a proposta e transforme o mesmo escopo em contrato.
+            {activeTab === "budget"
+              ? "Faça sua conta internamente e defina quanto cobrar por cada serviço."
+              : "Use o mesmo escopo para gerar uma proposta ou contrato em poucos cliques."}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -636,10 +791,27 @@ function DocumentsPage() {
       </div>
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <SummaryMetric label="Subtotal" value={brlExact(subtotal)} />
+        <SummaryMetric
+          label={activeTab === "budget" ? "Custos calculados" : "Subtotal"}
+          value={brlExact(subtotal)}
+        />
         <SummaryMetric label="Desconto" value={brlExact(discount)} />
-        <SummaryMetric label="Total do documento" value={brlExact(total)} accent />
+        <SummaryMetric
+          label={activeTab === "budget" ? "Valor final" : "Total do documento"}
+          value={brlExact(total)}
+          accent
+        />
       </div>
+
+      {activeTab === "budget" ? (
+        <div className="flex items-start gap-3 rounded-2xl border border-warning/25 bg-warning-soft/20 p-4 text-xs text-muted-foreground">
+          <Calculator className="mt-0.5 size-4 shrink-0 text-warning" />
+          <p>
+            <strong className="text-foreground">Cálculo interno.</strong> Este orçamento serve para
+            você analisar seus custos e definir o preço de cobrança. Ele não é enviado ao cliente.
+          </p>
+        </div>
+      ) : null}
 
       <div className="flex gap-1 overflow-x-auto rounded-2xl border border-border bg-surface-muted/40 p-1.5 sm:w-fit">
         {(
@@ -716,7 +888,11 @@ function DocumentsPage() {
           </section>
 
           <section className="rounded-2xl border border-border bg-card p-4 sm:p-5">
-            <ItemsEditor items={draft.items} onChange={(items) => patchDraft({ items })} />
+            <ItemsEditor
+              items={draft.items}
+              services={data.serviceCatalog}
+              onChange={(items) => patchDraft({ items })}
+            />
             <div className="mt-5 grid gap-3 border-t border-border pt-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="document-discount">Desconto (R$)</Label>
@@ -738,6 +914,17 @@ function DocumentsPage() {
                 <strong className="numeric text-base text-accent">{brlExact(total)}</strong>
               </div>
             </div>
+            {activeTab === "budget" ? (
+              <ServiceCatalogEditor
+                services={data.serviceCatalog}
+                onAdd={() => addServicePrice({ name: "Novo serviço", defaultPrice: 0 })}
+                onUpdate={updateServicePrice}
+                onDelete={(service) => {
+                  if (!window.confirm(`Excluir o serviço ${service.name}?`)) return;
+                  deleteServicePrice(service.id);
+                }}
+              />
+            ) : null}
           </section>
 
           {activeTab === "proposal" ? (
@@ -795,17 +982,19 @@ function DocumentsPage() {
             >
               <Save className="size-3.5" /> {editingId ? "Atualizar documento" : "Salvar documento"}
             </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                void navigator.clipboard?.writeText(applyTokens(draft.body, draft, total));
-                toast.success("Texto copiado.");
-              }}
-              className="rounded-full text-xs"
-            >
-              <Copy className="size-3.5" /> Copiar texto
-            </Button>
+            {activeTab !== "budget" ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(applyTokens(draft.body, draft, total));
+                  toast.success("Texto copiado.");
+                }}
+                className="rounded-full text-xs"
+              >
+                <Copy className="size-3.5" /> Copiar texto
+              </Button>
+            ) : null}
           </div>
         </div>
 

@@ -1,4 +1,4 @@
-import { DEFAULT_CONTRACT_TEMPLATE, type AppData } from "./types";
+import { DEFAULT_CONTRACT_TEMPLATE, DEFAULT_SERVICE_CATALOG, type AppData } from "./types";
 
 const DAY = 86400000;
 const base = () => new Date();
@@ -545,6 +545,7 @@ export function buildMockData(): AppData {
     clients,
     prospects: [],
     messageTemplates,
+    serviceCatalog: DEFAULT_SERVICE_CATALOG,
     documents: [],
     contractTemplate: DEFAULT_CONTRACT_TEMPLATE,
     projects,
@@ -561,6 +562,7 @@ export const EMPTY_DATA: AppData = {
   clients: [],
   prospects: [],
   messageTemplates: [],
+  serviceCatalog: DEFAULT_SERVICE_CATALOG,
   documents: [],
   contractTemplate: DEFAULT_CONTRACT_TEMPLATE,
   projects: [],

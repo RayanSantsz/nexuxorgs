@@ -23,6 +23,7 @@ import type {
   Project,
   Prospect,
   ProspectStage,
+  ServicePrice,
   ShowcaseProject,
   Task,
   TaskStatus,
@@ -45,6 +46,9 @@ function parseAppData(raw: string | null): AppData | null {
       clients: Array.isArray(parsed.clients) ? parsed.clients : [],
       prospects: Array.isArray(parsed.prospects) ? parsed.prospects : [],
       messageTemplates: Array.isArray(parsed.messageTemplates) ? parsed.messageTemplates : [],
+      serviceCatalog: Array.isArray(parsed.serviceCatalog)
+        ? parsed.serviceCatalog
+        : EMPTY_DATA.serviceCatalog,
       documents: Array.isArray(parsed.documents) ? parsed.documents : [],
       contractTemplate:
         typeof parsed.contractTemplate === "string"
@@ -77,6 +81,9 @@ interface StoreValue {
   addMessageTemplate: (template: Omit<MessageTemplate, "id" | "createdAt" | "updatedAt">) => string;
   updateMessageTemplate: (id: string, patch: Partial<MessageTemplate>) => void;
   deleteMessageTemplate: (id: string) => void;
+  addServicePrice: (service: Omit<ServicePrice, "id">) => string;
+  updateServicePrice: (id: string, patch: Partial<ServicePrice>) => void;
+  deleteServicePrice: (id: string) => void;
   addDocument: (document: Omit<BusinessDocument, "id" | "createdAt" | "updatedAt">) => string;
   updateDocument: (id: string, patch: Partial<BusinessDocument>) => void;
   deleteDocument: (id: string) => void;
@@ -336,6 +343,26 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setData((d) => ({
           ...d,
           messageTemplates: d.messageTemplates.filter((template) => template.id !== id),
+        })),
+      addServicePrice: (service) => {
+        const id = uid();
+        setData((d) => ({
+          ...d,
+          serviceCatalog: [...d.serviceCatalog, { ...service, id }],
+        }));
+        return id;
+      },
+      updateServicePrice: (id, patch) =>
+        setData((d) => ({
+          ...d,
+          serviceCatalog: d.serviceCatalog.map((service) =>
+            service.id === id ? { ...service, ...patch } : service,
+          ),
+        })),
+      deleteServicePrice: (id) =>
+        setData((d) => ({
+          ...d,
+          serviceCatalog: d.serviceCatalog.filter((service) => service.id !== id),
         })),
       addDocument: (document) => {
         const id = uid();

@@ -7,7 +7,7 @@ export type TxType = "income" | "expense";
 export type TxStatus = "paid" | "pending" | "overdue";
 export type ProspectStage =
   "new" | "researching" | "contacted" | "responded" | "qualified" | "proposal" | "won" | "lost";
-export type BusinessDocumentType = "proposal" | "contract";
+export type BusinessDocumentType = "budget" | "proposal" | "contract";
 
 export interface Client {
   id: ID;
@@ -44,6 +44,12 @@ export interface BudgetItem {
   description: string;
   quantity: number;
   unitPrice: number;
+}
+
+export interface ServicePrice {
+  id: ID;
+  name: string;
+  defaultPrice: number;
 }
 
 export interface BusinessDocument {
@@ -175,6 +181,7 @@ export interface AppData {
   clients: Client[];
   prospects: Prospect[];
   messageTemplates: MessageTemplate[];
+  serviceCatalog: ServicePrice[];
   documents: BusinessDocument[];
   contractTemplate: string;
   projects: Project[];
@@ -185,5 +192,12 @@ export interface AppData {
   files: FileItem[];
   showcase: ShowcaseProject[];
 }
+
+export const DEFAULT_SERVICE_CATALOG: ServicePrice[] = [
+  { id: "landing-page", name: "Landing page", defaultPrice: 2500 },
+  { id: "institutional-site", name: "Site institucional", defaultPrice: 4500 },
+  { id: "automation", name: "Automação", defaultPrice: 3200 },
+  { id: "maintenance", name: "Manutenção mensal", defaultPrice: 800 },
+];
 
 export const DEFAULT_CONTRACT_TEMPLATE = `CONTRATO DE PRESTAÇÃO DE SERVIÇOS\n\nPelo presente instrumento, {empresa}, representada por {cliente}, doravante CONTRATANTE, e o profissional responsável pelo Nexus, doravante CONTRATADO, firmam este contrato para execução de {projeto}.\n\n1. OBJETO\nO CONTRATADO realizará os serviços descritos na proposta comercial apresentada à CONTRATANTE.\n\n2. INVESTIMENTO\nO valor total dos serviços é de {valor}, com pagamento em {forma_pagamento}.\n\n3. VALIDADE\nEsta proposta e suas condições são válidas até {validade}.\n\n4. ACEITE\nO início dos serviços depende da confirmação da CONTRATANTE e do primeiro pagamento, quando aplicável.`;
