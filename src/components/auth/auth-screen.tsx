@@ -53,9 +53,9 @@ function AuthError({ message }: { message: string | null }) {
   );
 }
 
-function AuthBenefits({ isRegister, onSwitch }: { isRegister: boolean; onSwitch: () => void }) {
+function AuthBenefits({ isRegister }: { isRegister: boolean }) {
   return (
-    <aside className="relative hidden min-h-screen flex-1 overflow-hidden border-r border-white/10 bg-[#090b12] p-8 text-white lg:flex lg:flex-col lg:justify-between xl:p-14">
+    <aside className="relative hidden min-h-[calc(100vh-1.5rem)] flex-[0.9] overflow-hidden border-r border-white/10 bg-[#090b12] p-8 text-white lg:flex lg:flex-col lg:justify-between xl:p-14">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_72%_24%,rgba(99,102,241,0.2),transparent_26%),radial-gradient(circle_at_32%_78%,rgba(14,165,233,0.12),transparent_30%)]" />
       <div className="relative z-10">
         <div className="flex items-center gap-3">
@@ -68,7 +68,7 @@ function AuthBenefits({ isRegister, onSwitch }: { isRegister: boolean; onSwitch:
           </div>
         </div>
 
-        <div className="relative mt-12 flex min-h-[30rem] items-center justify-center overflow-hidden rounded-[2.5rem] border border-white/10 bg-gradient-to-br from-indigo-500 via-[#6670dc] to-cyan-400 px-10 text-center xl:mt-16">
+        <div className="relative mt-12 flex min-h-[30rem] items-center justify-center overflow-hidden bg-gradient-to-br from-indigo-500 via-[#6670dc] to-cyan-400 px-10 text-center xl:mt-16">
           <div className="absolute -bottom-[17rem] -left-[18%] h-[31rem] w-[136%] rounded-[50%] bg-[#090b12]" />
           <div className="absolute -right-20 top-10 size-48 rounded-full border border-white/20 bg-white/10 blur-[1px]" />
           <div className="absolute -left-16 top-24 size-28 rounded-full border border-white/15 bg-white/10" />
@@ -84,13 +84,9 @@ function AuthBenefits({ isRegister, onSwitch }: { isRegister: boolean; onSwitch:
                 ? "Entre no seu espaço de trabalho e continue de onde parou."
                 : "Crie seu espaço de trabalho e organize tudo em um só lugar."}
             </p>
-            <button
-              type="button"
-              onClick={onSwitch}
-              className="mt-6 inline-flex h-10 items-center justify-center rounded-full border border-white/80 px-6 text-xs font-bold text-white transition-colors hover:bg-white hover:text-[#10131c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-            >
-              {isRegister ? "Entrar" : "Criar conta"}
-            </button>
+            <p className="mt-6 text-[11px] font-semibold text-white/75">
+              Use a opção de acesso no formulário ao lado.
+            </p>
           </div>
         </div>
       </div>
@@ -368,298 +364,297 @@ export function AuthScreen() {
   const isRegister = activeTab === "register";
 
   return (
-    <div className="flex min-h-screen w-full bg-[#050608] text-white selection:bg-accent/20">
-      <AuthBenefits
-        isRegister={isRegister}
-        onSwitch={() => handleTabChange(isRegister ? "login" : "register")}
-      />
-      <main className="relative flex w-full flex-1 items-center justify-center overflow-hidden bg-[#050608] px-4 py-8 sm:px-8 lg:max-w-2xl xl:max-w-3xl">
-        <div className="pointer-events-none absolute -bottom-40 -right-40 size-96 rounded-full bg-cyan-400/10 blur-[130px]" />
-        <div className="relative w-full max-w-xl overflow-hidden rounded-[2.75rem] border border-white/10 bg-[radial-gradient(circle_at_50%_0%,rgba(56,189,248,0.11),transparent_38%),rgba(15,17,23,0.9)] px-5 py-6 shadow-[0_24px_100px_rgba(0,0,0,0.45)] backdrop-blur-xl sm:px-10 sm:py-10">
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-44 overflow-hidden">
-            <div className="absolute -left-[18%] -top-36 h-[25rem] w-[136%] rounded-[50%] bg-[radial-gradient(circle_at_50%_65%,rgba(56,189,248,0.35),rgba(79,70,229,0.52)_36%,rgba(15,17,23,0)_69%)]" />
-            <div className="absolute inset-x-12 bottom-0 h-px bg-gradient-to-r from-transparent via-cyan-200/25 to-transparent" />
-          </div>
-          <div className="relative z-10 mb-8 flex items-center gap-3 lg:hidden">
-            <span className="flex size-10 items-center justify-center rounded-xl bg-white text-sm font-black text-[#10131c]">
-              N
-            </span>
-            <div>
-              <p className="text-sm font-bold tracking-tight text-white">Nexus</p>
-              <p className="text-[11px] text-white/45">Sistema de gerenciamento</p>
+    <div className="flex min-h-screen w-full items-center justify-center bg-[#050608] p-3 text-white selection:bg-accent/20 sm:p-6">
+      <div className="flex min-h-[calc(100vh-1.5rem)] w-full max-w-[1440px] overflow-hidden rounded-[3rem] border border-white/10 bg-[#090b12] shadow-[0_24px_100px_rgba(0,0,0,0.5)] sm:min-h-[calc(100vh-3rem)]">
+        <AuthBenefits isRegister={isRegister} />
+        <main className="relative flex min-h-[calc(100vh-1.5rem)] w-full flex-1 items-center justify-center overflow-hidden bg-[#050608] px-4 py-8 sm:min-h-[calc(100vh-3rem)] sm:px-8 lg:flex-[1.1]">
+          <div className="pointer-events-none absolute -bottom-40 -right-40 size-96 rounded-full bg-cyan-400/10 blur-[130px]" />
+          <div className="relative w-full max-w-xl overflow-hidden px-5 py-6 sm:px-10 sm:py-10">
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-44 overflow-hidden">
+              <div className="absolute -left-[18%] -top-36 h-[25rem] w-[136%] rounded-[50%] bg-[radial-gradient(circle_at_50%_65%,rgba(56,189,248,0.35),rgba(79,70,229,0.52)_36%,rgba(15,17,23,0)_69%)]" />
+              <div className="absolute inset-x-12 bottom-0 h-px bg-gradient-to-r from-transparent via-cyan-200/25 to-transparent" />
             </div>
-          </div>
+            <div className="relative z-10 mb-8 flex items-center gap-3 lg:hidden">
+              <span className="flex size-10 items-center justify-center rounded-xl bg-white text-sm font-black text-[#10131c]">
+                N
+              </span>
+              <div>
+                <p className="text-sm font-bold tracking-tight text-white">Nexus</p>
+                <p className="text-[11px] text-white/45">Sistema de gerenciamento</p>
+              </div>
+            </div>
 
-          <div className="relative z-10 mb-8">
-            <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-accent">
-              Acesso privado
-            </p>
-            <h1 className="text-3xl font-black tracking-[-0.035em] text-white sm:text-4xl">
-              {isRegister ? "Comece com segurança." : "Bom ter você de volta."}
-            </h1>
-            <p className="mt-3 max-w-sm text-sm leading-6 text-white/55">
-              {isRegister
-                ? "Crie seu espaço de trabalho e proteja cada acesso com o Google Authenticator."
-                : "Entre com sua conta e confirme o código do seu autenticador para continuar."}
-            </p>
-          </div>
+            <div className="relative z-10 mb-8">
+              <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-accent">
+                Acesso privado
+              </p>
+              <h1 className="text-3xl font-black tracking-[-0.035em] text-white sm:text-4xl">
+                {isRegister ? "Comece com segurança." : "Bom ter você de volta."}
+              </h1>
+              <p className="mt-3 max-w-sm text-sm leading-6 text-white/55">
+                {isRegister
+                  ? "Crie seu espaço de trabalho e proteja cada acesso com o Google Authenticator."
+                  : "Entre com sua conta e confirme o código do seu autenticador para continuar."}
+              </p>
+            </div>
 
-          <div className="relative z-10 rounded-[2rem] border border-white/10 bg-black/35 p-5 shadow-inner shadow-black/20 sm:p-7">
-            <div
-              role="tablist"
-              aria-label="Tipo de acesso"
-              className="grid grid-cols-2 gap-1 rounded-2xl border border-white/10 bg-white/[0.05] p-1"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={isRegister}
-                onClick={() => handleTabChange("register")}
-                className={`rounded-lg px-3 py-2.5 text-xs font-bold transition-[background-color,color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${isRegister ? "bg-white text-[#10131c] shadow-sm" : "text-white/50 hover:text-white"}`}
+            <div className="relative z-10 border-t border-white/10 bg-black/20 p-5 shadow-inner shadow-black/20 sm:p-7">
+              <div
+                role="tablist"
+                aria-label="Tipo de acesso"
+                className="grid grid-cols-2 gap-1 rounded-2xl border border-white/10 bg-white/[0.05] p-1"
               >
-                Criar conta
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={!isRegister}
-                onClick={() => handleTabChange("login")}
-                className={`rounded-lg px-3 py-2.5 text-xs font-bold transition-[background-color,color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${!isRegister ? "bg-white text-[#10131c] shadow-sm" : "text-white/50 hover:text-white"}`}
-              >
-                Entrar
-              </button>
-            </div>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={isRegister}
+                  onClick={() => handleTabChange("register")}
+                  className={`rounded-lg px-3 py-2.5 text-xs font-bold transition-[background-color,color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${isRegister ? "bg-white text-[#10131c] shadow-sm" : "text-white/50 hover:text-white"}`}
+                >
+                  Criar conta
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={!isRegister}
+                  onClick={() => handleTabChange("login")}
+                  className={`rounded-lg px-3 py-2.5 text-xs font-bold transition-[background-color,color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${!isRegister ? "bg-white text-[#10131c] shadow-sm" : "text-white/50 hover:text-white"}`}
+                >
+                  Entrar
+                </button>
+              </div>
 
-            <div className="mt-5">
-              <AuthError message={errorMessage} />
-            </div>
+              <div className="mt-5">
+                <AuthError message={errorMessage} />
+              </div>
 
-            {isRegister ? (
-              <form onSubmit={handleRegister} className="mt-5 space-y-4" noValidate>
-                <div className="space-y-1.5">
-                  <Label htmlFor="reg-name" className="text-xs font-semibold text-white/80">
-                    Nome completo
-                  </Label>
-                  <div className="relative">
-                    <FieldIcon>
-                      <User className="size-4" aria-hidden="true" />
-                    </FieldIcon>
-                    <Input
-                      id="reg-name"
-                      name="name"
-                      type="text"
-                      autoComplete="name"
-                      placeholder="Ex.: Rayan Santos"
-                      value={fullName}
-                      onChange={(event) => setFullName(event.target.value)}
-                      required
-                      className="h-11 rounded-xl border-white/10 bg-white/[0.06] pl-9 text-xs text-white placeholder:text-white/30 focus-visible:ring-cyan-300/50"
-                    />
+              {isRegister ? (
+                <form onSubmit={handleRegister} className="mt-5 space-y-4" noValidate>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="reg-name" className="text-xs font-semibold text-white/80">
+                      Nome completo
+                    </Label>
+                    <div className="relative">
+                      <FieldIcon>
+                        <User className="size-4" aria-hidden="true" />
+                      </FieldIcon>
+                      <Input
+                        id="reg-name"
+                        name="name"
+                        type="text"
+                        autoComplete="name"
+                        placeholder="Ex.: Rayan Santos"
+                        value={fullName}
+                        onChange={(event) => setFullName(event.target.value)}
+                        required
+                        className="h-11 rounded-xl border-white/10 bg-white/[0.06] pl-9 text-xs text-white placeholder:text-white/30 focus-visible:ring-cyan-300/50"
+                      />
+                    </div>
                   </div>
-                </div>
 
-                <div className="space-y-1.5">
-                  <Label htmlFor="reg-email" className="text-xs font-semibold text-white/80">
-                    E-mail profissional
-                  </Label>
-                  <div className="relative">
-                    <FieldIcon>
-                      <Mail className="size-4" aria-hidden="true" />
-                    </FieldIcon>
-                    <Input
-                      id="reg-email"
-                      name="email"
-                      type="email"
-                      autoComplete="email"
-                      spellCheck={false}
-                      placeholder="seu.email@exemplo.com"
-                      value={email}
-                      onChange={(event) => setEmail(event.target.value)}
-                      required
-                      className="h-11 rounded-xl border-white/10 bg-white/[0.06] pl-9 text-xs text-white placeholder:text-white/30 focus-visible:ring-cyan-300/50"
-                    />
+                  <div className="space-y-1.5">
+                    <Label htmlFor="reg-email" className="text-xs font-semibold text-white/80">
+                      E-mail profissional
+                    </Label>
+                    <div className="relative">
+                      <FieldIcon>
+                        <Mail className="size-4" aria-hidden="true" />
+                      </FieldIcon>
+                      <Input
+                        id="reg-email"
+                        name="email"
+                        type="email"
+                        autoComplete="email"
+                        spellCheck={false}
+                        placeholder="seu.email@exemplo.com"
+                        value={email}
+                        onChange={(event) => setEmail(event.target.value)}
+                        required
+                        className="h-11 rounded-xl border-white/10 bg-white/[0.06] pl-9 text-xs text-white placeholder:text-white/30 focus-visible:ring-cyan-300/50"
+                      />
+                    </div>
                   </div>
-                </div>
 
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <Label htmlFor="reg-pass" className="text-xs font-semibold text-white/80">
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor="reg-pass" className="text-xs font-semibold text-white/80">
+                        Senha
+                      </Label>
+                      {passwordStrength.label && (
+                        <span className="text-[10px] font-semibold text-white/45">
+                          {passwordStrength.label}
+                        </span>
+                      )}
+                    </div>
+                    <div className="relative">
+                      <FieldIcon>
+                        <Lock className="size-4" aria-hidden="true" />
+                      </FieldIcon>
+                      <Input
+                        id="reg-pass"
+                        name="new-password"
+                        type={showPassword ? "text" : "password"}
+                        autoComplete="new-password"
+                        placeholder="Mínimo de 8 caracteres"
+                        value={password}
+                        onChange={(event) => setPassword(event.target.value)}
+                        required
+                        className="h-11 rounded-xl border-white/10 bg-white/[0.06] pl-9 pr-10 text-xs text-white placeholder:text-white/30 focus-visible:ring-cyan-300/50"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((visible) => !visible)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-white/45 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                      >
+                        {showPassword ? (
+                          <EyeOff className="size-4" aria-hidden="true" />
+                        ) : (
+                          <Eye className="size-4" aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
+                    <div className="h-1 overflow-hidden rounded-full bg-white/10">
+                      <div
+                        className={`h-full rounded-full transition-[width,background-color] duration-300 ${passwordStrength.color}`}
+                        style={{ width: passwordStrength.width }}
+                      />
+                    </div>
+                    <p className="text-[10px] text-white/40">
+                      Combine letras maiúsculas, números e símbolos.
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="reg-confirm" className="text-xs font-semibold text-white/80">
+                      Confirmar senha
+                    </Label>
+                    <div className="relative">
+                      <FieldIcon>
+                        <KeyRound className="size-4" aria-hidden="true" />
+                      </FieldIcon>
+                      <Input
+                        id="reg-confirm"
+                        name="confirm-password"
+                        type={showPassword ? "text" : "password"}
+                        autoComplete="new-password"
+                        placeholder="Repita sua senha"
+                        value={confirmPassword}
+                        onChange={(event) => setConfirmPassword(event.target.value)}
+                        required
+                        className="h-11 rounded-xl border-white/10 bg-white/[0.06] pl-9 text-xs text-white placeholder:text-white/30 focus-visible:ring-cyan-300/50"
+                      />
+                    </div>
+                  </div>
+
+                  <Button
+                    type="submit"
+                    disabled={loading}
+                    className="mt-2 h-11 w-full rounded-xl bg-white text-xs font-bold text-[#10131c] shadow-md shadow-black/20 hover:bg-white/90"
+                  >
+                    {loading ? (
+                      <>
+                        <Loader2 className="size-4 animate-spin" aria-label="Criando conta" />{" "}
+                        Criando conta…
+                      </>
+                    ) : (
+                      <>
+                        Criar conta segura <ArrowRight className="size-4" aria-hidden="true" />
+                      </>
+                    )}
+                  </Button>
+                </form>
+              ) : (
+                <form onSubmit={handleLogin} className="mt-5 space-y-4" noValidate>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="login-email" className="text-xs font-semibold text-white/80">
+                      E-mail
+                    </Label>
+                    <div className="relative">
+                      <FieldIcon>
+                        <Mail className="size-4" aria-hidden="true" />
+                      </FieldIcon>
+                      <Input
+                        id="login-email"
+                        name="email"
+                        type="email"
+                        autoComplete="email"
+                        spellCheck={false}
+                        placeholder="seu.email@exemplo.com"
+                        value={email}
+                        onChange={(event) => setEmail(event.target.value)}
+                        required
+                        className="h-11 rounded-xl border-white/10 bg-white/[0.06] pl-9 text-xs text-white placeholder:text-white/30 focus-visible:ring-cyan-300/50"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="login-pass" className="text-xs font-semibold text-white/80">
                       Senha
                     </Label>
-                    {passwordStrength.label && (
-                      <span className="text-[10px] font-semibold text-white/45">
-                        {passwordStrength.label}
-                      </span>
+                    <div className="relative">
+                      <FieldIcon>
+                        <Lock className="size-4" aria-hidden="true" />
+                      </FieldIcon>
+                      <Input
+                        id="login-pass"
+                        name="current-password"
+                        type={showPassword ? "text" : "password"}
+                        autoComplete="current-password"
+                        placeholder="Sua senha"
+                        value={password}
+                        onChange={(event) => setPassword(event.target.value)}
+                        required
+                        className="h-11 rounded-xl border-white/10 bg-white/[0.06] pl-9 pr-10 text-xs text-white placeholder:text-white/30 focus-visible:ring-cyan-300/50"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((visible) => !visible)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-white/45 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                      >
+                        {showPassword ? (
+                          <EyeOff className="size-4" aria-hidden="true" />
+                        ) : (
+                          <Eye className="size-4" aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] p-3 text-[11px] text-white/55">
+                    <ShieldCheck className="size-4 shrink-0 text-accent" aria-hidden="true" />
+                    <span>Depois da senha, o código do Google Authenticator será obrigatório.</span>
+                  </div>
+                  <Button
+                    type="submit"
+                    disabled={loading}
+                    className="mt-2 h-11 w-full rounded-xl bg-white text-xs font-bold text-[#10131c] shadow-md shadow-black/20 hover:bg-white/90"
+                  >
+                    {loading ? (
+                      <>
+                        <Loader2 className="size-4 animate-spin" aria-label="Validando acesso" />{" "}
+                        Validando acesso…
+                      </>
+                    ) : (
+                      <>
+                        Entrar com segurança <ArrowRight className="size-4" aria-hidden="true" />
+                      </>
                     )}
-                  </div>
-                  <div className="relative">
-                    <FieldIcon>
-                      <Lock className="size-4" aria-hidden="true" />
-                    </FieldIcon>
-                    <Input
-                      id="reg-pass"
-                      name="new-password"
-                      type={showPassword ? "text" : "password"}
-                      autoComplete="new-password"
-                      placeholder="Mínimo de 8 caracteres"
-                      value={password}
-                      onChange={(event) => setPassword(event.target.value)}
-                      required
-                      className="h-11 rounded-xl border-white/10 bg-white/[0.06] pl-9 pr-10 text-xs text-white placeholder:text-white/30 focus-visible:ring-cyan-300/50"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((visible) => !visible)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-white/45 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
-                    >
-                      {showPassword ? (
-                        <EyeOff className="size-4" aria-hidden="true" />
-                      ) : (
-                        <Eye className="size-4" aria-hidden="true" />
-                      )}
-                    </button>
-                  </div>
-                  <div className="h-1 overflow-hidden rounded-full bg-white/10">
-                    <div
-                      className={`h-full rounded-full transition-[width,background-color] duration-300 ${passwordStrength.color}`}
-                      style={{ width: passwordStrength.width }}
-                    />
-                  </div>
-                  <p className="text-[10px] text-white/40">
-                    Combine letras maiúsculas, números e símbolos.
-                  </p>
-                </div>
+                  </Button>
+                </form>
+              )}
+            </div>
 
-                <div className="space-y-1.5">
-                  <Label htmlFor="reg-confirm" className="text-xs font-semibold text-white/80">
-                    Confirmar senha
-                  </Label>
-                  <div className="relative">
-                    <FieldIcon>
-                      <KeyRound className="size-4" aria-hidden="true" />
-                    </FieldIcon>
-                    <Input
-                      id="reg-confirm"
-                      name="confirm-password"
-                      type={showPassword ? "text" : "password"}
-                      autoComplete="new-password"
-                      placeholder="Repita sua senha"
-                      value={confirmPassword}
-                      onChange={(event) => setConfirmPassword(event.target.value)}
-                      required
-                      className="h-11 rounded-xl border-white/10 bg-white/[0.06] pl-9 text-xs text-white placeholder:text-white/30 focus-visible:ring-cyan-300/50"
-                    />
-                  </div>
-                </div>
-
-                <Button
-                  type="submit"
-                  disabled={loading}
-                  className="mt-2 h-11 w-full rounded-xl bg-white text-xs font-bold text-[#10131c] shadow-md shadow-black/20 hover:bg-white/90"
-                >
-                  {loading ? (
-                    <>
-                      <Loader2 className="size-4 animate-spin" aria-label="Criando conta" /> Criando
-                      conta…
-                    </>
-                  ) : (
-                    <>
-                      Criar conta segura <ArrowRight className="size-4" aria-hidden="true" />
-                    </>
-                  )}
-                </Button>
-              </form>
-            ) : (
-              <form onSubmit={handleLogin} className="mt-5 space-y-4" noValidate>
-                <div className="space-y-1.5">
-                  <Label htmlFor="login-email" className="text-xs font-semibold text-white/80">
-                    E-mail
-                  </Label>
-                  <div className="relative">
-                    <FieldIcon>
-                      <Mail className="size-4" aria-hidden="true" />
-                    </FieldIcon>
-                    <Input
-                      id="login-email"
-                      name="email"
-                      type="email"
-                      autoComplete="email"
-                      spellCheck={false}
-                      placeholder="seu.email@exemplo.com"
-                      value={email}
-                      onChange={(event) => setEmail(event.target.value)}
-                      required
-                      className="h-11 rounded-xl border-white/10 bg-white/[0.06] pl-9 text-xs text-white placeholder:text-white/30 focus-visible:ring-cyan-300/50"
-                    />
-                  </div>
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="login-pass" className="text-xs font-semibold text-white/80">
-                    Senha
-                  </Label>
-                  <div className="relative">
-                    <FieldIcon>
-                      <Lock className="size-4" aria-hidden="true" />
-                    </FieldIcon>
-                    <Input
-                      id="login-pass"
-                      name="current-password"
-                      type={showPassword ? "text" : "password"}
-                      autoComplete="current-password"
-                      placeholder="Sua senha"
-                      value={password}
-                      onChange={(event) => setPassword(event.target.value)}
-                      required
-                      className="h-11 rounded-xl border-white/10 bg-white/[0.06] pl-9 pr-10 text-xs text-white placeholder:text-white/30 focus-visible:ring-cyan-300/50"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((visible) => !visible)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-white/45 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
-                    >
-                      {showPassword ? (
-                        <EyeOff className="size-4" aria-hidden="true" />
-                      ) : (
-                        <Eye className="size-4" aria-hidden="true" />
-                      )}
-                    </button>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] p-3 text-[11px] text-white/55">
-                  <ShieldCheck className="size-4 shrink-0 text-accent" aria-hidden="true" />
-                  <span>Depois da senha, o código do Google Authenticator será obrigatório.</span>
-                </div>
-                <Button
-                  type="submit"
-                  disabled={loading}
-                  className="mt-2 h-11 w-full rounded-xl bg-white text-xs font-bold text-[#10131c] shadow-md shadow-black/20 hover:bg-white/90"
-                >
-                  {loading ? (
-                    <>
-                      <Loader2 className="size-4 animate-spin" aria-label="Validando acesso" />{" "}
-                      Validando acesso…
-                    </>
-                  ) : (
-                    <>
-                      Entrar com segurança <ArrowRight className="size-4" aria-hidden="true" />
-                    </>
-                  )}
-                </Button>
-              </form>
-            )}
+            <div className="relative z-10 mt-6 flex items-start gap-2.5 text-[11px] leading-5 text-white/45">
+              <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-success" aria-hidden="true" />
+              <p>
+                Seus dados ficam isolados por conta. O painel só abre depois da autenticação em duas
+                etapas.
+              </p>
+            </div>
           </div>
-
-          <div className="relative z-10 mt-6 flex items-start gap-2.5 text-[11px] leading-5 text-white/45">
-            <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-success" aria-hidden="true" />
-            <p>
-              Seus dados ficam isolados por conta. O painel só abre depois da autenticação em duas
-              etapas.
-            </p>
-          </div>
-        </div>
-      </main>
+        </main>
+      </div>
     </div>
   );
 }
