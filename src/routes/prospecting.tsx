@@ -516,12 +516,10 @@ function ProspectEditorDialog({
             <Button
               type="button"
               variant="ghost"
-              onClick={() => {
-                if (window.confirm("Remover este prospect do pipeline?")) onDelete();
-              }}
+              onClick={onDelete}
               className="justify-start text-xs text-danger hover:bg-danger-soft hover:text-danger sm:mr-auto"
             >
-              <Trash2 className="size-3.5" /> Remover do pipeline
+              <Trash2 className="size-3.5" /> Excluir cliente
             </Button>
             <div className="flex gap-2">
               <DialogClose asChild>
@@ -546,12 +544,14 @@ function ProspectCard({
   onView,
   onMove,
   onWhatsApp,
+  onDelete,
 }: {
   prospect: Prospect;
   place: GooglePlaceResult | undefined;
   onView: () => void;
   onMove: (stage: ProspectStage) => void;
   onWhatsApp: () => void;
+  onDelete: () => void;
 }) {
   return (
     <article
@@ -576,6 +576,17 @@ function ProspectCard({
           className="rounded-lg p-1 text-muted-foreground hover:bg-secondary hover:text-foreground"
         >
           <ArrowUpRight className="size-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            onDelete();
+          }}
+          aria-label="Excluir cliente do Kanban"
+          className="rounded-lg p-1 text-muted-foreground hover:bg-danger-soft hover:text-danger"
+        >
+          <Trash2 className="size-3.5" />
         </button>
       </div>
       <div className="mt-3 flex flex-wrap gap-1.5">
@@ -826,12 +837,14 @@ function PipelineBoard({
   onView,
   onMove,
   onWhatsApp,
+  onDelete,
 }: {
   prospects: Prospect[];
   placeDetails: Map<string, GooglePlaceResult>;
   onView: (prospect: Prospect) => void;
   onMove: (id: string, stage: ProspectStage) => void;
   onWhatsApp: (prospect: Prospect) => void;
+  onDelete: (prospect: Prospect) => void;
 }) {
   const [dragOver, setDragOver] = useState<ProspectStage | null>(null);
   const handleDrop = (event: DragEvent<HTMLDivElement>, stage: ProspectStage) => {
@@ -885,6 +898,7 @@ function PipelineBoard({
                       onView={() => onView(prospect)}
                       onMove={(next) => onMove(prospect.id, next)}
                       onWhatsApp={() => onWhatsApp(prospect)}
+                      onDelete={() => onDelete(prospect)}
                     />
                   ))
                 )}
@@ -1122,6 +1136,15 @@ function ProspectingPage() {
     moveProspect(prospect.id, "contacted");
   };
 
+  const handleDeleteProspect = (prospect: Prospect) => {
+    const place = placeDetails.get(prospect.placeId);
+    const name = place?.name || "este cliente";
+    if (!window.confirm(`Excluir ${name} definitivamente da sua base?`)) return;
+    deleteProspect(prospect.id);
+    if (selectedProspect?.id === prospect.id) setSelectedProspect(null);
+    toast.success("Cliente removido definitivamente.");
+  };
+
   const saveTemplate = (name: string, body: string) => {
     if (editingTemplate?.id) updateMessageTemplate(editingTemplate.id, { name, body });
     else addMessageTemplate({ name, body });
@@ -1231,6 +1254,7 @@ function ProspectingPage() {
             onView={handleViewProspect}
             onMove={(id, stage) => moveProspect(id, stage)}
             onWhatsApp={handleWhatsApp}
+            onDelete={handleDeleteProspect}
           />
         </div>
       ) : null}
@@ -1275,9 +1299,7 @@ function ProspectingPage() {
         }}
         onDelete={() => {
           if (!selectedProspect) return;
-          deleteProspect(selectedProspect.id);
-          setSelectedProspect(null);
-          toast.success("Prospect removido do pipeline.");
+          handleDeleteProspect(selectedProspect);
         }}
         onWhatsApp={() => {
           if (selectedProspect) handleWhatsApp(selectedProspect);

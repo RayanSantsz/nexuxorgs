@@ -1,6 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
   CalendarDays,
+  FileSignature,
   FolderKanban,
   Globe,
   LayoutDashboard,
@@ -23,6 +24,7 @@ const primary = [
   { label: "Clientes", to: "/clients", icon: Users },
   { label: "Prospecção", to: "/prospecting", icon: Search },
   { label: "Financeiro", to: "/finance", icon: Wallet },
+  { label: "Orçamentos", to: "/documents", icon: FileSignature },
 ] as const;
 
 const secondary = [

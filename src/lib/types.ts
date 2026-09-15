@@ -7,6 +7,7 @@ export type TxType = "income" | "expense";
 export type TxStatus = "paid" | "pending" | "overdue";
 export type ProspectStage =
   "new" | "researching" | "contacted" | "responded" | "qualified" | "proposal" | "won" | "lost";
+export type BusinessDocumentType = "proposal" | "contract";
 
 export interface Client {
   id: ID;
@@ -33,6 +34,32 @@ export interface Prospect {
 export interface MessageTemplate {
   id: ID;
   name: string;
+  body: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BudgetItem {
+  id: ID;
+  description: string;
+  quantity: number;
+  unitPrice: number;
+}
+
+export interface BusinessDocument {
+  id: ID;
+  type: BusinessDocumentType;
+  title: string;
+  clientId?: ID | undefined;
+  clientName: string;
+  company: string;
+  email: string;
+  phone: string;
+  projectName: string;
+  items: BudgetItem[];
+  discount: number;
+  validUntil: string;
+  paymentTerms: string;
   body: string;
   createdAt: string;
   updatedAt: string;
@@ -118,7 +145,7 @@ export interface ActivityEntry {
   action: string;
   target: string;
   createdAt: string;
-  kind: "task" | "file" | "payment" | "project" | "client" | "prospect" | "showcase";
+  kind: "task" | "file" | "payment" | "project" | "client" | "prospect" | "showcase" | "document";
 }
 
 export interface FileItem {
@@ -148,6 +175,8 @@ export interface AppData {
   clients: Client[];
   prospects: Prospect[];
   messageTemplates: MessageTemplate[];
+  documents: BusinessDocument[];
+  contractTemplate: string;
   projects: Project[];
   tasks: Task[];
   transactions: Transaction[];
@@ -156,3 +185,5 @@ export interface AppData {
   files: FileItem[];
   showcase: ShowcaseProject[];
 }
+
+export const DEFAULT_CONTRACT_TEMPLATE = `CONTRATO DE PRESTAÇÃO DE SERVIÇOS\n\nPelo presente instrumento, {empresa}, representada por {cliente}, doravante CONTRATANTE, e o profissional responsável pelo Nexus, doravante CONTRATADO, firmam este contrato para execução de {projeto}.\n\n1. OBJETO\nO CONTRATADO realizará os serviços descritos na proposta comercial apresentada à CONTRATANTE.\n\n2. INVESTIMENTO\nO valor total dos serviços é de {valor}, com pagamento em {forma_pagamento}.\n\n3. VALIDADE\nEsta proposta e suas condições são válidas até {validade}.\n\n4. ACEITE\nO início dos serviços depende da confirmação da CONTRATANTE e do primeiro pagamento, quando aplicável.`;

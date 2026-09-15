@@ -17,6 +17,7 @@ import type {
   AppData,
   CalendarEvent,
   Client,
+  BusinessDocument,
   FileItem,
   MessageTemplate,
   Project,
@@ -44,6 +45,11 @@ function parseAppData(raw: string | null): AppData | null {
       clients: Array.isArray(parsed.clients) ? parsed.clients : [],
       prospects: Array.isArray(parsed.prospects) ? parsed.prospects : [],
       messageTemplates: Array.isArray(parsed.messageTemplates) ? parsed.messageTemplates : [],
+      documents: Array.isArray(parsed.documents) ? parsed.documents : [],
+      contractTemplate:
+        typeof parsed.contractTemplate === "string"
+          ? parsed.contractTemplate
+          : EMPTY_DATA.contractTemplate,
       projects: Array.isArray(parsed.projects) ? parsed.projects : [],
       tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
       transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
@@ -71,6 +77,10 @@ interface StoreValue {
   addMessageTemplate: (template: Omit<MessageTemplate, "id" | "createdAt" | "updatedAt">) => string;
   updateMessageTemplate: (id: string, patch: Partial<MessageTemplate>) => void;
   deleteMessageTemplate: (id: string) => void;
+  addDocument: (document: Omit<BusinessDocument, "id" | "createdAt" | "updatedAt">) => string;
+  updateDocument: (id: string, patch: Partial<BusinessDocument>) => void;
+  deleteDocument: (id: string) => void;
+  updateContractTemplate: (template: string) => void;
   addProject: (p: Omit<Project, "id" | "members">) => void;
   updateProject: (id: string, patch: Partial<Project>) => void;
   deleteProject: (id: string) => void;
@@ -327,6 +337,37 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ...d,
           messageTemplates: d.messageTemplates.filter((template) => template.id !== id),
         })),
+      addDocument: (document) => {
+        const id = uid();
+        const now = new Date().toISOString();
+        setData((d) =>
+          log({
+            actor: "Você",
+            action: "salvou documento",
+            target: document.title,
+            kind: "document",
+          })({
+            ...d,
+            documents: [{ ...document, id, createdAt: now, updatedAt: now }, ...d.documents],
+          }),
+        );
+        return id;
+      },
+      updateDocument: (id, patch) =>
+        setData((d) => ({
+          ...d,
+          documents: d.documents.map((document) =>
+            document.id === id
+              ? { ...document, ...patch, updatedAt: new Date().toISOString() }
+              : document,
+          ),
+        })),
+      deleteDocument: (id) =>
+        setData((d) => ({
+          ...d,
+          documents: d.documents.filter((document) => document.id !== id),
+        })),
+      updateContractTemplate: (template) => setData((d) => ({ ...d, contractTemplate: template })),
       addProject: (p) =>
         setData((d) =>
           log({ actor: "Você", action: "criou projeto", target: p.name, kind: "project" })({
