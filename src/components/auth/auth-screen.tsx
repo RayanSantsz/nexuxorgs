@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import {
   AlertCircle,
   ArrowRight,
@@ -20,9 +20,12 @@ import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SplineScene } from "@/components/ui/spline-scene";
 import { toast } from "sonner";
 
 type AuthTab = "login" | "register";
+
+const AUTH_SCENE = "https://prod.spline.design/kZDDjO5HuC9GJUM2/scene.splinecode";
 
 function qrCodeSource(qrCode: string): string {
   const value = qrCode.trim();
@@ -54,6 +57,21 @@ function AuthError({ message }: { message: string | null }) {
 }
 
 function AuthBenefits({ isRegister }: { isRegister: boolean }) {
+  const [splineEnabled, setSplineEnabled] = useState(false);
+
+  useEffect(() => {
+    if (!isRegister) {
+      setSplineEnabled(false);
+      return;
+    }
+
+    const mediaQuery = window.matchMedia("(min-width: 1024px)");
+    const update = () => setSplineEnabled(mediaQuery.matches);
+    update();
+    mediaQuery.addEventListener("change", update);
+    return () => mediaQuery.removeEventListener("change", update);
+  }, [isRegister]);
+
   return (
     <aside className="relative hidden min-h-[calc(100vh-1.5rem)] flex-[0.9] overflow-hidden border-r border-white/10 bg-[#090b12] p-8 text-white lg:flex lg:flex-col lg:justify-between xl:p-14">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_72%_24%,rgba(99,102,241,0.2),transparent_26%),radial-gradient(circle_at_32%_78%,rgba(14,165,233,0.12),transparent_30%)]" />
@@ -69,6 +87,11 @@ function AuthBenefits({ isRegister }: { isRegister: boolean }) {
         </div>
 
         <div className="relative mt-12 flex min-h-[30rem] items-center justify-center overflow-hidden bg-gradient-to-br from-indigo-500 via-[#6670dc] to-cyan-400 px-10 text-center xl:mt-16">
+          {splineEnabled ? (
+            <div className="pointer-events-none absolute inset-0 opacity-80" aria-hidden="true">
+              <SplineScene scene={AUTH_SCENE} className="h-full w-full" />
+            </div>
+          ) : null}
           <div className="absolute -bottom-[17rem] -left-[18%] h-[31rem] w-[136%] rounded-[50%] bg-[#090b12]" />
           <div className="absolute -right-20 top-10 size-48 rounded-full border border-white/20 bg-white/10 blur-[1px]" />
           <div className="absolute -left-16 top-24 size-28 rounded-full border border-white/15 bg-white/10" />
