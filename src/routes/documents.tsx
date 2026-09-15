@@ -107,6 +107,67 @@ function blankDraft(body = "", title = "Novo cálculo interno"): DocumentDraft {
   };
 }
 
+function sameId(left: unknown, right: unknown) {
+  return String(left ?? "") === String(right ?? "");
+}
+
+function normalizePhone(value: unknown) {
+  return String(value ?? "").replace(/\D/g, "");
+}
+
+function findClientMatch(
+  draft: Pick<DocumentDraft, "clientId" | "email" | "phone" | "clientName" | "company">,
+  clients: ReturnType<typeof useStore>["data"]["clients"],
+) {
+  if (draft.clientId) {
+    const byId = clients.find((client) => sameId(client.id, draft.clientId));
+    if (byId) return byId;
+  }
+
+  const email = draft.email.trim().toLowerCase();
+  if (email) {
+    const byEmail = clients.find(
+      (client) =>
+        String(client.email || "")
+          .trim()
+          .toLowerCase() === email,
+    );
+    if (byEmail) return byEmail;
+  }
+
+  const phone = normalizePhone(draft.phone);
+  if (phone) {
+    const byPhone = clients.find((client) => normalizePhone(client.phone) === phone);
+    if (byPhone) return byPhone;
+  }
+
+  const name = draft.clientName.trim().toLowerCase();
+  const company = draft.company.trim().toLowerCase();
+  if (name && company) {
+    return clients.find(
+      (client) =>
+        String(client.name || "")
+          .trim()
+          .toLowerCase() === name &&
+        String(client.company || "")
+          .trim()
+          .toLowerCase() === company,
+    );
+  }
+
+  return undefined;
+}
+
+function clientFieldsFrom(client: ReturnType<typeof useStore>["data"]["clients"][number]) {
+  return {
+    clientId: String(client.id),
+    clientName: client.name || "",
+    company: client.company || "",
+    email: client.email || "",
+    phone: client.phone || "",
+  };
+}
+
 function documentTokens(draft: DocumentDraft, total: number) {
   return {
     "{cliente}": draft.clientName || "cliente",
@@ -158,6 +219,8 @@ function ClientFields({
   clients: ReturnType<typeof useStore>["data"]["clients"];
   onChange: (patch: Partial<DocumentDraft>) => void;
 }) {
+  const selectedClient = findClientMatch(draft, clients);
+
   return (
     <section className="space-y-4 rounded-2xl border border-border bg-surface-muted/25 p-4 sm:p-5">
       <div className="flex items-center gap-2">
@@ -177,28 +240,33 @@ function ClientFields({
           id="document-client"
           value={draft.clientId}
           onChange={(event) => {
-            const client = clients.find((item) => item.id === event.target.value);
+            const client = clients.find((item) => sameId(item.id, event.target.value));
             onChange(
               client
-                ? {
-                    clientId: client.id,
-                    clientName: client.name,
-                    company: client.company,
-                    email: client.email,
-                    phone: client.phone,
-                  }
-                : { clientId: "" },
+                ? clientFieldsFrom(client)
+                : { clientId: "", clientName: "", company: "", email: "", phone: "" },
             );
           }}
           className="flex h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
         >
           <option value="">Cliente avulso</option>
           {clients.map((client) => (
-            <option key={client.id} value={client.id}>
+            <option key={String(client.id)} value={String(client.id)}>
               {client.name} {client.company ? `— ${client.company}` : ""}
             </option>
           ))}
         </select>
+        {clients.length === 0 ? (
+          <p className="text-[11px] text-muted-foreground">
+            Nenhum cliente cadastrado ainda. Adicione um cliente na aba Clientes para selecioná-lo
+            aqui.
+          </p>
+        ) : selectedClient ? (
+          <p className="text-[11px] text-success">
+            Dados do cadastro vinculados:{" "}
+            {selectedClient.email || selectedClient.phone || "contato salvo"}.
+          </p>
+        ) : null}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
@@ -868,6 +936,25 @@ function DocumentsPage() {
     setContractTemplate(data.contractTemplate || DEFAULT_CONTRACT_TEMPLATE);
   }, [data.contractTemplate]);
 
+  useEffect(() => {
+    if (!draft.clientId) return;
+    const client = data.clients.find((item) => sameId(item.id, draft.clientId));
+    if (!client) return;
+    const fields = clientFieldsFrom(client);
+    setDraft((current) => {
+      if (
+        sameId(current.clientId, fields.clientId) &&
+        current.clientName === fields.clientName &&
+        current.company === fields.company &&
+        current.email === fields.email &&
+        current.phone === fields.phone
+      ) {
+        return current;
+      }
+      return { ...current, ...fields };
+    });
+  }, [data.clients, draft.clientId]);
+
   const patchDraft = (patch: Partial<DocumentDraft>) =>
     setDraft((current) => ({ ...current, ...patch }));
   const subtotal = useMemo(
@@ -953,7 +1040,7 @@ function DocumentsPage() {
   const openSaved = (document: BusinessDocument) => {
     setEditingId(document.id);
     setActiveTab(document.type);
-    setDraft({
+    const savedDraft = {
       clientId: document.clientId || "",
       clientName: document.clientName,
       company: document.company,
@@ -966,7 +1053,9 @@ function DocumentsPage() {
       validUntil: document.validUntil,
       paymentTerms: document.paymentTerms,
       body: document.body,
-    });
+    };
+    const client = findClientMatch(savedDraft, data.clients);
+    setDraft({ ...savedDraft, ...(client ? clientFieldsFrom(client) : {}) });
   };
 
   const newDocument = () => {
