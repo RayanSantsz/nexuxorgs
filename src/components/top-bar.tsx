@@ -14,7 +14,6 @@ import {
   AlertTriangle,
   X,
   LogOut,
-  User as UserIcon,
   Settings as SettingsIcon,
   Download,
   WifiOff,
@@ -245,15 +244,6 @@ export function TopBar() {
               </div>
             </div>
             <DropdownMenuSeparator />
-            <DropdownMenuItem asChild>
-              <Link
-                to="/profile"
-                className="cursor-pointer gap-2 rounded-xl py-2 text-xs font-medium"
-              >
-                <UserIcon className="size-3.5 text-muted-foreground" />
-                <span>Meu Perfil</span>
-              </Link>
-            </DropdownMenuItem>
             <DropdownMenuItem asChild>
               <Link
                 to="/settings"

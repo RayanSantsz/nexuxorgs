@@ -124,32 +124,6 @@ export function AppSidebar({ onNavigate }: { onNavigate?: () => void }) {
           active={isActive("/settings")}
           onNavigate={onNavigate}
         />
-        <Link
-          to="/profile"
-          onClick={onNavigate}
-          className={cn(
-            "flex h-12 items-center gap-3 rounded-xl px-2 transition-colors hover:bg-sidebar-accent",
-            !expanded && "justify-center px-0",
-          )}
-        >
-          <span className="relative inline-flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-accent-soft text-[11px] font-semibold text-accent ring-1 ring-border">
-            <img
-              src="/avatars/user-avatar.jpg"
-              alt="Rayan Santos"
-              className="size-full object-cover"
-              onError={(e) => {
-                (e.currentTarget as HTMLElement).style.display = "none";
-              }}
-            />
-            <span className="absolute inset-0 -z-10 flex items-center justify-center">RS</span>
-          </span>
-          {expanded ? (
-            <span className="min-w-0">
-              <span className="block truncate text-[13px] font-medium">Rayan Santos</span>
-              <span className="metadata block truncate">Dev independente</span>
-            </span>
-          ) : null}
-        </Link>
         {!onNavigate && (
           <button
             type="button"

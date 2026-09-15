@@ -1013,6 +1013,7 @@ function ProspectingPage() {
   const { session } = useAuth();
   const {
     data,
+    addClient,
     addProspect,
     updateProspect,
     moveProspect,
@@ -1083,6 +1084,33 @@ function ProspectingPage() {
     };
   }, [data.prospects, placeDetails, session?.access_token]);
 
+  useEffect(() => {
+    const placesToAdd = data.prospects
+      .map((prospect) => placeDetails.get(prospect.placeId))
+      .filter((place): place is GooglePlaceResult => Boolean(place))
+      .filter((place) => {
+        const name = place.name.trim().toLowerCase();
+        const phone = normalizePhone(place.phone);
+        return !data.clients.some(
+          (client) =>
+            (phone && normalizePhone(client.phone) === phone) ||
+            String(client.company || "")
+              .trim()
+              .toLowerCase() === name,
+        );
+      });
+
+    if (placesToAdd.length === 0) return;
+    placesToAdd.forEach((place) => {
+      addClient({
+        name: place.name,
+        company: place.name,
+        email: "",
+        phone: place.phone || "",
+      });
+    });
+  }, [addClient, data.clients, data.prospects, placeDetails]);
+
   const handleSearch = async (query: string) => {
     if (!session?.access_token) {
       setError("Entre no sistema para pesquisar estabelecimentos.");
@@ -1110,6 +1138,25 @@ function ProspectingPage() {
 
   const handleImport = (place: GooglePlaceResult) => {
     if (importedPlaceIds.has(place.id)) return;
+
+    const normalizedPlaceName = place.name.trim().toLowerCase();
+    const clientAlreadyExists = data.clients.some(
+      (client) =>
+        (place.phone && normalizePhone(client.phone) === normalizePhone(place.phone)) ||
+        String(client.company || "")
+          .trim()
+          .toLowerCase() === normalizedPlaceName,
+    );
+
+    if (!clientAlreadyExists) {
+      addClient({
+        name: place.name,
+        company: place.name,
+        email: "",
+        phone: place.phone || "",
+      });
+    }
+
     addProspect({
       placeId: place.id,
       stage: "new",
@@ -1117,7 +1164,11 @@ function ProspectingPage() {
       tags: place.website ? ["tem site"] : ["sem site"],
     });
     setPlaceDetails((current) => new Map(current).set(place.id, place));
-    toast.success("Prospect adicionado ao pipeline.");
+    toast.success(
+      clientAlreadyExists
+        ? "Oportunidade adicionada. O cliente já está na sua base."
+        : "Cliente adicionado à base e ao pipeline.",
+    );
   };
 
   const handleViewProspect = (prospect: Prospect) => {
