@@ -30,11 +30,6 @@ function ClientDetailPage() {
   const client = data.clients.find((c) => c.id === id);
   const clientProjects = data.projects.filter((p) => p.clientId === id);
   const clientTransactions = data.transactions.filter((tx) => tx.clientId === id);
-  const clientActivity = data.activity.filter(
-    (a) =>
-      a.target.toLowerCase().includes(client?.company.toLowerCase() || "") || a.kind === "client",
-  );
-
   if (!client) {
     return (
       <div className="surface-card p-12 text-center">
@@ -53,6 +48,11 @@ function ClientDetailPage() {
     );
   }
 
+  const clientName = String(client.name || "Sem nome");
+  const companyName = String(client.company || "Sem empresa");
+  const email = String(client.email || "");
+  const phone = String(client.phone || "");
+
   const totalPaid = clientTransactions
     .filter((tx) => tx.type === "income" && tx.status === "paid")
     .reduce((s, tx) => s + tx.amount, 0);
@@ -62,7 +62,7 @@ function ClientDetailPage() {
     .reduce((s, tx) => s + tx.amount, 0);
 
   const handleDelete = () => {
-    if (confirm(`Tem certeza de que deseja excluir o cliente "${client.company}"?`)) {
+    if (confirm(`Tem certeza de que deseja excluir o cliente "${companyName}"?`)) {
       deleteClient(client.id);
       navigate({ to: "/clients" });
     }
@@ -85,26 +85,28 @@ function ClientDetailPage() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-center gap-4">
             <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-ink text-lg font-bold text-ink-foreground">
-              {client.name.slice(0, 2).toUpperCase()}
+              {clientName.slice(0, 2).toUpperCase()}
             </div>
             <div>
               <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-                {client.name}
+                {clientName}
               </h1>
-              <p className="text-sm font-semibold text-muted-foreground">{client.company}</p>
-              <div className="mt-2 flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
-                <a
-                  href={`mailto:${client.email}`}
-                  className="flex items-center gap-1.5 hover:text-accent"
-                >
-                  <Mail className="size-3.5" /> {client.email}
-                </a>
-                <a
-                  href={`tel:${client.phone}`}
-                  className="flex items-center gap-1.5 hover:text-accent"
-                >
-                  <Phone className="size-3.5" /> {client.phone}
-                </a>
+              <p className="text-sm font-semibold text-muted-foreground">{companyName}</p>
+              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
+                {email ? (
+                  <a
+                    href={`mailto:${email}`}
+                    className="flex min-w-0 items-center gap-1.5 hover:text-accent"
+                  >
+                    <Mail className="size-3.5 shrink-0" /> <span className="truncate">{email}</span>
+                  </a>
+                ) : null}
+                {phone ? (
+                  <a href={`tel:${phone}`} className="flex items-center gap-1.5 hover:text-accent">
+                    <Phone className="size-3.5 shrink-0" /> {phone}
+                  </a>
+                ) : null}
+                {!email && !phone ? <span>Sem dados de contato</span> : null}
               </div>
             </div>
           </div>
@@ -167,7 +169,7 @@ function ClientDetailPage() {
         <div className="flex items-center justify-between mb-4">
           <div>
             <h2 className="text-base font-semibold tracking-tight">Entregas Ativas</h2>
-            <p className="metadata">Projetos em andamento para {client.company}</p>
+            <p className="metadata">Projetos em andamento para {companyName}</p>
           </div>
           <Button
             size="sm"
@@ -209,8 +211,8 @@ function ClientDetailPage() {
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-6">
-                    <div className="w-28">
+                  <div className="flex w-full items-center justify-between gap-4 sm:w-auto sm:justify-end sm:gap-6">
+                    <div className="w-28 shrink-0">
                       <div className="flex justify-between text-[10px] text-muted-foreground mb-1">
                         <span>Progresso</span>
                         <span className="font-semibold text-foreground">{progress}%</span>
@@ -261,7 +263,10 @@ function ClientDetailPage() {
         ) : (
           <div className="divide-y divide-border">
             {clientTransactions.map((tx) => (
-              <div key={tx.id} className="flex items-center justify-between py-3 text-xs">
+              <div
+                key={tx.id}
+                className="flex flex-col gap-2 py-3 text-xs sm:flex-row sm:items-center sm:justify-between"
+              >
                 <div>
                   <p className="font-semibold text-foreground">{tx.description}</p>
                   <p className="text-[11px] text-muted-foreground">
@@ -269,7 +274,7 @@ function ClientDetailPage() {
                   </p>
                 </div>
 
-                <div className="flex items-center gap-4">
+                <div className="flex flex-wrap items-center gap-3 sm:justify-end">
                   <span
                     className={`font-bold numeric ${
                       tx.type === "income" ? "text-success" : "text-muted-foreground"

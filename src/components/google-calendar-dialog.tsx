@@ -110,10 +110,10 @@ export function GoogleCalendarDialog({ open, onOpenChange }: GoogleCalendarDialo
             </div>
             <div>
               <DialogTitle className="text-lg font-bold tracking-tight">
-                Integração Google Calendar
+                Google Calendar
               </DialogTitle>
               <DialogDescription className="text-xs text-muted-foreground">
-                Sincronize compromissos em tempo real ou adicione eventos com 1 clique.
+                Sincronize sua agenda ou adicione eventos rapidamente.
               </DialogDescription>
             </div>
           </div>
@@ -150,8 +150,8 @@ export function GoogleCalendarDialog({ open, onOpenChange }: GoogleCalendarDialo
                   {isConnected
                     ? connectedEmail || "Sua conta do Google está sincronizada"
                     : hasConfiguredClientId
-                      ? "Client ID configurado. Clique para autenticar com sua conta Google."
-                      : "Configure seu Client ID ou utilize o modo 1 clique sem API."}
+                      ? "Pronto para sincronizar sua agenda."
+                      : "Conecte sua conta para sincronizar eventos."}
                 </p>
               </div>
             </div>
@@ -240,7 +240,7 @@ export function GoogleCalendarDialog({ open, onOpenChange }: GoogleCalendarDialo
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
-                  Conexão Direta (Google Cloud)
+                  Sincronização automática
                 </button>
                 <button
                   type="button"
@@ -251,7 +251,7 @@ export function GoogleCalendarDialog({ open, onOpenChange }: GoogleCalendarDialo
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
-                  Modo 1 Clique (Sem API)
+                  Adicionar com um clique
                 </button>
               </div>
 
@@ -262,23 +262,18 @@ export function GoogleCalendarDialog({ open, onOpenChange }: GoogleCalendarDialo
                   <div className="rounded-2xl border border-warning/30 bg-warning-soft/20 p-3.5 space-y-2">
                     <div className="flex items-center gap-2 text-warning">
                       <ShieldAlert className="size-4 shrink-0" />
-                      <span className="text-xs font-bold">
-                        Como resolver: "Acesso bloqueado: erro de autorização"
-                      </span>
+                      <span className="text-xs font-bold">Sincronização automática</span>
                     </div>
                     <p className="text-[11px] text-muted-foreground leading-relaxed">
-                      O Google exige que a sua aplicação possua um{" "}
-                      <strong className="text-foreground">Client ID próprio</strong> criado no{" "}
-                      <strong className="text-foreground">Google Cloud Console</strong>. Se o Client
-                      ID não for configurado ou se a origem não estiver autorizada, o Google
-                      bloqueia o acesso imediatamente por segurança.
+                      Informe o identificador do seu aplicativo Google para manter os eventos
+                      sincronizados automaticamente.
                     </p>
                   </div>
 
                   {/* Input Client ID */}
                   <div className="space-y-2">
                     <label className="text-xs font-semibold text-foreground flex items-center justify-between">
-                      <span>Google OAuth Client ID</span>
+                      <span>Identificador do aplicativo</span>
                       <a
                         href="https://console.cloud.google.com/apis/credentials"
                         target="_blank"
@@ -297,8 +292,7 @@ export function GoogleCalendarDialog({ open, onOpenChange }: GoogleCalendarDialo
                       className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
                     />
                     <p className="text-[10px] text-muted-foreground">
-                      Cole aqui o ID gerado em{" "}
-                      <em>Google Cloud &gt; Credenciais &gt; ID do cliente OAuth</em>.
+                      Cole aqui o identificador gerado para o seu aplicativo Google.
                     </p>
                   </div>
 
@@ -306,7 +300,7 @@ export function GoogleCalendarDialog({ open, onOpenChange }: GoogleCalendarDialo
                   <div className="rounded-2xl border border-border bg-surface-muted/30 p-3 flex items-center justify-between gap-2">
                     <div className="min-w-0 flex-1">
                       <span className="text-[10px] font-semibold text-muted-foreground uppercase block">
-                        Origem JavaScript para colar no Google Cloud
+                        Endereço autorizado
                       </span>
                       <p className="text-xs font-mono font-medium text-foreground truncate mt-0.5">
                         {currentOrigin}
@@ -379,7 +373,7 @@ export function GoogleCalendarDialog({ open, onOpenChange }: GoogleCalendarDialo
                     >
                       <span className="flex items-center gap-1.5">
                         <HelpCircle className="size-3.5 text-accent" />
-                        Passo a passo: Criar Client ID no Google Cloud (2 min)
+                        Ajuda para conectar
                       </span>
                       <span className="text-[10px]">{showTroubleshooting ? "Ocultar" : "Ver"}</span>
                     </button>
@@ -466,19 +460,16 @@ export function GoogleCalendarDialog({ open, onOpenChange }: GoogleCalendarDialo
                 </div>
               )}
 
-              {/* TAB 2: Modo 1 Clique (Zero Configuração) */}
+              {/* TAB 2: Adicionar rapidamente */}
               {activeTab === "oneclick" && (
                 <div className="space-y-4 animate-in fade-in-50 duration-200">
                   <div className="rounded-2xl border border-accent/30 bg-accent-soft/20 p-4 space-y-2">
                     <div className="flex items-center gap-2 text-accent">
                       <Sparkles className="size-4 shrink-0" />
-                      <span className="text-xs font-bold">
-                        Sem erros de autorização e sem chaves de API
-                      </span>
+                      <span className="text-xs font-bold">Adicione eventos rapidamente</span>
                     </div>
                     <p className="text-xs text-muted-foreground leading-relaxed">
-                      Você pode adicionar qualquer compromisso ao seu Google Calendar diretamente,
-                      sem precisar criar conta de desenvolvedor no Google Cloud:
+                      Você pode adicionar compromissos ao Google Calendar diretamente pela Agenda.
                     </p>
                   </div>
 

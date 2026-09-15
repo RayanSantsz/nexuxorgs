@@ -240,7 +240,7 @@ function SettingsPage() {
           <div className="flex items-center gap-2">
             <CalendarIcon className="size-4 text-accent" />
             <h2 className="text-base font-semibold tracking-tight text-foreground">
-              Integração Google Calendar
+              Google Calendar
             </h2>
           </div>
           {isConnected ? (
@@ -256,9 +256,7 @@ function SettingsPage() {
         </div>
 
         <p className="metadata -mt-2">
-          Conecte sua conta do Google para sincronizar automaticamente reuniões, revisões e entregas
-          da sua Agenda com o Google Calendar. Adições e remoções de compromissos refletem em tempo
-          real.
+          Mantenha reuniões, revisões e entregas do Nexus sincronizadas com o Google Calendar.
         </p>
 
         <div className="rounded-2xl border border-border bg-card p-4 space-y-3">
@@ -271,8 +269,8 @@ function SettingsPage() {
                 {isConnected
                   ? connectedEmail || "Sua conta do Google está conectada e operando em tempo real."
                   : hasConfiguredClientId
-                    ? "Client ID configurado. Clique para autenticar ou gerenciar suas credenciais."
-                    : "Configure seu Client ID do Google Cloud para sincronização automática ou use a adição com 1 clique."}
+                    ? "Pronto para sincronizar sua agenda."
+                    : "Conecte sua conta para sincronizar seus compromissos."}
               </p>
             </div>
 
