@@ -45,7 +45,11 @@ export function SplineScene({ scene, className }: SplineSceneProps) {
 
   return (
     <div className={cn("relative h-full w-full", className)}>
-      <canvas ref={canvasRef} className="h-full w-full" aria-hidden="true" />
+      <canvas
+        ref={canvasRef}
+        className="block h-full min-h-full w-full min-w-full"
+        aria-hidden="true"
+      />
       {status === "loading" ? (
         <div
           className="absolute inset-0 flex items-center justify-center"

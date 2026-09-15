@@ -347,10 +347,16 @@ export function AuthScreen() {
   const isRegister = activeTab === "register";
 
   return (
-    <div className="flex min-h-screen w-full items-center justify-center bg-[#050608] p-3 text-white selection:bg-accent/20 sm:p-6">
+    <div className="relative flex min-h-screen w-full items-center justify-center bg-[#050608] p-3 text-white selection:bg-accent/20 sm:p-6">
       <div className="flex min-h-[calc(100vh-1.5rem)] w-full max-w-[1440px] overflow-hidden rounded-[3rem] border border-white/10 bg-[#090b12] shadow-[0_24px_100px_rgba(0,0,0,0.5)] sm:min-h-[calc(100vh-3rem)]">
         <AuthBenefits />
-        <main className="relative flex min-h-[calc(100vh-1.5rem)] w-full flex-1 items-center justify-center overflow-hidden bg-[#050608] px-4 py-8 sm:min-h-[calc(100vh-3rem)] sm:px-8 lg:flex-[1.1]">
+        <div
+          className="pointer-events-none absolute inset-0 z-0 opacity-35 lg:hidden"
+          aria-hidden="true"
+        >
+          <SplineScene scene={AUTH_SCENE} className="h-full w-full" />
+        </div>
+        <main className="relative z-10 flex min-h-[calc(100vh-1.5rem)] w-full flex-1 items-center justify-center overflow-hidden bg-[#050608]/90 px-4 py-8 sm:min-h-[calc(100vh-3rem)] sm:px-8 lg:flex-[1.1]">
           <div className="pointer-events-none absolute -bottom-40 -right-40 size-96 rounded-full bg-cyan-400/10 blur-[130px]" />
           <div className="relative w-full max-w-xl overflow-hidden px-5 py-6 sm:px-10 sm:py-10">
             <div className="pointer-events-none absolute inset-x-0 top-0 h-44 overflow-hidden">
