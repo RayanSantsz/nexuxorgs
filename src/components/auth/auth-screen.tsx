@@ -15,6 +15,7 @@ import {
   User,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import authSceneUrl from "@/assets/auth-scene.splinecode?url&inline";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,7 +24,7 @@ import { toast } from "sonner";
 
 type AuthTab = "login" | "register";
 
-const AUTH_SCENE = "https://prod.spline.design/kZDDjO5HuC9GJUM2/scene.splinecode";
+const AUTH_SCENE = authSceneUrl;
 
 function qrCodeSource(qrCode: string): string {
   const value = qrCode.trim();

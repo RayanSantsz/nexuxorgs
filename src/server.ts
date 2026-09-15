@@ -60,7 +60,9 @@ function withSecurityHeaders(response: Response, request: Request): Response {
       "object-src 'none'",
       // O TanStack Start usa um bloco inline assinado pelo próprio servidor para
       // transportar os dados de hidratação da rota para o cliente.
-      "script-src 'self' 'unsafe-inline' https://accounts.google.com",
+      // A cena 3D original usa WebAssembly; esta permissão é mais restrita que
+      // `unsafe-eval` e permite apenas a compilação de módulos WASM.
+      "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://accounts.google.com",
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob: https:",
       "font-src 'self' data: https:",
