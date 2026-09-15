@@ -53,7 +53,7 @@ function AuthError({ message }: { message: string | null }) {
   );
 }
 
-function AuthBenefits() {
+function AuthBenefits({ isRegister, onSwitch }: { isRegister: boolean; onSwitch: () => void }) {
   return (
     <aside className="relative hidden min-h-screen flex-1 overflow-hidden border-r border-white/10 bg-[#090b12] p-8 text-white lg:flex lg:flex-col lg:justify-between xl:p-14">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_72%_24%,rgba(99,102,241,0.2),transparent_26%),radial-gradient(circle_at_32%_78%,rgba(14,165,233,0.12),transparent_30%)]" />
@@ -68,22 +68,29 @@ function AuthBenefits() {
           </div>
         </div>
 
-        <div className="relative mt-12 flex min-h-[30rem] items-center justify-center overflow-hidden rounded-[2rem] border border-white/10 bg-white/[0.035] xl:mt-16">
-          <div className="absolute inset-x-10 top-10 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent" />
-          <div className="absolute inset-x-10 bottom-10 h-px bg-gradient-to-r from-transparent via-white/10 to-transparent" />
-          <div className="absolute left-1/2 top-1/2 size-[18rem] -translate-x-1/2 -translate-y-1/2 rounded-full border border-cyan-200/15 bg-[radial-gradient(circle_at_35%_30%,rgba(255,255,255,0.85),rgba(56,189,248,0.35)_16%,rgba(30,41,59,0.65)_48%,rgba(9,11,18,0.2)_70%)] shadow-[0_0_100px_rgba(56,189,248,0.18)]" />
-          <div className="absolute left-1/2 top-1/2 h-[23rem] w-[8rem] -translate-x-1/2 -translate-y-1/2 rotate-[-34deg] rounded-[50%] border border-white/20" />
-          <div className="absolute left-1/2 top-1/2 h-[25rem] w-[10rem] -translate-x-1/2 -translate-y-1/2 rotate-[52deg] rounded-[50%] border border-indigo-200/15" />
-          <div className="absolute bottom-9 left-8 right-8 flex items-end justify-between">
-            <div>
-              <p className="text-xs font-semibold text-white/80">Clareza para criar</p>
-              <p className="mt-1 max-w-[12rem] text-[11px] leading-5 text-white/45">
-                Tudo o que move seu trabalho, em um só lugar.
-              </p>
-            </div>
-            <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[10px] font-semibold text-white/70">
-              NEXUS / 01
-            </span>
+        <div className="relative mt-12 flex min-h-[30rem] items-center justify-center overflow-hidden rounded-[2.5rem] border border-white/10 bg-gradient-to-br from-indigo-500 via-[#6670dc] to-cyan-400 px-10 text-center xl:mt-16">
+          <div className="absolute -bottom-[17rem] -left-[18%] h-[31rem] w-[136%] rounded-[50%] bg-[#090b12]" />
+          <div className="absolute -right-20 top-10 size-48 rounded-full border border-white/20 bg-white/10 blur-[1px]" />
+          <div className="absolute -left-16 top-24 size-28 rounded-full border border-white/15 bg-white/10" />
+          <div className="relative z-10 -mt-28 max-w-sm">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white/70">
+              {isRegister ? "Já possui uma conta?" : "Novo por aqui?"}
+            </p>
+            <h2 className="mt-3 text-3xl font-black tracking-tight text-white xl:text-4xl">
+              {isRegister ? "Bem-vindo de volta" : "Comece sua jornada"}
+            </h2>
+            <p className="mt-4 text-xs leading-5 text-white/75">
+              {isRegister
+                ? "Entre no seu espaço de trabalho e continue de onde parou."
+                : "Crie seu espaço de trabalho e organize tudo em um só lugar."}
+            </p>
+            <button
+              type="button"
+              onClick={onSwitch}
+              className="mt-6 inline-flex h-10 items-center justify-center rounded-full border border-white/80 px-6 text-xs font-bold text-white transition-colors hover:bg-white hover:text-[#10131c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            >
+              {isRegister ? "Entrar" : "Criar conta"}
+            </button>
           </div>
         </div>
       </div>
@@ -362,7 +369,10 @@ export function AuthScreen() {
 
   return (
     <div className="flex min-h-screen w-full bg-[#050608] text-white selection:bg-accent/20">
-      <AuthBenefits />
+      <AuthBenefits
+        isRegister={isRegister}
+        onSwitch={() => handleTabChange(isRegister ? "login" : "register")}
+      />
       <main className="relative flex w-full flex-1 items-center justify-center overflow-hidden bg-[#050608] px-4 py-8 sm:px-8 lg:max-w-2xl xl:max-w-3xl">
         <div className="pointer-events-none absolute -bottom-40 -right-40 size-96 rounded-full bg-cyan-400/10 blur-[130px]" />
         <div className="relative w-full max-w-xl overflow-hidden rounded-[2.75rem] border border-white/10 bg-[radial-gradient(circle_at_50%_0%,rgba(56,189,248,0.11),transparent_38%),rgba(15,17,23,0.9)] px-5 py-6 shadow-[0_24px_100px_rgba(0,0,0,0.45)] backdrop-blur-xl sm:px-10 sm:py-10">
