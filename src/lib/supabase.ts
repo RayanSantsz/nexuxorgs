@@ -60,7 +60,17 @@ export const supabaseUrl: string =
 export const supabaseAnonKey: string =
   sanitizeSupabaseKey(
     typeof import.meta !== "undefined" && import.meta.env
+      ? import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+      : undefined,
+  ) ||
+  sanitizeSupabaseKey(
+    typeof import.meta !== "undefined" && import.meta.env
       ? import.meta.env.VITE_SUPABASE_ANON_KEY
+      : undefined,
+  ) ||
+  sanitizeSupabaseKey(
+    typeof process !== "undefined" && process.env
+      ? process.env["VITE_SUPABASE_PUBLISHABLE_KEY"]
       : undefined,
   ) ||
   sanitizeSupabaseKey(
@@ -106,7 +116,7 @@ export function getSupabaseConfigurationMessage(): string {
     return "A variável VITE_SUPABASE_URL não foi carregada neste ambiente. Configure-a no ambiente de publicação e gere um novo build.";
   }
   if (!supabaseAnonKey) {
-    return "A variável VITE_SUPABASE_ANON_KEY não foi carregada neste ambiente. Configure-a no ambiente de publicação e gere um novo build.";
+    return "A chave pública do Supabase não foi carregada neste ambiente. Configure VITE_SUPABASE_PUBLISHABLE_KEY (recomendado) ou VITE_SUPABASE_ANON_KEY e gere um novo build.";
   }
   return "A configuração do Supabase não é válida. Confira a URL HTTPS do projeto e a chave anon/public.";
 }
