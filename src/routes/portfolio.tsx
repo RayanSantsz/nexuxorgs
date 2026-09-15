@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { brl, shortDate } from "@/lib/format";
-import { safeUrl, safeImageUrl } from "@/lib/utils";
+import { safePublicHttpUrl, safeUrl, safeImageUrl } from "@/lib/utils";
 import type { ShowcaseProject } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import {
@@ -114,10 +114,12 @@ export function PortfolioPage() {
       alert("Insira primeiro o link do site publicado para capturar a tela.");
       return;
     }
-    const sanitized = safeUrl(liveUrl);
+    const sanitized = safePublicHttpUrl(liveUrl);
     if (sanitized) {
       const capture = `https://image.thum.io/get/width/800/crop/600/${sanitized}`;
       setImageUrl(capture);
+    } else {
+      alert("Informe um endereço público válido para capturar a tela.");
     }
   };
 

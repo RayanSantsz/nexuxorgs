@@ -24,14 +24,59 @@ import type {
   Prospect,
   ProspectStage,
   ServicePrice,
+  BudgetUnit,
   ShowcaseProject,
   Task,
   TaskStatus,
   Transaction,
 } from "./types";
 
-const uid = () => Math.random().toString(36).slice(2, 10);
+const uid = () => {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return Math.random().toString(36).slice(2, 10);
+};
 const STORAGE_KEY = "nexus_business_os_data_v1";
+const MAX_BACKUP_CHARS = 5_000_000;
+
+const BUDGET_UNITS = new Set<BudgetUnit>(["unit", "hour", "day", "week", "month"]);
+
+function normalizeBudgetUnit(value: unknown): BudgetUnit {
+  return typeof value === "string" && BUDGET_UNITS.has(value as BudgetUnit)
+    ? (value as BudgetUnit)
+    : "unit";
+}
+
+function normalizeServiceCatalog(value: unknown): ServicePrice[] {
+  if (!Array.isArray(value)) return EMPTY_DATA.serviceCatalog;
+  return value
+    .slice(0, 100)
+    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object"))
+    .map((item, index) => ({
+      id:
+        typeof item.id === "string" && item.id.trim().length <= 120
+          ? item.id.trim()
+          : `service-${index}`,
+      name:
+        typeof item.name === "string" && item.name.trim()
+          ? item.name.trim().slice(0, 120)
+          : `Serviço ${index + 1}`,
+      defaultPrice:
+        typeof item.defaultPrice === "number" && Number.isFinite(item.defaultPrice)
+          ? Math.min(Math.max(0, item.defaultPrice), 1_000_000_000)
+          : 0,
+      unit: normalizeBudgetUnit(item.unit),
+    }));
+}
+
+function normalizeContractTemplate(value: unknown): string {
+  if (typeof value !== "string" || !value.trim()) return EMPTY_DATA.contractTemplate;
+  if (value.includes("Pelo presente instrumento, {empresa}, representada por {cliente}")) {
+    return EMPTY_DATA.contractTemplate;
+  }
+  return value.slice(0, 50_000);
+}
 
 function scopedStorageKey(userId: string | undefined): string {
   return `${STORAGE_KEY}:${userId || "guest"}`;
@@ -46,14 +91,9 @@ function parseAppData(raw: string | null): AppData | null {
       clients: Array.isArray(parsed.clients) ? parsed.clients : [],
       prospects: Array.isArray(parsed.prospects) ? parsed.prospects : [],
       messageTemplates: Array.isArray(parsed.messageTemplates) ? parsed.messageTemplates : [],
-      serviceCatalog: Array.isArray(parsed.serviceCatalog)
-        ? parsed.serviceCatalog
-        : EMPTY_DATA.serviceCatalog,
+      serviceCatalog: normalizeServiceCatalog(parsed.serviceCatalog),
       documents: Array.isArray(parsed.documents) ? parsed.documents : [],
-      contractTemplate:
-        typeof parsed.contractTemplate === "string"
-          ? parsed.contractTemplate
-          : EMPTY_DATA.contractTemplate,
+      contractTemplate: normalizeContractTemplate(parsed.contractTemplate),
       projects: Array.isArray(parsed.projects) ? parsed.projects : [],
       tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
       transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
@@ -225,6 +265,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       exportData: () =>
         JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), data }, null, 2),
       importData: (raw) => {
+        if (typeof raw !== "string" || raw.length > MAX_BACKUP_CHARS) {
+          return { error: "O backup excede o limite permitido para importação." };
+        }
         const parsed = parseAppData(raw);
         const envelope = (() => {
           try {

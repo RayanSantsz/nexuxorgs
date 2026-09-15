@@ -129,11 +129,6 @@ function RootShell({ children }: { children: ReactNode }) {
     <html lang="pt-BR" className="dark">
       <head>
         <HeadContent />
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `(function(){try{localStorage.setItem("nexus_theme","dark");document.documentElement.classList.add("dark");}catch(e){}})();`,
-          }}
-        />
       </head>
       <body className="bg-background text-foreground">
         {children}

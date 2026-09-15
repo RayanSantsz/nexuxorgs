@@ -20,6 +20,7 @@ import { useStore } from "@/lib/store";
 import {
   DEFAULT_CONTRACT_TEMPLATE,
   type BudgetItem,
+  type BudgetUnit,
   type BusinessDocument,
   type BusinessDocumentType,
   type ServicePrice,
@@ -35,6 +36,23 @@ type WorkspaceTab = "budget" | "proposal" | "contract";
 
 const DEFAULT_PROPOSAL_BODY =
   "Olá, {cliente}! Preparei esta proposta para {projeto}. O investimento considera o escopo descrito abaixo e pode ser ajustado conforme suas prioridades.";
+
+const BUDGET_UNITS: Array<{
+  value: BudgetUnit;
+  label: string;
+  shortLabel: string;
+  priceLabel: string;
+}> = [
+  { value: "unit", label: "Unidade", shortLabel: "un.", priceLabel: "unidade" },
+  { value: "hour", label: "Hora", shortLabel: "h", priceLabel: "hora" },
+  { value: "day", label: "Dia", shortLabel: "dia", priceLabel: "dia" },
+  { value: "week", label: "Semana", shortLabel: "sem.", priceLabel: "semana" },
+  { value: "month", label: "Mês", shortLabel: "mês", priceLabel: "mês" },
+];
+
+function budgetUnit(unit?: BudgetUnit) {
+  return BUDGET_UNITS.find((option) => option.value === (unit || "unit")) || BUDGET_UNITS[0];
+}
 
 interface DocumentDraft {
   clientId: string;
@@ -60,10 +78,10 @@ function dateAfter(days: number) {
 }
 
 function blankItem(): BudgetItem {
-  return { id: draftId(), description: "", quantity: 1, unitPrice: 0 };
+  return { id: draftId(), description: "", quantity: 1, unitPrice: 0, unit: "unit" };
 }
 
-function blankDraft(body = DEFAULT_PROPOSAL_BODY, title = "Novo cálculo interno"): DocumentDraft {
+function blankDraft(body = "", title = "Novo cálculo interno"): DocumentDraft {
   return {
     clientId: "",
     clientName: "",
@@ -219,10 +237,12 @@ function ClientFields({
 function ItemsEditor({
   items,
   services,
+  showUnits,
   onChange,
 }: {
   items: BudgetItem[];
   services: ServicePrice[];
+  showUnits: boolean;
   onChange: (items: BudgetItem[]) => void;
 }) {
   const updateItem = (id: string, patch: Partial<BudgetItem>) =>
@@ -231,7 +251,9 @@ function ItemsEditor({
     <section className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="text-sm font-bold text-foreground">Itens do orçamento</h2>
+          <h2 className="text-sm font-bold text-foreground">
+            {showUnits ? "Itens do cálculo" : "Itens do orçamento"}
+          </h2>
           <p className="mt-1 text-[11px] text-muted-foreground">
             Adicione serviços, quantidades e valores.
           </p>
@@ -250,7 +272,12 @@ function ItemsEditor({
         {items.map((item, index) => (
           <div
             key={item.id}
-            className="grid gap-2 rounded-2xl border border-border bg-card p-3 sm:grid-cols-[minmax(0,1fr)_76px_112px_32px] sm:items-end"
+            className={cn(
+              "grid gap-2 rounded-2xl border border-border bg-card p-3 sm:items-end",
+              showUnits
+                ? "sm:grid-cols-[minmax(0,1fr)_112px_76px_112px_32px]"
+                : "sm:grid-cols-[minmax(0,1fr)_76px_112px_32px]",
+            )}
           >
             <div className="space-y-1.5">
               <Label
@@ -267,8 +294,12 @@ function ItemsEditor({
                   updateItem(
                     item.id,
                     service
-                      ? { description: service.name, unitPrice: service.defaultPrice }
-                      : { description: "", unitPrice: 0 },
+                      ? {
+                          description: service.name,
+                          unitPrice: service.defaultPrice,
+                          unit: service.unit || "unit",
+                        }
+                      : { description: "", unitPrice: 0, unit: "unit" },
                   );
                 }}
                 className="flex h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
@@ -287,6 +318,30 @@ function ItemsEditor({
                 placeholder="Descrição do serviço"
               />
             </div>
+            {showUnits ? (
+              <div className="space-y-1.5">
+                <Label
+                  htmlFor={`item-unit-${item.id}`}
+                  className="text-[10px] text-muted-foreground"
+                >
+                  Unidade
+                </Label>
+                <select
+                  id={`item-unit-${item.id}`}
+                  value={item.unit || "unit"}
+                  onChange={(event) =>
+                    updateItem(item.id, { unit: event.target.value as BudgetUnit })
+                  }
+                  className="flex h-10 w-full rounded-xl border border-border bg-background px-2 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
+                >
+                  {BUDGET_UNITS.map((unit) => (
+                    <option key={unit.value} value={unit.value}>
+                      {unit.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
             <div className="space-y-1.5">
               <Label
                 htmlFor={`item-quantity-${item.id}`}
@@ -297,11 +352,17 @@ function ItemsEditor({
               <Input
                 id={`item-quantity-${item.id}`}
                 type="number"
-                min="1"
-                step="1"
+                min="0.25"
+                max="1000000"
+                step="0.25"
                 value={item.quantity}
                 onChange={(event) =>
-                  updateItem(item.id, { quantity: Math.max(1, Number(event.target.value) || 1) })
+                  updateItem(item.id, {
+                    quantity: Math.min(
+                      1_000_000,
+                      Math.max(0.25, Number(event.target.value) || 0.25),
+                    ),
+                  })
                 }
               />
             </div>
@@ -310,16 +371,22 @@ function ItemsEditor({
                 htmlFor={`item-price-${item.id}`}
                 className="text-[10px] text-muted-foreground"
               >
-                Valor unitário
+                Valor por {budgetUnit(item.unit).priceLabel}
               </Label>
               <Input
                 id={`item-price-${item.id}`}
                 type="number"
                 min="0"
+                max="1000000000"
                 step="0.01"
                 value={item.unitPrice || ""}
                 onChange={(event) =>
-                  updateItem(item.id, { unitPrice: Math.max(0, Number(event.target.value) || 0) })
+                  updateItem(item.id, {
+                    unitPrice: Math.min(
+                      1_000_000_000,
+                      Math.max(0, Number(event.target.value) || 0),
+                    ),
+                  })
                 }
                 placeholder="0,00"
               />
@@ -377,7 +444,7 @@ function ServiceCatalogEditor({
         {services.map((service) => (
           <div
             key={service.id}
-            className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_140px_32px] sm:items-center"
+            className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_112px_140px_32px] sm:items-center"
           >
             <Input
               aria-label={`Nome do serviço ${service.name}`}
@@ -385,6 +452,18 @@ function ServiceCatalogEditor({
               onChange={(event) => onUpdate(service.id, { name: event.target.value })}
               placeholder="Nome do serviço"
             />
+            <select
+              aria-label={`Unidade padrão de ${service.name}`}
+              value={service.unit || "unit"}
+              onChange={(event) => onUpdate(service.id, { unit: event.target.value as BudgetUnit })}
+              className="flex h-10 w-full rounded-xl border border-border bg-background px-2 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
+            >
+              {BUDGET_UNITS.map((unit) => (
+                <option key={unit.value} value={unit.value}>
+                  {unit.label}
+                </option>
+              ))}
+            </select>
             <div className="relative">
               <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground">
                 R$
@@ -393,6 +472,7 @@ function ServiceCatalogEditor({
                 aria-label={`Preço padrão de ${service.name}`}
                 type="number"
                 min="0"
+                max="1000000000"
                 step="0.01"
                 value={service.defaultPrice || ""}
                 onChange={(event) =>
@@ -442,45 +522,49 @@ function Preview({
         <div>
           <p className="text-[10px] font-black uppercase tracking-[0.2em] text-accent">Nexus</p>
           <h2 className="mt-2 text-xl font-black tracking-tight text-foreground">
-            {draft.title || "Documento sem título"}
+            {isBudget ? "Cálculo de custos" : draft.title || "Documento sem título"}
           </h2>
           <p className="mt-1 text-xs text-muted-foreground">
             {isBudget
-              ? "Memória de cálculo interna"
+              ? "Cálculo de custos"
               : isContract
                 ? "Contrato de prestação de serviços"
                 : "Proposta comercial"}
           </p>
         </div>
-        <div className="text-right text-[10px] text-muted-foreground">
-          <p>Emitido em {fullDate(new Date().toISOString().slice(0, 10))}</p>
-          <p className="mt-1">Válido até {draft.validUntil ? fullDate(draft.validUntil) : "—"}</p>
-        </div>
+        {!isBudget ? (
+          <div className="text-right text-[10px] text-muted-foreground">
+            <p>Emitido em {fullDate(new Date().toISOString().slice(0, 10))}</p>
+            <p className="mt-1">Válido até {draft.validUntil ? fullDate(draft.validUntil) : "—"}</p>
+          </div>
+        ) : null}
       </div>
 
-      <div className="grid gap-4 border-b border-border py-5 text-xs sm:grid-cols-2">
-        <div>
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Contratante
-          </p>
-          <p className="mt-1.5 font-bold text-foreground">
-            {draft.clientName || "Nome do cliente"}
-          </p>
-          <p className="mt-1 text-muted-foreground">{draft.company || "Empresa contratante"}</p>
-          {draft.email ? <p className="mt-1 text-muted-foreground">{draft.email}</p> : null}
+      {!isBudget ? (
+        <div className="grid gap-4 border-b border-border py-5 text-xs sm:grid-cols-2">
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Contratante
+            </p>
+            <p className="mt-1.5 font-bold text-foreground">
+              {draft.clientName || "Nome do cliente"}
+            </p>
+            <p className="mt-1 text-muted-foreground">{draft.company || "Empresa contratante"}</p>
+            {draft.email ? <p className="mt-1 text-muted-foreground">{draft.email}</p> : null}
+          </div>
+          <div className="sm:text-right">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Projeto
+            </p>
+            <p className="mt-1.5 font-bold text-foreground">
+              {draft.projectName || "Projeto a definir"}
+            </p>
+            <p className="mt-1 text-muted-foreground">
+              Pagamento: {draft.paymentTerms || "A combinar"}
+            </p>
+          </div>
         </div>
-        <div className="sm:text-right">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Projeto
-          </p>
-          <p className="mt-1.5 font-bold text-foreground">
-            {draft.projectName || "Projeto a definir"}
-          </p>
-          <p className="mt-1 text-muted-foreground">
-            Pagamento: {draft.paymentTerms || "A combinar"}
-          </p>
-        </div>
-      </div>
+      ) : null}
 
       {!isBudget ? (
         <div className="py-5">
@@ -488,15 +572,7 @@ function Preview({
             {renderedBody}
           </p>
         </div>
-      ) : (
-        <div className="border-b border-border py-5">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-accent">Uso interno</p>
-          <p className="mt-2 text-xs leading-5 text-muted-foreground">
-            Confira seus custos e defina o valor ideal antes de preparar qualquer documento para o
-            cliente.
-          </p>
-        </div>
-      )}
+      ) : null}
 
       {!isContract ? (
         <div className="overflow-hidden rounded-xl border border-border">
@@ -514,7 +590,9 @@ function Preview({
                   className="grid grid-cols-[minmax(0,1fr)_52px_100px] gap-2 px-3 py-3 text-xs sm:grid-cols-[minmax(0,1fr)_70px_120px]"
                 >
                   <span className="truncate text-foreground">{item.description || "Serviço"}</span>
-                  <span className="text-muted-foreground">{item.quantity}</span>
+                  <span className="text-muted-foreground">
+                    {item.quantity} {budgetUnit(item.unit).shortLabel}
+                  </span>
                   <span className="text-right font-semibold text-foreground">
                     {brlExact(item.quantity * item.unitPrice)}
                   </span>
@@ -582,7 +660,9 @@ function SavedDocuments({
         {documents.slice(0, 6).map((document) => (
           <article key={document.id} className="surface-card flex items-center gap-3 p-4">
             <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
-              {document.type === "contract" ? (
+              {document.type === "budget" ? (
+                <Calculator className="size-4" />
+              ) : document.type === "contract" ? (
                 <FileSignature className="size-4" />
               ) : (
                 <FileCheck2 className="size-4" />
@@ -597,7 +677,9 @@ function SavedDocuments({
                 {document.title}
               </p>
               <p className="mt-1 truncate text-[10px] text-muted-foreground">
-                {document.clientName || "Cliente avulso"}
+                {document.type === "budget"
+                  ? "Cálculo interno"
+                  : document.clientName || "Cliente avulso"}
               </p>
             </button>
             <button
@@ -668,12 +750,19 @@ function DocumentsPage() {
 
   const save = (event?: FormEvent) => {
     event?.preventDefault();
-    if (!draft.clientName.trim()) {
+    if (activeTab !== "budget" && !draft.clientName.trim()) {
       toast.error("Informe o nome do cliente.");
       return;
     }
-    if (!draft.projectName.trim()) {
+    if (activeTab !== "budget" && !draft.projectName.trim()) {
       toast.error("Informe o nome do projeto.");
+      return;
+    }
+    if (
+      activeTab === "budget" &&
+      !draft.items.some((item) => item.description.trim() && item.quantity > 0)
+    ) {
+      toast.error("Adicione pelo menos um item ao cálculo.");
       return;
     }
     const type: BusinessDocumentType = activeTab;
@@ -731,7 +820,11 @@ function DocumentsPage() {
     setEditingId(null);
     setDraft(
       blankDraft(
-        activeTab === "contract" ? contractTemplate : DEFAULT_PROPOSAL_BODY,
+        activeTab === "contract"
+          ? contractTemplate
+          : activeTab === "proposal"
+            ? DEFAULT_PROPOSAL_BODY
+            : "",
         activeTab === "budget"
           ? "Novo cálculo interno"
           : activeTab === "contract"
@@ -803,16 +896,6 @@ function DocumentsPage() {
         />
       </div>
 
-      {activeTab === "budget" ? (
-        <div className="flex items-start gap-3 rounded-2xl border border-warning/25 bg-warning-soft/20 p-4 text-xs text-muted-foreground">
-          <Calculator className="mt-0.5 size-4 shrink-0 text-warning" />
-          <p>
-            <strong className="text-foreground">Cálculo interno.</strong> Este orçamento serve para
-            você analisar seus custos e definir o preço de cobrança. Ele não é enviado ao cliente.
-          </p>
-        </div>
-      ) : null}
-
       <div className="flex gap-1 overflow-x-auto rounded-2xl border border-border bg-surface-muted/40 p-1.5 sm:w-fit">
         {(
           [
@@ -845,52 +928,57 @@ function DocumentsPage() {
         className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,0.86fr)_minmax(420px,1.14fr)]"
       >
         <div className="min-w-0 space-y-5">
-          <ClientFields draft={draft} clients={data.clients} onChange={patchDraft} />
+          {activeTab !== "budget" ? (
+            <ClientFields draft={draft} clients={data.clients} onChange={patchDraft} />
+          ) : null}
 
-          <section className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="document-title">Título do documento</Label>
-                <Input
-                  id="document-title"
-                  value={draft.title}
-                  onChange={(event) => patchDraft({ title: event.target.value })}
-                />
+          {activeTab !== "budget" ? (
+            <section className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="document-title">Título do documento</Label>
+                  <Input
+                    id="document-title"
+                    value={draft.title}
+                    onChange={(event) => patchDraft({ title: event.target.value })}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="document-project">Projeto ou serviço</Label>
+                  <Input
+                    id="document-project"
+                    value={draft.projectName}
+                    onChange={(event) => patchDraft({ projectName: event.target.value })}
+                    placeholder="Ex.: Site institucional"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="document-validity">Válido até</Label>
+                  <Input
+                    id="document-validity"
+                    type="date"
+                    value={draft.validUntil}
+                    onChange={(event) => patchDraft({ validUntil: event.target.value })}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="document-payment">Forma de pagamento</Label>
+                  <Input
+                    id="document-payment"
+                    value={draft.paymentTerms}
+                    onChange={(event) => patchDraft({ paymentTerms: event.target.value })}
+                    placeholder="Ex.: 50% + 50%"
+                  />
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="document-project">Projeto ou serviço</Label>
-                <Input
-                  id="document-project"
-                  value={draft.projectName}
-                  onChange={(event) => patchDraft({ projectName: event.target.value })}
-                  placeholder="Ex.: Site institucional"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="document-validity">Válido até</Label>
-                <Input
-                  id="document-validity"
-                  type="date"
-                  value={draft.validUntil}
-                  onChange={(event) => patchDraft({ validUntil: event.target.value })}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="document-payment">Forma de pagamento</Label>
-                <Input
-                  id="document-payment"
-                  value={draft.paymentTerms}
-                  onChange={(event) => patchDraft({ paymentTerms: event.target.value })}
-                  placeholder="Ex.: 50% + 50%"
-                />
-              </div>
-            </div>
-          </section>
+            </section>
+          ) : null}
 
           <section className="rounded-2xl border border-border bg-card p-4 sm:p-5">
             <ItemsEditor
               items={draft.items}
               services={data.serviceCatalog}
+              showUnits={activeTab === "budget"}
               onChange={(items) => patchDraft({ items })}
             />
             <div className="mt-5 grid gap-3 border-t border-border pt-4 sm:grid-cols-2">

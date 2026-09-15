@@ -74,6 +74,7 @@ function parseCsvLine(line: string, delimiter: string): string[] {
 }
 
 function parseClientImport(raw: string, existing: Client[]) {
+  if (raw.length > 2_000_000) return { clients: [], invalid: 1, duplicates: 0 };
   const lines = raw.split(/\r?\n/).filter((line) => line.trim());
   if (lines.length === 0) return { clients: [], invalid: 0, duplicates: 0 };
   const firstLine = lines[0] || "";
@@ -112,10 +113,10 @@ function parseClientImport(raw: string, existing: Client[]) {
 
   rows.slice(0, 2000).forEach((row) => {
     const read = (index: number) => (index >= 0 ? row[index] || "" : "").trim();
-    const name = read(headerIndex.name);
-    const company = read(headerIndex.company) || name;
-    const email = read(headerIndex.email).toLowerCase();
-    const phone = read(headerIndex.phone);
+    const name = read(headerIndex.name).slice(0, 160);
+    const company = (read(headerIndex.company) || name).slice(0, 160);
+    const email = read(headerIndex.email).toLowerCase().slice(0, 254);
+    const phone = read(headerIndex.phone).slice(0, 40);
     if (!name || (email && !/^\S+@\S+\.\S+$/.test(email))) {
       invalid += 1;
       return;

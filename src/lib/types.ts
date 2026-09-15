@@ -8,6 +8,7 @@ export type TxStatus = "paid" | "pending" | "overdue";
 export type ProspectStage =
   "new" | "researching" | "contacted" | "responded" | "qualified" | "proposal" | "won" | "lost";
 export type BusinessDocumentType = "budget" | "proposal" | "contract";
+export type BudgetUnit = "unit" | "hour" | "day" | "week" | "month";
 
 export interface Client {
   id: ID;
@@ -44,12 +45,14 @@ export interface BudgetItem {
   description: string;
   quantity: number;
   unitPrice: number;
+  unit?: BudgetUnit | undefined;
 }
 
 export interface ServicePrice {
   id: ID;
   name: string;
   defaultPrice: number;
+  unit?: BudgetUnit | undefined;
 }
 
 export interface BusinessDocument {
@@ -194,10 +197,69 @@ export interface AppData {
 }
 
 export const DEFAULT_SERVICE_CATALOG: ServicePrice[] = [
-  { id: "landing-page", name: "Landing page", defaultPrice: 2500 },
-  { id: "institutional-site", name: "Site institucional", defaultPrice: 4500 },
-  { id: "automation", name: "Automação", defaultPrice: 3200 },
-  { id: "maintenance", name: "Manutenção mensal", defaultPrice: 800 },
+  { id: "landing-page", name: "Landing page", defaultPrice: 2500, unit: "unit" },
+  { id: "institutional-site", name: "Site institucional", defaultPrice: 4500, unit: "unit" },
+  { id: "automation", name: "Automação", defaultPrice: 3200, unit: "unit" },
+  { id: "maintenance", name: "Manutenção mensal", defaultPrice: 800, unit: "month" },
 ];
 
-export const DEFAULT_CONTRACT_TEMPLATE = `CONTRATO DE PRESTAÇÃO DE SERVIÇOS\n\nPelo presente instrumento, {empresa}, representada por {cliente}, doravante CONTRATANTE, e o profissional responsável pelo Nexus, doravante CONTRATADO, firmam este contrato para execução de {projeto}.\n\n1. OBJETO\nO CONTRATADO realizará os serviços descritos na proposta comercial apresentada à CONTRATANTE.\n\n2. INVESTIMENTO\nO valor total dos serviços é de {valor}, com pagamento em {forma_pagamento}.\n\n3. VALIDADE\nEsta proposta e suas condições são válidas até {validade}.\n\n4. ACEITE\nO início dos serviços depende da confirmação da CONTRATANTE e do primeiro pagamento, quando aplicável.`;
+export const DEFAULT_CONTRACT_TEMPLATE = `NEXUS
+Desenvolvimento de Sites e Sistemas de Automação
+
+CONTRATO DE PRESTAÇÃO DE SERVIÇOS DE DESENVOLVIMENTO
+
+Pelo presente instrumento particular, as partes abaixo identificadas têm, entre si, justo e contratado o seguinte:
+
+CONTRATADO(A): _____________________________________________
+____________________________________________, portador(a) do CPF nº ____________, residente em ____________________________________________, doravante denominado(a) CONTRATADO(A), atuando sob o nome fantasia "NEXUS".
+
+CONTRATANTE: {cliente}
+{empresa}, portador(a) do CPF/CNPJ nº ____________, residente/sediado(a) em ____________________________________________, doravante denominado(a) CONTRATANTE.
+
+1. Objeto
+
+O(A) CONTRATADO(A) prestará ao(à) CONTRATANTE serviço de desenvolvimento descrito a seguir:
+
+Descrição do projeto/serviço: {projeto}
+Principais funcionalidades/entregas: _____________________________________________
+Qualquer funcionalidade ou entrega não descrita acima não faz parte deste contrato, salvo acordo por escrito entre as partes.
+
+2. Prazo
+
+O prazo estimado de entrega é de ____ (____) dias corridos, contado a partir do pagamento da entrada e do recebimento de todo material necessário. O prazo poderá ser prorrogado em caso de atraso do(a) CONTRATANTE no envio de informações ou materiais, pedidos de alteração de escopo ou força maior.
+
+3. Valor e Forma de Pagamento
+
+O valor total dos serviços é de {valor}, pago em {forma_pagamento}.
+
+Pagamento via ____________ (PIX/transferência). Em caso de atraso, incidirá multa de 2% + juros de 1% ao mês sobre o valor em atraso.
+
+4. Multa por Quebra de Contrato
+
+Caso qualquer das partes descumpra o combinado neste contrato e não resolva a pendência em até 5 (cinco) dias após aviso da outra parte, a parte responsável pagará à outra multa de 20% (vinte por cento) sobre o valor total do contrato, além de:
+
+Se a desistência for do(a) CONTRATANTE: o valor da entrada não será devolvido, e será cobrado o valor proporcional ao já executado;
+
+Se o abandono for do(a) CONTRATADO(A): os valores pagos que excederem o já executado serão devolvidos ao(à) CONTRATANTE.
+
+5. Propriedade e Entrega
+
+Após a quitação integral do valor, os arquivos, código-fonte e acessos referentes ao projeto serão entregues ao(à) CONTRATANTE. Até lá, permanecem sob responsabilidade do(a) CONTRATADO(A), que poderá disponibilizar apenas versão de demonstração.
+
+6. Garantia
+
+O(A) CONTRATADO(A) garante correção gratuita de eventuais erros técnicos (bugs) por ____ (____) dias após a entrega, não incluindo alterações de layout, novas funcionalidades ou problemas causados por terceiros.
+
+7. Disposições Gerais
+
+Não há vínculo empregatício entre as partes. Fica eleito o foro da comarca de ____________________/____ para resolver eventuais dúvidas deste contrato.
+
+E, por estarem de acordo, as partes assinam o presente contrato em 2 (duas) vias de igual teor.
+
+____________________, ____ de ____________________ de 2026.
+
+____________________________________________
+CONTRATADO(A) — NEXUS
+
+____________________________________________
+CONTRATANTE`;

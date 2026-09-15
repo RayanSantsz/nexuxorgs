@@ -70,6 +70,8 @@ const detailsInput = z.object({
 });
 
 const rateLimit = new Map<string, { count: number; resetAt: number }>();
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const MAX_RATE_LIMIT_KEYS = 10_000;
 
 function serverEnv(name: string): string {
   return typeof process !== "undefined" ? process.env[name]?.trim() || "" : "";
@@ -111,7 +113,13 @@ function enforceRateLimit(userId: string): void {
   const now = Date.now();
   const current = rateLimit.get(userId);
   if (!current || current.resetAt <= now) {
-    rateLimit.set(userId, { count: 1, resetAt: now + 60_000 });
+    if (rateLimit.size >= MAX_RATE_LIMIT_KEYS) {
+      for (const [key, value] of rateLimit) {
+        if (value.resetAt <= now) rateLimit.delete(key);
+      }
+    }
+    if (rateLimit.size >= MAX_RATE_LIMIT_KEYS) throw new Error("rate_limited");
+    rateLimit.set(userId, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
     return;
   }
   if (current.count >= 20) throw new Error("rate_limited");
