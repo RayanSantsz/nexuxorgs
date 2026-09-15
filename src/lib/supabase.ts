@@ -22,6 +22,12 @@ function sanitizeSupabaseUrl(url: string | undefined): string | null {
   ) {
     return null;
   }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "https:" || !parsed.hostname) return null;
+  } catch {
+    return null;
+  }
   return trimmed.replace(/\/rest\/v1\/?$/, "").replace(/\/$/, "");
 }
 
@@ -87,6 +93,23 @@ export const isSupabaseConfigured = Boolean(
   supabaseUrl.includes(".supabase.co") &&
   !supabaseUrl.includes("seu-projeto"),
 );
+
+/**
+ * Retorna uma orientação segura para a UI sem expor URL completa ou chaves.
+ * A configuração é injetada no build; mudar o .env exige reiniciar/republicar.
+ */
+export function getSupabaseConfigurationMessage(): string {
+  if (!supabaseUrl && !supabaseAnonKey) {
+    return "As variáveis VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY não foram carregadas neste ambiente. Reinicie o servidor local ou configure-as no ambiente de publicação e gere um novo build.";
+  }
+  if (!supabaseUrl) {
+    return "A variável VITE_SUPABASE_URL não foi carregada neste ambiente. Configure-a no ambiente de publicação e gere um novo build.";
+  }
+  if (!supabaseAnonKey) {
+    return "A variável VITE_SUPABASE_ANON_KEY não foi carregada neste ambiente. Configure-a no ambiente de publicação e gere um novo build.";
+  }
+  return "A configuração do Supabase não é válida. Confira a URL HTTPS do projeto e a chave anon/public.";
+}
 
 export const supabase: SupabaseClient = createClient(
   supabaseUrl || "https://auth.supabase.co",

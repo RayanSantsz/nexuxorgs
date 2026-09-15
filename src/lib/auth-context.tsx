@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import type { User, Session } from "@supabase/supabase-js";
-import { supabase, isSupabaseConfigured } from "./supabase";
+import { getSupabaseConfigurationMessage, supabase, isSupabaseConfigured } from "./supabase";
 
 export interface AuthContextType {
   user: User | null;
@@ -142,7 +142,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const beginMfaSetup = useCallback(async (): Promise<{ error: string | null }> => {
     if (!isSupabaseConfigured) {
-      return { error: "Configure o Supabase para ativar o Google Authenticator." };
+      return { error: getSupabaseConfigurationMessage() };
     }
 
     try {
@@ -356,7 +356,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // O MFA obrigatório depende de uma sessão remota capaz de validar o fator.
     if (!isSupabaseConfigured) {
       return {
-        error: "Configure o Supabase para entrar com a verificação do Google Authenticator.",
+        error: getSupabaseConfigurationMessage(),
         isNetworkError: false,
       };
     }
@@ -423,8 +423,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     if (!isSupabaseConfigured) {
       return {
-        error:
-          "Configure o Supabase para criar uma conta com a verificação do Google Authenticator.",
+        error: getSupabaseConfigurationMessage(),
         isNetworkError: false,
       };
     }
