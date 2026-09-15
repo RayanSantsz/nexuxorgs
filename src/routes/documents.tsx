@@ -22,7 +22,6 @@ import {
   DEFAULT_CONTRACT_TEMPLATE,
   type BudgetItem,
   type BudgetCategory,
-  type BudgetComplexity,
   type BudgetPricingRules,
   type BudgetUnit,
   type BusinessDocument,
@@ -33,8 +32,6 @@ import { brlExact, fullDate } from "@/lib/format";
 import {
   BUDGET_CATEGORIES,
   BUDGET_CATEGORY_LABELS,
-  BUDGET_COMPLEXITIES,
-  BUDGET_COMPLEXITY_LABELS,
   calculateBudget,
   type BudgetCalculation,
 } from "@/lib/budget-calculator";
@@ -312,12 +309,7 @@ function ItemsEditor({
                           description: service.name,
                           unitPrice: service.defaultPrice,
                           unit: showUnits ? "hour" : service.unit || "unit",
-                          ...(showUnits
-                            ? {
-                                category: item.category || "frontend",
-                                complexity: item.complexity || "simple",
-                              }
-                            : {}),
+                          ...(showUnits ? { category: item.category || "frontend" } : {}),
                         }
                       : { description: "", unitPrice: 0, unit: "unit" },
                   );
@@ -363,28 +355,6 @@ function ItemsEditor({
                     {BUDGET_CATEGORIES.map((category) => (
                       <option key={category} value={category}>
                         {BUDGET_CATEGORY_LABELS[category]}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="space-y-1.5">
-                  <Label
-                    htmlFor={`item-complexity-${item.id}`}
-                    className="text-[10px] text-muted-foreground"
-                  >
-                    Complexidade
-                  </Label>
-                  <select
-                    id={`item-complexity-${item.id}`}
-                    value={item.complexity || "simple"}
-                    onChange={(event) =>
-                      updateItem(item.id, { complexity: event.target.value as BudgetComplexity })
-                    }
-                    className="flex h-10 w-full rounded-xl border border-border bg-background px-2 text-xs text-foreground outline-none focus:ring-2 focus:ring-ring"
-                  >
-                    {BUDGET_COMPLEXITIES.map((complexity) => (
-                      <option key={complexity} value={complexity}>
-                        {BUDGET_COMPLEXITY_LABELS[complexity]}
                       </option>
                     ))}
                   </select>
@@ -565,7 +535,7 @@ function ServiceCatalogEditor({
   );
 }
 
-function BudgetRulesEditor({
+function BudgetRatesEditor({
   rules,
   onChange,
 }: {
@@ -574,291 +544,68 @@ function BudgetRulesEditor({
 }) {
   const updateRate = (category: BudgetCategory, value: number) =>
     onChange({ hourlyRates: { ...rules.hourlyRates, [category]: value } });
-  const updateMultiplier = (complexity: BudgetComplexity, value: number) =>
-    onChange({ complexityMultipliers: { ...rules.complexityMultipliers, [complexity]: value } });
-  const numberValue = (value: string, max = 1_000_000_000) =>
-    Math.min(max, Math.max(0, Number(value) || 0));
+  const numberValue = (value: string) => Math.min(1_000_000_000, Math.max(0, Number(value) || 0));
 
   return (
-    <section className="mt-5 space-y-5 border-t border-border pt-5">
+    <section className="mt-5 space-y-4 border-t border-border pt-5">
       <div className="flex items-start gap-2">
         <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
           <Settings2 className="size-4" />
         </span>
         <div>
-          <h2 className="text-sm font-bold text-foreground">Regras de preço</h2>
+          <h2 className="text-sm font-bold text-foreground">Valores por hora</h2>
           <p className="mt-1 text-[11px] leading-5 text-muted-foreground">
-            Estes valores ficam salvos e alimentam os próximos cálculos automaticamente.
+            Defina uma vez o valor de cada categoria para agilizar seus próximos cálculos.
           </p>
         </div>
       </div>
-
-      <div>
-        <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-          Valor por hora
-        </p>
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {BUDGET_CATEGORIES.map((category) => (
-            <div key={category} className="space-y-1.5">
-              <Label htmlFor={`rate-${category}`} className="text-[10px]">
-                {BUDGET_CATEGORY_LABELS[category]}
-              </Label>
-              <div className="relative">
-                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground">
-                  R$
-                </span>
-                <Input
-                  id={`rate-${category}`}
-                  type="number"
-                  min="0"
-                  max="1000000000"
-                  step="0.01"
-                  value={rules.hourlyRates[category] || ""}
-                  onChange={(event) => updateRate(category, numberValue(event.target.value))}
-                  className="pl-9"
-                  aria-label={`Valor por hora de ${BUDGET_CATEGORY_LABELS[category]}`}
-                />
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="border-t border-border pt-4">
-        <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-          Multiplicadores de complexidade
-        </p>
-        <div className="grid gap-2 sm:grid-cols-3">
-          {BUDGET_COMPLEXITIES.map((complexity) => (
-            <div key={complexity} className="space-y-1.5">
-              <Label htmlFor={`multiplier-${complexity}`} className="text-[10px]">
-                {BUDGET_COMPLEXITY_LABELS[complexity]} (x)
-              </Label>
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {BUDGET_CATEGORIES.map((category) => (
+          <div key={category} className="space-y-1.5">
+            <Label htmlFor={`rate-${category}`} className="text-[10px]">
+              {BUDGET_CATEGORY_LABELS[category]}
+            </Label>
+            <div className="relative">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground">
+                R$
+              </span>
               <Input
-                id={`multiplier-${complexity}`}
+                id={`rate-${category}`}
                 type="number"
+                inputMode="decimal"
                 min="0"
-                max="10"
-                step="0.05"
-                value={rules.complexityMultipliers[complexity] || ""}
-                onChange={(event) =>
-                  updateMultiplier(complexity, numberValue(event.target.value, 10))
-                }
-              />
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="border-t border-border pt-4">
-        <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-          Ajustes finais
-        </p>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            ["urgencyPercent", "Urgência (%)", rules.urgencyPercent, 100],
-            ["safetyMarginPercent", "Margem de segurança (%)", rules.safetyMarginPercent, 100],
-            ["discount", "Desconto (R$)", rules.discount, 1_000_000_000],
-            ["taxPercent", "Imposto estimado (%)", rules.taxPercent, 100],
-          ].map(([key, label, value, max]) => (
-            <div key={key as string} className="space-y-1.5">
-              <Label htmlFor={`budget-${key}`} className="text-[10px]">
-                {label as string}
-              </Label>
-              <Input
-                id={`budget-${key}`}
-                type="number"
-                min="0"
-                max={max as number}
+                max="1000000000"
                 step="0.01"
-                value={(value as number) || ""}
-                onChange={(event) =>
-                  onChange({ [key as string]: numberValue(event.target.value, max as number) })
-                }
+                value={rules.hourlyRates[category] || ""}
+                onChange={(event) => updateRate(category, numberValue(event.target.value))}
+                className="pl-9"
+                aria-label={`Valor por hora de ${BUDGET_CATEGORY_LABELS[category]}`}
               />
             </div>
-          ))}
-        </div>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            ["includedRevisions", "Revisões incluídas", rules.includedRevisions, 100],
-            ["plannedRevisions", "Revisões previstas", rules.plannedRevisions, 100],
-            ["extraRevisionHours", "Horas por revisão extra", rules.extraRevisionHours, 1_000_000],
-            ["extraRevisionRate", "Valor/hora extra", rules.extraRevisionRate, 1_000_000_000],
-          ].map(([key, label, value, max]) => (
-            <div key={key as string} className="space-y-1.5">
-              <Label htmlFor={`budget-${key}`} className="text-[10px]">
-                {label as string}
-              </Label>
-              <Input
-                id={`budget-${key}`}
-                type="number"
-                min="0"
-                max={max as number}
-                step="0.25"
-                value={(value as number) || ""}
-                onChange={(event) =>
-                  onChange({ [key as string]: numberValue(event.target.value, max as number) })
-                }
-              />
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="border-t border-border pt-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-              Custos fixos adicionais
-            </p>
-            <p className="mt-1 text-[11px] text-muted-foreground">
-              Domínio, hospedagem, APIs, licenças ou outros custos do projeto.
-            </p>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-8 rounded-full text-[11px]"
-            onClick={() =>
-              onChange({
-                fixedCosts: [
-                  ...rules.fixedCosts,
-                  { id: `fixed-${Date.now()}`, name: "Novo custo", amount: 0 },
-                ],
-              })
-            }
-          >
-            <Plus className="size-3.5" /> Custo fixo
-          </Button>
-        </div>
-        {rules.fixedCosts.length ? (
-          <div className="mt-3 space-y-2">
-            {rules.fixedCosts.map((cost) => (
-              <div key={cost.id} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_150px_32px]">
-                <Input
-                  value={cost.name}
-                  onChange={(event) =>
-                    onChange({
-                      fixedCosts: rules.fixedCosts.map((current) =>
-                        current.id === cost.id ? { ...current, name: event.target.value } : current,
-                      ),
-                    })
-                  }
-                  aria-label="Nome do custo fixo"
-                />
-                <div className="relative">
-                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground">
-                    R$
-                  </span>
-                  <Input
-                    type="number"
-                    min="0"
-                    max="1000000000"
-                    step="0.01"
-                    value={cost.amount || ""}
-                    onChange={(event) =>
-                      onChange({
-                        fixedCosts: rules.fixedCosts.map((current) =>
-                          current.id === cost.id
-                            ? { ...current, amount: numberValue(event.target.value) }
-                            : current,
-                        ),
-                      })
-                    }
-                    className="pl-9"
-                    aria-label={`Valor de ${cost.name}`}
-                  />
-                </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  onClick={() =>
-                    onChange({
-                      fixedCosts: rules.fixedCosts.filter((current) => current.id !== cost.id),
-                    })
-                  }
-                  aria-label={`Remover ${cost.name}`}
-                  className="size-9 text-muted-foreground hover:bg-danger-soft hover:text-danger"
-                >
-                  <Trash2 className="size-3.5" />
-                </Button>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p className="mt-3 rounded-xl border border-dashed border-border px-3 py-2 text-[11px] text-muted-foreground">
-            Nenhum custo fixo adicionado.
-          </p>
-        )}
-      </div>
-
-      <div className="space-y-1.5 border-t border-border pt-4">
-        <Label htmlFor="budget-tax-note" className="text-[10px]">
-          Observação sobre impostos
-        </Label>
-        <Textarea
-          id="budget-tax-note"
-          value={rules.taxNote}
-          onChange={(event) => onChange({ taxNote: event.target.value })}
-          placeholder="Ex.: percentual reservado para tributos e obrigações do serviço."
-          className="min-h-20 resize-y text-xs"
-        />
+        ))}
       </div>
     </section>
   );
 }
 
-function BudgetBreakdown({
-  calculation,
-  taxNote,
-}: {
-  calculation: BudgetCalculation;
-  taxNote: string;
-}) {
-  const rows = [
-    ["Tarefas", calculation.taskSubtotal],
-    ["Custos fixos", calculation.fixedCostTotal],
-    ["Revisões extras", calculation.revisionOverage],
-    ["Urgência", calculation.urgencyAmount],
-    ["Margem de segurança", calculation.safetyMarginAmount],
-    ["Desconto", -calculation.discount],
-    ["Imposto", calculation.taxAmount],
-  ] as const;
+function BudgetBreakdown({ calculation }: { calculation: BudgetCalculation }) {
   return (
     <section className="rounded-2xl border border-border bg-card p-4 sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-sm font-bold text-foreground">Composição do cálculo</h2>
+          <h2 className="text-sm font-bold text-foreground">Resumo do cálculo</h2>
           <p className="mt-1 text-[11px] text-muted-foreground">
-            {calculation.totalHours.toLocaleString("pt-BR")} horas previstas · pagamento 50/50
+            {calculation.totalHours.toLocaleString("pt-BR")} horas previstas
           </p>
         </div>
         <span className="rounded-full bg-accent-soft px-2.5 py-1 text-[10px] font-bold text-accent">
           Interno
         </span>
       </div>
-      <div className="mt-4 divide-y divide-border rounded-xl border border-border">
-        {rows.map(([label, amount]) => (
-          <div key={label} className="flex items-center justify-between gap-3 px-3 py-2.5 text-xs">
-            <span className="text-muted-foreground">{label}</span>
-            <span
-              className={cn(
-                "numeric font-semibold",
-                amount < 0 ? "text-success" : "text-foreground",
-              )}
-            >
-              {amount < 0 ? "− " : ""}
-              {brlExact(Math.abs(amount))}
-            </span>
-          </div>
-        ))}
-        <div className="flex items-center justify-between gap-3 bg-accent-soft/40 px-3 py-3 text-sm font-black">
-          <span className="text-foreground">Total calculado</span>
-          <span className="numeric text-accent">{brlExact(calculation.total)}</span>
-        </div>
+      <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-muted/25 px-3 py-3 text-xs">
+        <span className="text-muted-foreground">Total das tarefas</span>
+        <strong className="numeric text-foreground">{brlExact(calculation.taskSubtotal)}</strong>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
         <div className="rounded-xl bg-surface-muted/50 p-3">
@@ -874,9 +621,10 @@ function BudgetBreakdown({
           </strong>
         </div>
       </div>
-      {taxNote.trim() ? (
-        <p className="mt-3 text-[10px] leading-4 text-muted-foreground">{taxNote}</p>
-      ) : null}
+      <div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3 text-sm font-black">
+        <span className="text-foreground">Total calculado</span>
+        <span className="numeric text-accent">{brlExact(calculation.total)}</span>
+      </div>
     </section>
   );
 }
@@ -1002,12 +750,12 @@ function Preview({
           <div className="space-y-2 border-t border-border bg-surface-muted/25 p-3 text-xs">
             <div className="flex justify-between text-muted-foreground">
               <span>Subtotal</span>
-              <span>{brlExact(isBudget ? calculation?.directSubtotal || 0 : subtotal)}</span>
+              <span>{brlExact(isBudget ? calculation?.taskSubtotal || 0 : subtotal)}</span>
             </div>
-            {(isBudget ? calculation?.discount || 0 : draft.discount) > 0 ? (
+            {!isBudget && draft.discount > 0 ? (
               <div className="flex justify-between text-success">
                 <span>Desconto</span>
-                <span>− {brlExact(isBudget ? calculation?.discount || 0 : draft.discount)}</span>
+                <span>− {brlExact(draft.discount)}</span>
               </div>
             ) : null}
             <div className="flex justify-between border-t border-border pt-2 text-sm font-black text-foreground">
@@ -1134,10 +882,7 @@ function DocumentsPage() {
     () => calculateBudget(draft.items, data.budgetPricingRules),
     [draft.items, data.budgetPricingRules],
   );
-  const discount =
-    activeTab === "budget"
-      ? budgetCalculation.discount
-      : Math.min(Math.max(0, draft.discount), subtotal);
+  const discount = Math.min(Math.max(0, draft.discount), subtotal);
   const total = activeTab === "budget" ? budgetCalculation.total : Math.max(0, subtotal - discount);
 
   const switchTab = (tab: WorkspaceTab) => {
@@ -1190,7 +935,7 @@ function DocumentsPage() {
       phone: draft.phone.trim(),
       projectName: draft.projectName.trim(),
       items: draft.items.filter((item) => item.description.trim() || item.unitPrice > 0),
-      discount: activeTab === "budget" ? budgetCalculation.discount : discount,
+      discount: activeTab === "budget" ? 0 : discount,
       validUntil: draft.validUntil,
       paymentTerms: draft.paymentTerms.trim(),
       body: draft.body.trim(),
@@ -1299,7 +1044,7 @@ function DocumentsPage() {
         <SummaryMetric
           label={activeTab === "budget" ? "Custos diretos" : "Desconto"}
           value={
-            activeTab === "budget" ? brlExact(budgetCalculation.directSubtotal) : brlExact(discount)
+            activeTab === "budget" ? brlExact(budgetCalculation.taskSubtotal) : brlExact(discount)
           }
         />
         <SummaryMetric
@@ -1396,7 +1141,7 @@ function DocumentsPage() {
               onChange={(items) => patchDraft({ items })}
             />
             {activeTab === "budget" ? (
-              <BudgetRulesEditor
+              <BudgetRatesEditor
                 rules={data.budgetPricingRules}
                 onChange={updateBudgetPricingRules}
               />
@@ -1533,12 +1278,7 @@ function DocumentsPage() {
               Rascunho
             </span>
           </div>
-          {activeTab === "budget" ? (
-            <BudgetBreakdown
-              calculation={budgetCalculation}
-              taxNote={data.budgetPricingRules.taxNote}
-            />
-          ) : null}
+          {activeTab === "budget" ? <BudgetBreakdown calculation={budgetCalculation} /> : null}
           <Preview
             draft={draft}
             mode={activeTab}

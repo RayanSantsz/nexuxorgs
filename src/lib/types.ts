@@ -10,27 +10,9 @@ export type ProspectStage =
 export type BusinessDocumentType = "budget" | "proposal" | "contract";
 export type BudgetUnit = "unit" | "hour" | "day" | "week" | "month";
 export type BudgetCategory = "frontend" | "backend" | "automation" | "design" | "strategy";
-export type BudgetComplexity = "simple" | "medium" | "complex";
-
-export interface BudgetFixedCost {
-  id: ID;
-  name: string;
-  amount: number;
-}
 
 export interface BudgetPricingRules {
   hourlyRates: Record<BudgetCategory, number>;
-  complexityMultipliers: Record<BudgetComplexity, number>;
-  urgencyPercent: number;
-  includedRevisions: number;
-  plannedRevisions: number;
-  extraRevisionHours: number;
-  extraRevisionRate: number;
-  fixedCosts: BudgetFixedCost[];
-  safetyMarginPercent: number;
-  discount: number;
-  taxPercent: number;
-  taxNote: string;
 }
 
 export interface Client {
@@ -70,7 +52,6 @@ export interface BudgetItem {
   unitPrice: number;
   unit?: BudgetUnit | undefined;
   category?: BudgetCategory | undefined;
-  complexity?: BudgetComplexity | undefined;
 }
 
 export interface ServicePrice {
@@ -237,17 +218,6 @@ export const DEFAULT_BUDGET_PRICING_RULES: BudgetPricingRules = {
     design: 130,
     strategy: 160,
   },
-  complexityMultipliers: { simple: 1, medium: 1.15, complex: 1.35 },
-  urgencyPercent: 0,
-  includedRevisions: 2,
-  plannedRevisions: 2,
-  extraRevisionHours: 2,
-  extraRevisionRate: 150,
-  fixedCosts: [],
-  safetyMarginPercent: 10,
-  discount: 0,
-  taxPercent: 0,
-  taxNote: "",
 };
 
 export const DEFAULT_CONTRACT_TEMPLATE = `NEXUS

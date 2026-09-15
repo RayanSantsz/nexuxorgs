@@ -83,29 +83,6 @@ function normalizeBudgetPricingRules(value: unknown): BudgetPricingRules {
     source.hourlyRates && typeof source.hourlyRates === "object"
       ? (source.hourlyRates as Record<string, unknown>)
       : {};
-  const sourceMultipliers =
-    source.complexityMultipliers && typeof source.complexityMultipliers === "object"
-      ? (source.complexityMultipliers as Record<string, unknown>)
-      : {};
-  const fixedCosts = Array.isArray(source.fixedCosts)
-    ? source.fixedCosts
-        .slice(0, 100)
-        .filter((cost): cost is Record<string, unknown> =>
-          Boolean(cost && typeof cost === "object"),
-        )
-        .map((cost, index) => ({
-          id:
-            typeof cost.id === "string" && cost.id.trim().length <= 120
-              ? cost.id.trim()
-              : `fixed-cost-${index}`,
-          name:
-            typeof cost.name === "string" && cost.name.trim()
-              ? cost.name.trim().slice(0, 120)
-              : `Custo fixo ${index + 1}`,
-          amount: normalizedNumber(cost.amount, 0),
-        }))
-    : [];
-
   return {
     hourlyRates: {
       frontend: normalizedNumber(
@@ -126,21 +103,6 @@ function normalizeBudgetPricingRules(value: unknown): BudgetPricingRules {
         DEFAULT_BUDGET_PRICING_RULES.hourlyRates.strategy,
       ),
     },
-    complexityMultipliers: {
-      simple: normalizedNumber(sourceMultipliers.simple, 1, 10),
-      medium: normalizedNumber(sourceMultipliers.medium, 1.15, 10),
-      complex: normalizedNumber(sourceMultipliers.complex, 1.35, 10),
-    },
-    urgencyPercent: normalizedNumber(source.urgencyPercent, 0, 100),
-    includedRevisions: normalizedNumber(source.includedRevisions, 2, 100),
-    plannedRevisions: normalizedNumber(source.plannedRevisions, 2, 100),
-    extraRevisionHours: normalizedNumber(source.extraRevisionHours, 2, 1_000_000),
-    extraRevisionRate: normalizedNumber(source.extraRevisionRate, 150),
-    fixedCosts,
-    safetyMarginPercent: normalizedNumber(source.safetyMarginPercent, 10, 100),
-    discount: normalizedNumber(source.discount, 0),
-    taxPercent: normalizedNumber(source.taxPercent, 0, 100),
-    taxNote: typeof source.taxNote === "string" ? source.taxNote.slice(0, 1000) : "",
   };
 }
 
