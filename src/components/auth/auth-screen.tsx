@@ -55,51 +55,44 @@ function AuthError({ message }: { message: string | null }) {
 
 function AuthBenefits() {
   return (
-    <div className="hidden min-h-screen flex-1 overflow-hidden border-r border-border bg-surface-muted/30 p-10 lg:flex lg:flex-col lg:justify-between xl:p-16">
-      <div>
+    <aside className="relative hidden min-h-screen flex-1 overflow-hidden border-r border-white/10 bg-[#090b12] p-8 text-white lg:flex lg:flex-col lg:justify-between xl:p-14">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_72%_24%,rgba(99,102,241,0.2),transparent_26%),radial-gradient(circle_at_32%_78%,rgba(14,165,233,0.12),transparent_30%)]" />
+      <div className="relative z-10">
         <div className="flex items-center gap-3">
-          <span className="flex size-11 items-center justify-center rounded-2xl bg-ink text-base font-black text-ink-foreground shadow-lift">
+          <span className="flex size-11 items-center justify-center rounded-2xl bg-white text-base font-black text-[#10131c] shadow-lift">
             N
           </span>
           <div>
-            <p className="text-sm font-bold tracking-tight text-foreground">Nexus</p>
-            <p className="text-[11px] text-muted-foreground">Sistema de gerenciamento</p>
+            <p className="text-sm font-bold tracking-tight text-white">Nexus</p>
+            <p className="text-[11px] text-white/50">Seu espaço de trabalho</p>
           </div>
         </div>
 
-        <div className="mt-24 max-w-xl">
-          <p className="mb-4 text-xs font-semibold uppercase tracking-[0.18em] text-accent">
-            Seu espaço de trabalho
-          </p>
-          <h1 className="max-w-lg text-5xl font-black leading-[1.03] tracking-[-0.045em] text-foreground xl:text-6xl">
-            Organize o trabalho. Proteja o acesso.
-          </h1>
-          <p className="mt-6 max-w-md text-sm leading-7 text-muted-foreground">
-            Projetos, clientes, tarefas e finanças reunidos em um ambiente feito para você trabalhar
-            com mais clareza.
-          </p>
+        <div className="relative mt-12 flex min-h-[30rem] items-center justify-center overflow-hidden rounded-[2rem] border border-white/10 bg-white/[0.035] xl:mt-16">
+          <div className="absolute inset-x-10 top-10 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent" />
+          <div className="absolute inset-x-10 bottom-10 h-px bg-gradient-to-r from-transparent via-white/10 to-transparent" />
+          <div className="absolute left-1/2 top-1/2 size-[18rem] -translate-x-1/2 -translate-y-1/2 rounded-full border border-cyan-200/15 bg-[radial-gradient(circle_at_35%_30%,rgba(255,255,255,0.85),rgba(56,189,248,0.35)_16%,rgba(30,41,59,0.65)_48%,rgba(9,11,18,0.2)_70%)] shadow-[0_0_100px_rgba(56,189,248,0.18)]" />
+          <div className="absolute left-1/2 top-1/2 h-[23rem] w-[8rem] -translate-x-1/2 -translate-y-1/2 rotate-[-34deg] rounded-[50%] border border-white/20" />
+          <div className="absolute left-1/2 top-1/2 h-[25rem] w-[10rem] -translate-x-1/2 -translate-y-1/2 rotate-[52deg] rounded-[50%] border border-indigo-200/15" />
+          <div className="absolute bottom-9 left-8 right-8 flex items-end justify-between">
+            <div>
+              <p className="text-xs font-semibold text-white/80">Clareza para criar</p>
+              <p className="mt-1 max-w-[12rem] text-[11px] leading-5 text-white/45">
+                Tudo o que move seu trabalho, em um só lugar.
+              </p>
+            </div>
+            <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[10px] font-semibold text-white/70">
+              NEXUS / 01
+            </span>
+          </div>
         </div>
       </div>
 
-      <div className="grid max-w-xl grid-cols-3 gap-5 border-t border-border pt-6">
-        <div>
-          <p className="text-lg font-bold text-foreground">01</p>
-          <p className="mt-1 text-xs leading-5 text-muted-foreground">
-            Visão operacional em um só lugar
-          </p>
-        </div>
-        <div>
-          <p className="text-lg font-bold text-foreground">02</p>
-          <p className="mt-1 text-xs leading-5 text-muted-foreground">Dados separados por conta</p>
-        </div>
-        <div>
-          <p className="text-lg font-bold text-foreground">03</p>
-          <p className="mt-1 text-xs leading-5 text-muted-foreground">
-            Autenticação em duas etapas
-          </p>
-        </div>
+      <div className="relative z-10 flex items-center justify-between border-t border-white/10 pt-5 text-[11px] text-white/45">
+        <span>Feito para profissionais independentes</span>
+        <ShieldCheck className="size-4 text-cyan-200/70" aria-hidden="true" />
       </div>
-    </div>
+    </aside>
   );
 }
 
@@ -368,18 +361,18 @@ export function AuthScreen() {
   const isRegister = activeTab === "register";
 
   return (
-    <div className="flex min-h-screen w-full bg-background text-foreground selection:bg-accent/20">
+    <div className="flex min-h-screen w-full bg-[#050608] text-white selection:bg-accent/20">
       <AuthBenefits />
-      <main className="relative flex w-full flex-1 items-center justify-center overflow-hidden px-4 py-8 sm:px-8 lg:max-w-2xl xl:max-w-3xl">
-        <div className="pointer-events-none absolute -bottom-40 -right-40 size-96 rounded-full bg-accent/10 blur-[130px]" />
-        <div className="w-full max-w-md">
+      <main className="relative flex w-full flex-1 items-center justify-center overflow-hidden bg-[#050608] px-4 py-8 sm:px-8 lg:max-w-2xl xl:max-w-3xl">
+        <div className="pointer-events-none absolute -bottom-40 -right-40 size-96 rounded-full bg-cyan-400/10 blur-[130px]" />
+        <div className="w-full max-w-xl rounded-[2.75rem] border border-white/10 bg-[radial-gradient(circle_at_50%_0%,rgba(56,189,248,0.11),transparent_38%),rgba(15,17,23,0.9)] px-5 py-6 shadow-[0_24px_100px_rgba(0,0,0,0.45)] backdrop-blur-xl sm:px-10 sm:py-10">
           <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <span className="flex size-10 items-center justify-center rounded-xl bg-ink text-sm font-black text-ink-foreground">
+            <span className="flex size-10 items-center justify-center rounded-xl bg-white text-sm font-black text-[#10131c]">
               N
             </span>
             <div>
-              <p className="text-sm font-bold tracking-tight text-foreground">Nexus</p>
-              <p className="text-[11px] text-muted-foreground">Sistema de gerenciamento</p>
+              <p className="text-sm font-bold tracking-tight text-white">Nexus</p>
+              <p className="text-[11px] text-white/45">Sistema de gerenciamento</p>
             </div>
           </div>
 
@@ -387,28 +380,28 @@ export function AuthScreen() {
             <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-accent">
               Acesso privado
             </p>
-            <h1 className="text-3xl font-black tracking-[-0.035em] text-foreground sm:text-4xl">
+            <h1 className="text-3xl font-black tracking-[-0.035em] text-white sm:text-4xl">
               {isRegister ? "Comece com segurança." : "Bom ter você de volta."}
             </h1>
-            <p className="mt-3 max-w-sm text-sm leading-6 text-muted-foreground">
+            <p className="mt-3 max-w-sm text-sm leading-6 text-white/55">
               {isRegister
                 ? "Crie seu espaço de trabalho e proteja cada acesso com o Google Authenticator."
                 : "Entre com sua conta e confirme o código do seu autenticador para continuar."}
             </p>
           </div>
 
-          <div className="surface-card p-5 sm:p-7">
+          <div className="rounded-[2rem] border border-white/10 bg-black/25 p-5 shadow-inner shadow-black/20 sm:p-7">
             <div
               role="tablist"
               aria-label="Tipo de acesso"
-              className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-surface-muted p-1"
+              className="grid grid-cols-2 gap-1 rounded-2xl border border-white/10 bg-white/[0.05] p-1"
             >
               <button
                 type="button"
                 role="tab"
                 aria-selected={isRegister}
                 onClick={() => handleTabChange("register")}
-                className={`rounded-lg px-3 py-2.5 text-xs font-bold transition-[background-color,color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${isRegister ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+                className={`rounded-lg px-3 py-2.5 text-xs font-bold transition-[background-color,color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${isRegister ? "bg-white text-[#10131c] shadow-sm" : "text-white/50 hover:text-white"}`}
               >
                 Criar conta
               </button>
@@ -417,7 +410,7 @@ export function AuthScreen() {
                 role="tab"
                 aria-selected={!isRegister}
                 onClick={() => handleTabChange("login")}
-                className={`rounded-lg px-3 py-2.5 text-xs font-bold transition-[background-color,color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${!isRegister ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+                className={`rounded-lg px-3 py-2.5 text-xs font-bold transition-[background-color,color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${!isRegister ? "bg-white text-[#10131c] shadow-sm" : "text-white/50 hover:text-white"}`}
               >
                 Entrar
               </button>
@@ -430,7 +423,7 @@ export function AuthScreen() {
             {isRegister ? (
               <form onSubmit={handleRegister} className="mt-5 space-y-4" noValidate>
                 <div className="space-y-1.5">
-                  <Label htmlFor="reg-name" className="text-xs font-semibold text-foreground">
+                  <Label htmlFor="reg-name" className="text-xs font-semibold text-white/80">
                     Nome completo
                   </Label>
                   <div className="relative">
@@ -446,13 +439,13 @@ export function AuthScreen() {
                       value={fullName}
                       onChange={(event) => setFullName(event.target.value)}
                       required
-                      className="h-11 rounded-xl bg-background pl-9 text-xs"
+                      className="h-11 rounded-xl border-white/10 bg-white/[0.06] pl-9 text-xs text-white placeholder:text-white/30 focus-visible:ring-cyan-300/50"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="reg-email" className="text-xs font-semibold text-foreground">
+                  <Label htmlFor="reg-email" className="text-xs font-semibold text-white/80">
                     E-mail profissional
                   </Label>
                   <div className="relative">
@@ -469,18 +462,18 @@ export function AuthScreen() {
                       value={email}
                       onChange={(event) => setEmail(event.target.value)}
                       required
-                      className="h-11 rounded-xl bg-background pl-9 text-xs"
+                      className="h-11 rounded-xl border-white/10 bg-white/[0.06] pl-9 text-xs text-white placeholder:text-white/30 focus-visible:ring-cyan-300/50"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <Label htmlFor="reg-pass" className="text-xs font-semibold text-foreground">
+                    <Label htmlFor="reg-pass" className="text-xs font-semibold text-white/80">
                       Senha
                     </Label>
                     {passwordStrength.label && (
-                      <span className="text-[10px] font-semibold text-muted-foreground">
+                      <span className="text-[10px] font-semibold text-white/45">
                         {passwordStrength.label}
                       </span>
                     )}
@@ -498,12 +491,12 @@ export function AuthScreen() {
                       value={password}
                       onChange={(event) => setPassword(event.target.value)}
                       required
-                      className="h-11 rounded-xl bg-background pl-9 pr-10 text-xs"
+                      className="h-11 rounded-xl border-white/10 bg-white/[0.06] pl-9 pr-10 text-xs text-white placeholder:text-white/30 focus-visible:ring-cyan-300/50"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword((visible) => !visible)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-white/45 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
                     >
                       {showPassword ? (
@@ -513,19 +506,19 @@ export function AuthScreen() {
                       )}
                     </button>
                   </div>
-                  <div className="h-1 overflow-hidden rounded-full bg-secondary">
+                  <div className="h-1 overflow-hidden rounded-full bg-white/10">
                     <div
                       className={`h-full rounded-full transition-[width,background-color] duration-300 ${passwordStrength.color}`}
                       style={{ width: passwordStrength.width }}
                     />
                   </div>
-                  <p className="text-[10px] text-muted-foreground">
+                  <p className="text-[10px] text-white/40">
                     Combine letras maiúsculas, números e símbolos.
                   </p>
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="reg-confirm" className="text-xs font-semibold text-foreground">
+                  <Label htmlFor="reg-confirm" className="text-xs font-semibold text-white/80">
                     Confirmar senha
                   </Label>
                   <div className="relative">
@@ -541,7 +534,7 @@ export function AuthScreen() {
                       value={confirmPassword}
                       onChange={(event) => setConfirmPassword(event.target.value)}
                       required
-                      className="h-11 rounded-xl bg-background pl-9 text-xs"
+                      className="h-11 rounded-xl border-white/10 bg-white/[0.06] pl-9 text-xs text-white placeholder:text-white/30 focus-visible:ring-cyan-300/50"
                     />
                   </div>
                 </div>
@@ -549,7 +542,7 @@ export function AuthScreen() {
                 <Button
                   type="submit"
                   disabled={loading}
-                  className="mt-2 h-11 w-full rounded-xl bg-ink text-xs font-bold text-ink-foreground shadow-md hover:opacity-90"
+                  className="mt-2 h-11 w-full rounded-xl bg-white text-xs font-bold text-[#10131c] shadow-md shadow-black/20 hover:bg-white/90"
                 >
                   {loading ? (
                     <>
@@ -566,7 +559,7 @@ export function AuthScreen() {
             ) : (
               <form onSubmit={handleLogin} className="mt-5 space-y-4" noValidate>
                 <div className="space-y-1.5">
-                  <Label htmlFor="login-email" className="text-xs font-semibold text-foreground">
+                  <Label htmlFor="login-email" className="text-xs font-semibold text-white/80">
                     E-mail
                   </Label>
                   <div className="relative">
@@ -583,12 +576,12 @@ export function AuthScreen() {
                       value={email}
                       onChange={(event) => setEmail(event.target.value)}
                       required
-                      className="h-11 rounded-xl bg-background pl-9 text-xs"
+                      className="h-11 rounded-xl border-white/10 bg-white/[0.06] pl-9 text-xs text-white placeholder:text-white/30 focus-visible:ring-cyan-300/50"
                     />
                   </div>
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="login-pass" className="text-xs font-semibold text-foreground">
+                  <Label htmlFor="login-pass" className="text-xs font-semibold text-white/80">
                     Senha
                   </Label>
                   <div className="relative">
@@ -604,12 +597,12 @@ export function AuthScreen() {
                       value={password}
                       onChange={(event) => setPassword(event.target.value)}
                       required
-                      className="h-11 rounded-xl bg-background pl-9 pr-10 text-xs"
+                      className="h-11 rounded-xl border-white/10 bg-white/[0.06] pl-9 pr-10 text-xs text-white placeholder:text-white/30 focus-visible:ring-cyan-300/50"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword((visible) => !visible)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-white/45 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
                     >
                       {showPassword ? (
@@ -620,14 +613,14 @@ export function AuthScreen() {
                     </button>
                   </div>
                 </div>
-                <div className="flex items-center gap-2 rounded-xl border border-border bg-surface-muted/50 p-3 text-[11px] text-muted-foreground">
+                <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] p-3 text-[11px] text-white/55">
                   <ShieldCheck className="size-4 shrink-0 text-accent" aria-hidden="true" />
                   <span>Depois da senha, o código do Google Authenticator será obrigatório.</span>
                 </div>
                 <Button
                   type="submit"
                   disabled={loading}
-                  className="mt-2 h-11 w-full rounded-xl bg-ink text-xs font-bold text-ink-foreground shadow-md hover:opacity-90"
+                  className="mt-2 h-11 w-full rounded-xl bg-white text-xs font-bold text-[#10131c] shadow-md shadow-black/20 hover:bg-white/90"
                 >
                   {loading ? (
                     <>
@@ -644,7 +637,7 @@ export function AuthScreen() {
             )}
           </div>
 
-          <div className="mt-6 flex items-start gap-2.5 text-[11px] leading-5 text-muted-foreground">
+          <div className="mt-6 flex items-start gap-2.5 text-[11px] leading-5 text-white/45">
             <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-success" aria-hidden="true" />
             <p>
               Seus dados ficam isolados por conta. O painel só abre depois da autenticação em duas

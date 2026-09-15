@@ -61,6 +61,7 @@ interface StoreValue {
   data: AppData;
   isLoaded: boolean;
   addClient: (c: Omit<Client, "id" | "createdAt">) => void;
+  addClients: (clients: Array<Omit<Client, "id" | "createdAt">>) => number;
   updateClient: (id: string, patch: Partial<Client>) => void;
   deleteClient: (id: string) => void;
   addProspect: (prospect: Omit<Prospect, "id" | "createdAt" | "updatedAt">) => string;
@@ -228,6 +229,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             clients: [{ ...c, id: uid(), createdAt: new Date().toISOString() }, ...d.clients],
           }),
         ),
+      addClients: (clients) => {
+        if (clients.length === 0) return 0;
+        const now = new Date().toISOString();
+        const imported = clients.map((client) => ({ ...client, id: uid(), createdAt: now }));
+        setData((d) =>
+          log({
+            actor: "Você",
+            action: "importou clientes",
+            target: `${imported.length} registros`,
+            kind: "client",
+          })({
+            ...d,
+            clients: [...imported, ...d.clients],
+          }),
+        );
+        return imported.length;
+      },
       updateClient: (id, patch) =>
         setData((d) => ({
           ...d,

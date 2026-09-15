@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type DragEvent, type FormEvent } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowUpRight,
   BriefcaseBusiness,
@@ -238,7 +238,7 @@ function PlaceDetailsDialog({
               </div>
               <div className="min-w-0">
                 <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-accent">
-                  Google Maps · Detalhes ao vivo
+                  Google Maps
                 </p>
                 <DialogTitle className="mt-1 truncate text-xl font-black tracking-tight">
                   {place.name}
@@ -380,9 +380,8 @@ function PlaceDetailsDialog({
             </div>
           </div>
         </div>
-        <div className="flex items-start gap-2 border-t border-border px-6 py-3.5 text-[10px] leading-4 text-muted-foreground sm:px-7">
-          <MapPin className="mt-0.5 size-3 shrink-0" />
-          Informações fornecidas pelo Google Maps. Verifique os dados antes de entrar em contato.
+        <div className="flex items-center gap-2 border-t border-border px-6 py-3.5 text-[10px] text-muted-foreground sm:px-7">
+          <MapPin className="size-3 shrink-0" /> Google Maps
         </div>
       </DialogContent>
     </Dialog>
@@ -789,11 +788,6 @@ function SearchPanel({
               <span>{error}</span>
             </div>
           ) : null}
-          <p className="relative mt-4 text-[10px] leading-4 text-muted-foreground">
-            Resultados fornecidos pelo Google Maps. A busca exige a chave server-side{" "}
-            <code className="rounded bg-background/70 px-1">GOOGLE_PLACES_API_KEY</code> e uma
-            sessão autenticada.
-          </p>
         </div>
       </div>
       {results.length > 0 ? (
@@ -1160,8 +1154,17 @@ function ProspectingPage() {
             próximo contato.
           </p>
         </div>
-        <div className="flex items-center gap-2 rounded-full border border-border bg-card px-3 py-2 text-[10px] font-semibold text-muted-foreground">
-          <span className="size-1.5 rounded-full bg-success" /> {data.prospects.length} no pipeline
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="flex items-center gap-2 rounded-full border border-border bg-card px-3 py-2 text-[10px] font-semibold text-muted-foreground">
+            <span className="size-1.5 rounded-full bg-success" /> {data.prospects.length} no
+            pipeline
+          </span>
+          <Link
+            to="/clients"
+            className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3 py-2 text-[10px] font-bold text-ink-foreground transition-opacity hover:opacity-90"
+          >
+            Ver clientes <ArrowUpRight className="size-3.5" />
+          </Link>
         </div>
       </div>
       <div className="flex gap-1 overflow-x-auto rounded-2xl border border-border bg-surface-muted/40 p-1.5 sm:w-fit">
@@ -1242,14 +1245,6 @@ function ProspectingPage() {
           }}
         />
       ) : null}
-      <div className="flex flex-wrap items-start gap-2 rounded-2xl border border-border bg-surface-muted/30 px-4 py-3 text-[10px] leading-4 text-muted-foreground">
-        <CircleAlert className="mt-0.5 size-3.5 shrink-0 text-accent" />
-        <span>
-          Use os dados do Google Maps como apoio à pesquisa e confirme as informações antes do
-          contato. O Nexus guarda o ID do local, seu estágio, notas e etiquetas; os detalhes do
-          Google são atualizados sob demanda.
-        </span>
-      </div>
       <PlaceDetailsDialog
         place={selectedPlace}
         open={Boolean(selectedPlace)}

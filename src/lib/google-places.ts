@@ -212,7 +212,7 @@ export const getGooglePlaceDetails = createServerFn({ method: "POST" })
 export function placesErrorMessage(error: unknown): string {
   const code = error instanceof Error ? error.message : "";
   if (code === "google_places_not_configured") {
-    return "A busca no Google Maps ainda não está configurada. Adicione GOOGLE_PLACES_API_KEY no ambiente do servidor.";
+    return "A busca não está disponível agora. Tente novamente mais tarde.";
   }
   if (code === "unauthorized" || code === "supabase_not_configured") {
     return "Sua sessão não pôde ser validada. Entre novamente para pesquisar estabelecimentos.";
