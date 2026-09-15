@@ -365,8 +365,12 @@ export function AuthScreen() {
       <AuthBenefits />
       <main className="relative flex w-full flex-1 items-center justify-center overflow-hidden bg-[#050608] px-4 py-8 sm:px-8 lg:max-w-2xl xl:max-w-3xl">
         <div className="pointer-events-none absolute -bottom-40 -right-40 size-96 rounded-full bg-cyan-400/10 blur-[130px]" />
-        <div className="w-full max-w-xl rounded-[2.75rem] border border-white/10 bg-[radial-gradient(circle_at_50%_0%,rgba(56,189,248,0.11),transparent_38%),rgba(15,17,23,0.9)] px-5 py-6 shadow-[0_24px_100px_rgba(0,0,0,0.45)] backdrop-blur-xl sm:px-10 sm:py-10">
-          <div className="mb-8 flex items-center gap-3 lg:hidden">
+        <div className="relative w-full max-w-xl overflow-hidden rounded-[2.75rem] border border-white/10 bg-[radial-gradient(circle_at_50%_0%,rgba(56,189,248,0.11),transparent_38%),rgba(15,17,23,0.9)] px-5 py-6 shadow-[0_24px_100px_rgba(0,0,0,0.45)] backdrop-blur-xl sm:px-10 sm:py-10">
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-44 overflow-hidden">
+            <div className="absolute -left-[18%] -top-36 h-[25rem] w-[136%] rounded-[50%] bg-[radial-gradient(circle_at_50%_65%,rgba(56,189,248,0.35),rgba(79,70,229,0.52)_36%,rgba(15,17,23,0)_69%)]" />
+            <div className="absolute inset-x-12 bottom-0 h-px bg-gradient-to-r from-transparent via-cyan-200/25 to-transparent" />
+          </div>
+          <div className="relative z-10 mb-8 flex items-center gap-3 lg:hidden">
             <span className="flex size-10 items-center justify-center rounded-xl bg-white text-sm font-black text-[#10131c]">
               N
             </span>
@@ -376,7 +380,7 @@ export function AuthScreen() {
             </div>
           </div>
 
-          <div className="mb-8">
+          <div className="relative z-10 mb-8">
             <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-accent">
               Acesso privado
             </p>
@@ -390,7 +394,7 @@ export function AuthScreen() {
             </p>
           </div>
 
-          <div className="rounded-[2rem] border border-white/10 bg-black/25 p-5 shadow-inner shadow-black/20 sm:p-7">
+          <div className="relative z-10 rounded-[2rem] border border-white/10 bg-black/35 p-5 shadow-inner shadow-black/20 sm:p-7">
             <div
               role="tablist"
               aria-label="Tipo de acesso"
@@ -637,7 +641,7 @@ export function AuthScreen() {
             )}
           </div>
 
-          <div className="mt-6 flex items-start gap-2.5 text-[11px] leading-5 text-white/45">
+          <div className="relative z-10 mt-6 flex items-start gap-2.5 text-[11px] leading-5 text-white/45">
             <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-success" aria-hidden="true" />
             <p>
               Seus dados ficam isolados por conta. O painel só abre depois da autenticação em duas
