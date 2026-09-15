@@ -12,14 +12,23 @@ export function SplineScene({ scene, className }: SplineSceneProps) {
 
   useEffect(() => {
     let disposed = false;
-    let app: { load: (url: string) => Promise<unknown>; dispose?: () => void } | undefined;
+    let app:
+      | {
+          load: (url: string) => Promise<unknown>;
+          setBackgroundColor?: (color: string) => void;
+          dispose?: () => void;
+        }
+      | undefined;
     setStatus("loading");
 
     void import("@splinetool/runtime")
       .then(({ Application }) => {
         if (disposed || !canvasRef.current) return null;
         app = new Application(canvasRef.current);
-        return app.load(scene);
+        return app.load(scene).then(() => {
+          // Match the host panel so the scene blends into the full visual area.
+          app?.setBackgroundColor?.("#050608");
+        });
       })
       .then(() => {
         if (!disposed) setStatus("ready");

@@ -3,7 +3,6 @@ import {
   AlertCircle,
   ArrowRight,
   Check,
-  CheckCircle2,
   Copy,
   Eye,
   EyeOff,
@@ -12,7 +11,6 @@ import {
   Loader2,
   Mail,
   QrCode,
-  ShieldCheck,
   Smartphone,
   User,
 } from "lucide-react";
@@ -56,67 +54,29 @@ function AuthError({ message }: { message: string | null }) {
   );
 }
 
-function AuthBenefits({ isRegister }: { isRegister: boolean }) {
+function AuthBenefits() {
   const [splineEnabled, setSplineEnabled] = useState(false);
 
   useEffect(() => {
-    if (!isRegister) {
-      setSplineEnabled(false);
-      return;
-    }
-
     const mediaQuery = window.matchMedia("(min-width: 1024px)");
     const update = () => setSplineEnabled(mediaQuery.matches);
     update();
     mediaQuery.addEventListener("change", update);
     return () => mediaQuery.removeEventListener("change", update);
-  }, [isRegister]);
+  }, []);
 
   return (
-    <aside className="relative hidden min-h-[calc(100vh-1.5rem)] flex-[0.9] overflow-hidden border-r border-white/10 bg-[#090b12] p-8 text-white lg:flex lg:flex-col lg:justify-between xl:p-14">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_72%_24%,rgba(99,102,241,0.2),transparent_26%),radial-gradient(circle_at_32%_78%,rgba(14,165,233,0.12),transparent_30%)]" />
-      <div className="relative z-10">
-        <div className="flex items-center gap-3">
-          <span className="flex size-11 items-center justify-center rounded-2xl bg-white text-base font-black text-[#10131c] shadow-lift">
-            N
-          </span>
-          <div>
-            <p className="text-sm font-bold tracking-tight text-white">Nexus</p>
-            <p className="text-[11px] text-white/50">Seu espaço de trabalho</p>
-          </div>
+    <aside className="relative hidden min-h-[calc(100vh-1.5rem)] flex-[0.9] overflow-hidden border-r border-white/10 bg-[#050608] p-8 text-white lg:flex lg:flex-col lg:justify-between xl:p-14">
+      {splineEnabled ? (
+        <div className="pointer-events-none absolute inset-0 z-0" aria-hidden="true">
+          <SplineScene scene={AUTH_SCENE} className="h-full w-full" />
         </div>
+      ) : null}
 
-        <div className="relative mt-12 flex min-h-[30rem] items-center justify-center overflow-hidden bg-gradient-to-br from-indigo-500 via-[#6670dc] to-cyan-400 px-10 text-center xl:mt-16">
-          {splineEnabled ? (
-            <div className="pointer-events-none absolute inset-0 opacity-80" aria-hidden="true">
-              <SplineScene scene={AUTH_SCENE} className="h-full w-full" />
-            </div>
-          ) : null}
-          <div className="absolute -bottom-[17rem] -left-[18%] h-[31rem] w-[136%] rounded-[50%] bg-[#090b12]" />
-          <div className="absolute -right-20 top-10 size-48 rounded-full border border-white/20 bg-white/10 blur-[1px]" />
-          <div className="absolute -left-16 top-24 size-28 rounded-full border border-white/15 bg-white/10" />
-          <div className="relative z-10 -mt-28 max-w-sm">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white/70">
-              {isRegister ? "Já possui uma conta?" : "Novo por aqui?"}
-            </p>
-            <h2 className="mt-3 text-3xl font-black tracking-tight text-white xl:text-4xl">
-              {isRegister ? "Bem-vindo de volta" : "Comece sua jornada"}
-            </h2>
-            <p className="mt-4 text-xs leading-5 text-white/75">
-              {isRegister
-                ? "Entre no seu espaço de trabalho e continue de onde parou."
-                : "Crie seu espaço de trabalho e organize tudo em um só lugar."}
-            </p>
-            <p className="mt-6 text-[11px] font-semibold text-white/75">
-              Use a opção de acesso no formulário ao lado.
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div className="relative z-10 flex items-center justify-between border-t border-white/10 pt-5 text-[11px] text-white/45">
-        <span>Feito para profissionais independentes</span>
-        <ShieldCheck className="size-4 text-cyan-200/70" aria-hidden="true" />
+      <div className="relative z-10 flex items-center">
+        <span className="flex size-9 items-center justify-center rounded-xl bg-white text-sm font-black text-[#10131c] shadow-lift">
+          N
+        </span>
       </div>
     </aside>
   );
@@ -389,7 +349,7 @@ export function AuthScreen() {
   return (
     <div className="flex min-h-screen w-full items-center justify-center bg-[#050608] p-3 text-white selection:bg-accent/20 sm:p-6">
       <div className="flex min-h-[calc(100vh-1.5rem)] w-full max-w-[1440px] overflow-hidden rounded-[3rem] border border-white/10 bg-[#090b12] shadow-[0_24px_100px_rgba(0,0,0,0.5)] sm:min-h-[calc(100vh-3rem)]">
-        <AuthBenefits isRegister={isRegister} />
+        <AuthBenefits />
         <main className="relative flex min-h-[calc(100vh-1.5rem)] w-full flex-1 items-center justify-center overflow-hidden bg-[#050608] px-4 py-8 sm:min-h-[calc(100vh-3rem)] sm:px-8 lg:flex-[1.1]">
           <div className="pointer-events-none absolute -bottom-40 -right-40 size-96 rounded-full bg-cyan-400/10 blur-[130px]" />
           <div className="relative w-full max-w-xl overflow-hidden px-5 py-6 sm:px-10 sm:py-10">
@@ -644,10 +604,6 @@ export function AuthScreen() {
                       </button>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] p-3 text-[11px] text-white/55">
-                    <ShieldCheck className="size-4 shrink-0 text-accent" aria-hidden="true" />
-                    <span>Depois da senha, o código do Google Authenticator será obrigatório.</span>
-                  </div>
                   <Button
                     type="submit"
                     disabled={loading}
@@ -666,14 +622,6 @@ export function AuthScreen() {
                   </Button>
                 </form>
               )}
-            </div>
-
-            <div className="relative z-10 mt-6 flex items-start gap-2.5 text-[11px] leading-5 text-white/45">
-              <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-success" aria-hidden="true" />
-              <p>
-                Seus dados ficam isolados por conta. O painel só abre depois da autenticação em duas
-                etapas.
-              </p>
             </div>
           </div>
         </main>
