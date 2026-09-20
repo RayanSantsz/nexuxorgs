@@ -19,6 +19,7 @@ export interface GooglePlaceResult {
 
 interface GooglePlacesResponse {
   places?: GooglePlace[];
+  nextPageToken?: string;
 }
 
 interface GooglePlace {
@@ -42,6 +43,7 @@ interface SupabaseUserResponse {
 }
 
 const SEARCH_FIELDS = [
+  "nextPageToken",
   "places.id",
   "places.displayName",
   "places.formattedAddress",
@@ -56,12 +58,19 @@ const SEARCH_FIELDS = [
   "places.location",
   "places.regularOpeningHours",
 ].join(",");
-const DETAILS_FIELDS = SEARCH_FIELDS.replaceAll("places.", "");
+const DETAILS_FIELDS = SEARCH_FIELDS.split(",")
+  .filter((field) => field.startsWith("places."))
+  .map((field) => field.replace("places.", ""))
+  .join(",");
+const LOCATION_FIELDS = "places.location,places.displayName,places.formattedAddress";
 
 const placeInput = z.object({
   accessToken: z.string().min(20).max(4096),
   query: z.string().trim().min(2).max(180),
-  pageSize: z.number().int().min(1).max(20).default(12),
+  location: z.string().trim().max(180).optional(),
+  pageSize: z.number().int().min(1).max(20).default(20),
+  pageToken: z.string().trim().max(2048).optional(),
+  radiusMeters: z.number().int().min(100).max(50_000).default(5_000),
 });
 
 const detailsInput = z.object({
@@ -87,6 +96,39 @@ async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T
   } finally {
     if (timeout) clearTimeout(timeout);
   }
+}
+
+async function waitForNextPage(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 2_000));
+}
+
+async function geocodeLocation(
+  location: string,
+  apiKey: string,
+): Promise<{ latitude: number; longitude: number }> {
+  const url = new URL("https://maps.googleapis.com/maps/api/geocode/json");
+  url.searchParams.set("address", location);
+  url.searchParams.set("language", "pt-BR");
+  url.searchParams.set("key", apiKey);
+
+  const response = await withTimeout(fetch(url), 8_000);
+  if (!response.ok) throw new Error("location_lookup_failed");
+  const payload = (await response.json()) as {
+    status?: string;
+    error_message?: string;
+    results?: Array<{
+      geometry?: { location?: { lat?: number; lng?: number } };
+    }>;
+  };
+  if (payload.status === "REQUEST_DENIED") throw new Error("location_service_not_enabled");
+  if (payload.status && payload.status !== "OK" && payload.status !== "ZERO_RESULTS") {
+    throw new Error("location_lookup_failed");
+  }
+  const point = payload.results?.[0]?.geometry?.location;
+  if (typeof point?.lat !== "number" || typeof point.lng !== "number") {
+    throw new Error("location_not_found");
+  }
+  return { latitude: point.lat, longitude: point.lng };
 }
 
 async function assertAuthenticated(accessToken: string): Promise<string> {
@@ -170,6 +212,52 @@ async function fetchGoogle<T>(
   return (await response.json()) as T;
 }
 
+async function findLocationWithPlaces(
+  location: string,
+  apiKey: string,
+): Promise<{ latitude: number; longitude: number } | null> {
+  const payload = await fetchGoogle<GooglePlacesResponse>(
+    "https://places.googleapis.com/v1/places:searchText",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        textQuery: location,
+        pageSize: 1,
+        languageCode: "pt-BR",
+      }),
+    },
+    apiKey,
+    LOCATION_FIELDS,
+  );
+  const point = payload.places?.[0]?.location;
+  if (typeof point?.latitude !== "number" || typeof point.longitude !== "number") return null;
+  return { latitude: point.latitude, longitude: point.longitude };
+}
+
+async function resolveLocation(
+  location: string,
+  apiKey: string,
+): Promise<{ latitude: number; longitude: number } | null> {
+  try {
+    return await geocodeLocation(location, apiKey);
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "";
+    if (
+      !["location_not_found", "location_lookup_failed", "location_service_not_enabled"].includes(
+        code,
+      )
+    ) {
+      throw error;
+    }
+    try {
+      return await findLocationWithPlaces(location, apiKey);
+    } catch {
+      return null;
+    }
+  }
+}
+
 export const searchGooglePlaces = createServerFn({ method: "POST" })
   .validator(placeInput)
   .handler(async ({ data }) => {
@@ -178,15 +266,26 @@ export const searchGooglePlaces = createServerFn({ method: "POST" })
     const apiKey = serverEnv("GOOGLE_PLACES_API_KEY");
     if (!apiKey) throw new Error("google_places_not_configured");
 
+    if (data.pageToken) await waitForNextPage();
+
+    const resolvedLocation = data.location ? await resolveLocation(data.location, apiKey) : null;
+    const locationBias = resolvedLocation
+      ? { circle: { center: resolvedLocation, radius: data.radiusMeters } }
+      : undefined;
+    const textQuery =
+      data.location && !resolvedLocation ? `${data.query} em ${data.location}` : data.query;
+
     const payload = await fetchGoogle<GooglePlacesResponse>(
       "https://places.googleapis.com/v1/places:searchText",
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          textQuery: data.query,
+          textQuery,
           pageSize: data.pageSize,
           languageCode: "pt-BR",
+          ...(data.pageToken ? { pageToken: data.pageToken } : {}),
+          ...(locationBias ? { locationBias } : {}),
         }),
       },
       apiKey,
@@ -197,6 +296,8 @@ export const searchGooglePlaces = createServerFn({ method: "POST" })
       places: (payload.places || [])
         .map(mapPlace)
         .filter((place): place is GooglePlaceResult => Boolean(place)),
+      nextPageToken: payload.nextPageToken || null,
+      locationMatched: Boolean(resolvedLocation),
     };
   });
 
@@ -230,6 +331,9 @@ export function placesErrorMessage(error: unknown): string {
   }
   if (code === "request_timeout" || code === "places_request_failed") {
     return "O Google Maps demorou para responder. Revise a conexão e tente novamente.";
+  }
+  if (code === "location_not_found" || code === "location_lookup_failed") {
+    return "Não foi possível localizar esse endereço. Revise a cidade, bairro ou endereço informado.";
   }
   return "Não foi possível buscar estabelecimentos agora. Tente novamente.";
 }

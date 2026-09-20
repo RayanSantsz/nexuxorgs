@@ -12,7 +12,6 @@ import {
   WifiOff,
 } from "lucide-react";
 import { toast } from "sonner";
-import { GoogleCalendarDialog } from "@/components/google-calendar-dialog";
 import { PWAInstallDialog } from "@/components/pwa-install-dialog";
 import { Button } from "@/components/ui/button";
 import { usePWA } from "@/lib/pwa-context";
@@ -30,13 +29,12 @@ function SettingsPage() {
   const { revenue, activeProjects } = useMetrics();
   const { userDisplayName, userEmail, userInitials, userAvatarUrl, signOut } = useAuth();
   const { isInstalled, isOnline } = usePWA();
-  const { isConnected, connectedEmail, disconnect, hasConfiguredClientId } = useGoogleCalendar();
+  const { isConnected, connectedEmail, disconnect } = useGoogleCalendar();
   const [installDialogOpen, setInstallDialogOpen] = useState(false);
-  const [calendarDialogOpen, setCalendarDialogOpen] = useState(false);
 
   const handleRefreshCache = async () => {
     if (!("caches" in window)) {
-      window.location.reload();
+      globalThis.location.reload();
       return;
     }
     try {
@@ -57,7 +55,7 @@ function SettingsPage() {
           Configurações
         </h1>
         <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
-          Gerencie sua conta e as integrações do sistema.
+          Gerencie sua conta e preferências do sistema.
         </p>
       </div>
 
@@ -119,64 +117,27 @@ function SettingsPage() {
         </div>
       </section>
 
-      <section className="surface-card space-y-4 p-5 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <CalendarIcon className="size-4 text-accent" />
-            <div>
-              <h2 className="text-base font-semibold tracking-tight text-foreground">
-                Google Calendar
-              </h2>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Conecte sua agenda para acompanhar compromissos do Nexus.
+      {isConnected ? (
+        <section className="surface-card flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <CalendarIcon className="size-4 shrink-0 text-success" />
+            <div className="min-w-0">
+              <h2 className="text-sm font-semibold text-foreground">Agenda Google conectada</h2>
+              <p className="mt-1 truncate text-xs text-muted-foreground">
+                {connectedEmail || "A sincronização de eventos está ativa."}
               </p>
             </div>
           </div>
-          <span
-            className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${
-              isConnected
-                ? "bg-success-soft text-success"
-                : "bg-surface-muted text-muted-foreground"
-            }`}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={disconnect}
+            className="rounded-xl border-danger/30 text-xs text-danger hover:bg-danger-soft"
           >
-            {isConnected ? "Conectado" : "Desconectado"}
-          </span>
-        </div>
-        <div className="flex flex-col gap-3 rounded-xl border border-border bg-surface-muted/30 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <p className="text-xs font-semibold text-foreground">
-              {isConnected ? "Agenda vinculada" : "Nenhuma agenda vinculada"}
-            </p>
-            <p className="mt-1 truncate text-[11px] text-muted-foreground">
-              {isConnected
-                ? connectedEmail || "Sua conta do Google está conectada."
-                : hasConfiguredClientId
-                  ? "Pronta para conectar."
-                  : "Configure sua conta para começar."}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {isConnected ? (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={disconnect}
-                className="rounded-xl border-danger/30 text-xs text-danger hover:bg-danger-soft"
-              >
-                Desconectar
-              </Button>
-            ) : null}
-            <Button
-              type="button"
-              onClick={() => setCalendarDialogOpen(true)}
-              className="rounded-xl bg-ink text-xs text-ink-foreground hover:opacity-90"
-            >
-              <CalendarIcon className="mr-1.5 size-3.5" />
-              {isConnected ? "Gerenciar" : "Conectar agenda"}
-            </Button>
-          </div>
-        </div>
-      </section>
+            Desconectar
+          </Button>
+        </section>
+      ) : null}
 
       <section className="surface-card space-y-4 p-5 sm:p-6">
         <div className="flex items-center gap-2">
@@ -223,7 +184,6 @@ function SettingsPage() {
       </section>
 
       <PWAInstallDialog open={installDialogOpen} onOpenChange={setInstallDialogOpen} />
-      <GoogleCalendarDialog open={calendarDialogOpen} onOpenChange={setCalendarDialogOpen} />
     </div>
   );
 }

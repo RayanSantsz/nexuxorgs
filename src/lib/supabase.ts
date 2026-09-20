@@ -60,12 +60,12 @@ export const supabaseUrl: string =
 export const supabaseAnonKey: string =
   sanitizeSupabaseKey(
     typeof import.meta !== "undefined" && import.meta.env
-      ? import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+      ? import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"]
       : undefined,
   ) ||
   sanitizeSupabaseKey(
     typeof import.meta !== "undefined" && import.meta.env
-      ? import.meta.env.VITE_SUPABASE_ANON_KEY
+      ? import.meta.env["VITE_SUPABASE_ANON_KEY"]
       : undefined,
   ) ||
   sanitizeSupabaseKey(

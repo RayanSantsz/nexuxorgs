@@ -234,18 +234,18 @@
   }
 }
 
-/* Mantém o acesso inteiro visível em alturas menores sem reduzir a legibilidade. */
+/* Mantém o acesso inteiro visível em desktops baixos sem criar um scroll interno. */
 .auth-form-content {
   transform-origin: center;
 }
 
-@media (max-height: 820px) {
+@media (min-width: 1024px) and (max-height: 920px) {
   .auth-form-content {
-    transform: scale(0.9);
+    transform: scale(0.92);
   }
 }
 
-@media (max-height: 700px) {
+@media (min-width: 1024px) and (max-height: 760px) {
   .auth-form-content {
     transform: scale(0.82);
   }

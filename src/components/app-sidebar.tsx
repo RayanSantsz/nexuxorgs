@@ -82,9 +82,13 @@ export function AppSidebar({ onNavigate }: { onNavigate?: () => void }) {
       <div
         className={cn("flex h-[68px] items-center gap-2 px-4", !expanded && "justify-center px-0")}
       >
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-ink text-[13px] font-bold text-ink-foreground">
-          N
-        </span>
+        <img
+          src="/icons/brand-mark-white.png"
+          alt="Nexus"
+          className="size-10 shrink-0 object-contain"
+          width="40"
+          height="40"
+        />
         {expanded ? (
           <div className="min-w-0">
             <p className="truncate text-[14px] font-semibold tracking-tight">Nexus</p>

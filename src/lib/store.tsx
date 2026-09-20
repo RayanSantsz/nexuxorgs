@@ -57,18 +57,18 @@ function normalizeServiceCatalog(value: unknown): ServicePrice[] {
     .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object"))
     .map((item, index) => ({
       id:
-        typeof item.id === "string" && item.id.trim().length <= 120
-          ? item.id.trim()
+        typeof item["id"] === "string" && item["id"].trim().length <= 120
+          ? item["id"].trim()
           : `service-${index}`,
       name:
-        typeof item.name === "string" && item.name.trim()
-          ? item.name.trim().slice(0, 120)
+        typeof item["name"] === "string" && item["name"].trim()
+          ? item["name"].trim().slice(0, 120)
           : `Serviço ${index + 1}`,
       defaultPrice:
-        typeof item.defaultPrice === "number" && Number.isFinite(item.defaultPrice)
-          ? Math.min(Math.max(0, item.defaultPrice), 1_000_000_000)
+        typeof item["defaultPrice"] === "number" && Number.isFinite(item["defaultPrice"])
+          ? Math.min(Math.max(0, item["defaultPrice"]), 1_000_000_000)
           : 0,
-      unit: normalizeBudgetUnit(item.unit),
+      unit: normalizeBudgetUnit(item["unit"]),
     }));
 }
 
@@ -80,26 +80,29 @@ function normalizedNumber(value: unknown, fallback: number, max = 1_000_000_000)
 function normalizeBudgetPricingRules(value: unknown): BudgetPricingRules {
   const source = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
   const sourceRates =
-    source.hourlyRates && typeof source.hourlyRates === "object"
-      ? (source.hourlyRates as Record<string, unknown>)
+    source["hourlyRates"] && typeof source["hourlyRates"] === "object"
+      ? (source["hourlyRates"] as Record<string, unknown>)
       : {};
   return {
     hourlyRates: {
       frontend: normalizedNumber(
-        sourceRates.frontend,
+        sourceRates["frontend"],
         DEFAULT_BUDGET_PRICING_RULES.hourlyRates.frontend,
       ),
       backend: normalizedNumber(
-        sourceRates.backend,
+        sourceRates["backend"],
         DEFAULT_BUDGET_PRICING_RULES.hourlyRates.backend,
       ),
       automation: normalizedNumber(
-        sourceRates.automation,
+        sourceRates["automation"],
         DEFAULT_BUDGET_PRICING_RULES.hourlyRates.automation,
       ),
-      design: normalizedNumber(sourceRates.design, DEFAULT_BUDGET_PRICING_RULES.hourlyRates.design),
+      design: normalizedNumber(
+        sourceRates["design"],
+        DEFAULT_BUDGET_PRICING_RULES.hourlyRates.design,
+      ),
       strategy: normalizedNumber(
-        sourceRates.strategy,
+        sourceRates["strategy"],
         DEFAULT_BUDGET_PRICING_RULES.hourlyRates.strategy,
       ),
     },

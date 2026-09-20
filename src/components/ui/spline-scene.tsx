@@ -96,11 +96,9 @@ export function SplineScene({ scene, className }: SplineSceneProps) {
           return;
         }
 
-        return app
-          .load(scene, undefined, { mode: "same-origin", credentials: "same-origin" })
-          .then(() => {
-            app?.setBackgroundColor?.("#050608");
-          });
+        return app.load(scene).then(() => {
+          app?.setBackgroundColor?.("#050608");
+        });
       })
       .then(() => {
         if (!disposed) setStatus("ready");

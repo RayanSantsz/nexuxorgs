@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   CalendarPlus,
@@ -9,7 +9,6 @@ import {
   Menu,
   Plus,
   Receipt,
-  Search,
   UserPlus,
   AlertTriangle,
   X,
@@ -37,22 +36,16 @@ import { Button } from "@/components/ui/button";
 const PERIODS = ["Hoje", "7 dias", "Este mês", "Este ano"];
 
 export function TopBar() {
-  const { setSearchOpen, openCreate, setMobileNavOpen, period, setPeriod, openTask } = useUI();
+  const { openCreate, setMobileNavOpen, period, setPeriod } = useUI();
   const { userDisplayName, userEmail, userInitials, userAvatarUrl, signOut } = useAuth();
   const { data, toggleTaskDone } = useStore();
   const { canInstall, isInstalled, isOnline } = usePWA();
   const [installDialogOpen, setInstallDialogOpen] = useState(false);
 
-  // Detect OS for shortcut hint
-  const isMac = useMemo(() => {
-    if (typeof window === "undefined") return false;
-    return navigator.platform?.toUpperCase().indexOf("MAC") >= 0;
-  }, []);
-
   return (
-    <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b border-border bg-background/80 px-4 backdrop-blur-md transition-colors sm:px-6">
-      {/* Left: Mobile menu toggle & Quick contextual title */}
-      <div className="flex items-center gap-3">
+    <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-center border-b border-border bg-background/80 px-4 backdrop-blur-md transition-colors sm:px-6">
+      {/* Mobile menu remains anchored to the edge while the workspace actions stay centered. */}
+      <div className="absolute left-4 flex items-center gap-3 sm:left-6">
         <button
           onClick={() => setMobileNavOpen(true)}
           className="flex size-9 items-center justify-center rounded-xl border border-border bg-card text-foreground transition-colors hover:bg-secondary md:hidden"
@@ -60,38 +53,10 @@ export function TopBar() {
         >
           <Menu className="size-4" />
         </button>
-
-        <div className="hidden sm:block">
-          <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-            Espaço de Trabalho
-          </p>
-          <p className="text-sm font-semibold tracking-tight text-foreground">
-            Nexus Sistema de Gerenciamento
-          </p>
-        </div>
       </div>
 
-      {/* Center: Global Search Trigger Pill */}
-      <div className="flex max-w-md flex-1 justify-center px-2 sm:px-3">
-        <button
-          type="button"
-          onClick={() => setSearchOpen(true)}
-          aria-label="Abrir busca global (Ctrl+K ou Cmd+K)"
-          className="group flex h-9 w-full max-w-sm items-center justify-between rounded-full border border-border bg-card px-2.5 sm:px-3.5 text-xs text-muted-foreground transition-[background-color,border-color,color] duration-200 hover:border-border-strong hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <span className="flex items-center gap-2 truncate">
-            <Search className="size-3.5 shrink-0 text-muted-foreground group-hover:text-foreground transition-colors" />
-            <span className="hidden xs:inline truncate">Buscar projetos, tarefas, clientes…</span>
-            <span className="xs:hidden truncate">Buscar…</span>
-          </span>
-          <kbd className="pointer-events-none hidden select-none items-center gap-0.5 rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground sm:inline-flex">
-            <span>{isMac ? "⌘" : "Ctrl"}</span>K
-          </kbd>
-        </button>
-      </div>
-
-      {/* Right: Actions (Period, + New, Notifications, Theme, User) */}
-      <div className="flex items-center gap-2">
+      {/* Center: actions formerly placed on the right side of the top bar. */}
+      <div className="flex max-w-full items-center justify-center gap-2">
         {/* Period Selector */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

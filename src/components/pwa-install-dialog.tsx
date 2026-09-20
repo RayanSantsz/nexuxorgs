@@ -46,7 +46,13 @@ export function PWAInstallDialog({ open, onOpenChange }: PWAInstallDialogProps) 
         <DialogHeader className="text-left space-y-2">
           <div className="flex items-center gap-3">
             <div className="size-11 rounded-2xl bg-gradient-to-tr from-cyan-500/20 via-blue-500/20 to-violet-500/20 border border-blue-500/30 flex items-center justify-center p-2 shadow-inner">
-              <img src="/icons/icon.svg" alt="Nexus OS" className="size-full object-contain" />
+              <img
+                src="/icons/icon-192.png"
+                alt="Nexus OS"
+                className="size-full object-contain"
+                width="44"
+                height="44"
+              />
             </div>
             <div>
               <DialogTitle className="text-lg font-bold tracking-tight text-foreground">

@@ -15,7 +15,10 @@ import {
   User,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
-import authSceneUrl from "@/assets/auth-scene.splinecode?url&inline";
+// Serve a URL instead of embedding the 3D scene as base64 in the auth bundle.
+// The scene is already loaded only on desktop by AuthBenefits, so keeping it as
+// a separate asset reduces the initial JavaScript payload without changing the UI.
+import authSceneUrl from "@/assets/auth-scene.splinecode?url";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -41,6 +44,39 @@ function FieldIcon({ children }: { children: ReactNode }) {
   );
 }
 
+function AuthBrand({
+  size = "large",
+  className = "",
+}: {
+  size?: "compact" | "large";
+  className?: string;
+}) {
+  const isLarge = size === "large";
+
+  return (
+    <div className={`flex items-center justify-center gap-3 ${className}`}>
+      <img
+        src="/icons/brand-mark-white.png"
+        alt=""
+        className={
+          isLarge ? "size-[4.75rem] object-contain sm:size-[5.25rem]" : "size-10 object-contain"
+        }
+        width={isLarge ? 84 : 40}
+        height={isLarge ? 84 : 40}
+      />
+      <span
+        className={
+          isLarge
+            ? "text-xl font-extrabold tracking-[0.16em] text-white sm:text-2xl"
+            : "text-lg font-extrabold tracking-[0.16em] text-foreground"
+        }
+      >
+        NEXUS
+      </span>
+    </div>
+  );
+}
+
 function AuthError({ message }: { message: string | null }) {
   if (!message) return null;
   return (
@@ -55,29 +91,42 @@ function AuthError({ message }: { message: string | null }) {
   );
 }
 
-function AuthBenefits() {
-  const [splineEnabled, setSplineEnabled] = useState(false);
+function useDesktopSpline() {
+  const [enabled, setEnabled] = useState(false);
 
   useEffect(() => {
     const mediaQuery = window.matchMedia("(min-width: 1024px)");
-    const update = () => setSplineEnabled(mediaQuery.matches);
+    const update = () => setEnabled(mediaQuery.matches);
     update();
     mediaQuery.addEventListener("change", update);
     return () => mediaQuery.removeEventListener("change", update);
   }, []);
 
+  return enabled;
+}
+
+function AuthBenefits() {
+  const splineEnabled = useDesktopSpline();
+
   return (
     <aside className="relative hidden h-full min-h-0 flex-[0.9] overflow-hidden border-r border-white/10 bg-[#050608] p-8 text-white lg:flex lg:flex-col lg:justify-between xl:p-14">
       {splineEnabled ? (
         <div className="pointer-events-none absolute inset-0 z-0" aria-hidden="true">
-          <SplineScene scene={AUTH_SCENE} className="h-full w-full" />
+          <SplineScene
+            scene={AUTH_SCENE}
+            className="h-full w-full origin-center scale-[1.16] xl:scale-[1.26]"
+          />
         </div>
       ) : null}
 
       <div className="relative z-10 flex items-center">
-        <span className="flex size-9 items-center justify-center rounded-xl bg-white text-sm font-black text-[#10131c] shadow-lift">
-          N
-        </span>
+        <img
+          src="/icons/brand-mark-white.png"
+          alt="Nexus"
+          className="size-10 object-contain"
+          width="40"
+          height="40"
+        />
       </div>
     </aside>
   );
@@ -115,12 +164,7 @@ function MfaScreen({
     <div className="relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-background px-4 py-8 sm:px-8">
       <div className="pointer-events-none absolute -right-32 -top-32 size-96 rounded-full bg-accent/10 blur-[120px]" />
       <div className="w-full max-w-lg">
-        <div className="mb-7 flex items-center gap-3 lg:hidden">
-          <span className="flex size-10 items-center justify-center rounded-xl bg-ink text-sm font-black text-ink-foreground">
-            N
-          </span>
-          <p className="text-sm font-bold text-foreground">Nexus</p>
-        </div>
+        <AuthBrand size="compact" className="mb-7" />
 
         <div className="surface-card p-6 sm:p-8">
           <div className="mb-7 flex items-start gap-4">
@@ -348,47 +392,21 @@ export function AuthScreen() {
   const isRegister = activeTab === "register";
 
   return (
-    <div className="relative flex h-[100dvh] w-full items-center justify-center overflow-hidden bg-[#050608] p-2 text-white selection:bg-accent/20 sm:p-4">
-      <div className="flex h-full min-h-0 w-full max-w-[1440px] overflow-hidden rounded-[3rem] border border-white/10 bg-[#090b12] shadow-[0_24px_100px_rgba(0,0,0,0.5)]">
+    <div className="relative min-h-[100svh] w-full overflow-x-hidden bg-[#050608] text-white selection:bg-accent/20 lg:h-[100svh] lg:overflow-hidden lg:flex lg:items-center lg:justify-center lg:p-4">
+      <div className="flex min-h-[100svh] w-full max-w-[1440px] overflow-visible bg-[#090b12] lg:h-[calc(100svh-2rem)] lg:min-h-0 lg:overflow-hidden lg:rounded-[2.5rem] lg:border lg:border-white/10 lg:shadow-[0_24px_100px_rgba(0,0,0,0.5)]">
         <AuthBenefits />
-        <div
-          className="pointer-events-none absolute inset-0 z-0 opacity-35 lg:hidden"
-          aria-hidden="true"
-        >
-          <SplineScene scene={AUTH_SCENE} className="h-full w-full" />
-        </div>
-        <main className="relative z-10 flex h-full min-h-0 w-full flex-1 items-center justify-center overflow-hidden bg-[#050608]/90 px-4 py-4 sm:px-8 sm:py-6 lg:flex-[1.1]">
-          <div className="pointer-events-none absolute -bottom-40 -right-40 size-96 rounded-full bg-cyan-400/10 blur-[130px]" />
-          <div className="auth-form-content relative w-full max-w-xl overflow-hidden px-5 py-4 sm:px-10 sm:py-6">
-            <div className="pointer-events-none absolute inset-x-0 top-0 h-44 overflow-hidden">
-              <div className="absolute -left-[18%] -top-36 h-[25rem] w-[136%] rounded-[50%] bg-[radial-gradient(circle_at_50%_65%,rgba(56,189,248,0.35),rgba(79,70,229,0.52)_36%,rgba(15,17,23,0)_69%)]" />
-              <div className="absolute inset-x-12 bottom-0 h-px bg-gradient-to-r from-transparent via-cyan-200/25 to-transparent" />
-            </div>
-            <div className="relative z-10 mb-6 flex items-center gap-3 lg:hidden">
-              <span className="flex size-10 items-center justify-center rounded-xl bg-white text-sm font-black text-[#10131c]">
-                N
-              </span>
-              <div>
-                <p className="text-sm font-bold tracking-tight text-white">Nexus</p>
-                <p className="text-[11px] text-white/45">Sistema de gerenciamento</p>
-              </div>
-            </div>
+        <main className="relative z-10 flex min-h-[100svh] w-full flex-1 items-start justify-center overflow-visible overscroll-contain bg-[#050608] px-4 py-5 sm:px-8 sm:py-8 lg:min-h-0 lg:items-center lg:overflow-hidden lg:bg-[#050608]/90 lg:flex-[1.1]">
+          <div className="pointer-events-none absolute -bottom-40 -right-40 hidden size-96 rounded-full bg-cyan-400/10 blur-[130px] lg:block" />
+          <div className="auth-form-content relative w-full max-w-[30rem] py-1 sm:py-4 lg:max-w-xl lg:px-10 lg:py-6">
+            <AuthBrand className="relative z-10 mb-3 lg:mb-4" />
 
-            <div className="relative z-10 mb-6">
-              <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-accent">
-                Acesso privado
-              </p>
-              <h1 className="text-3xl font-black tracking-[-0.035em] text-white sm:text-4xl">
-                {isRegister ? "Comece com segurança." : "Bom ter você de volta."}
-              </h1>
-              <p className="mt-3 max-w-sm text-sm leading-6 text-white/55">
-                {isRegister
-                  ? "Crie seu espaço de trabalho e proteja cada acesso com o Google Authenticator."
-                  : "Entre com sua conta e confirme o código do seu autenticador para continuar."}
-              </p>
-            </div>
+            {isRegister ? (
+              <h1 className="sr-only">Criar conta no Nexus</h1>
+            ) : (
+              <h1 className="sr-only">Entrar no Nexus</h1>
+            )}
 
-            <div className="relative z-10 border-t border-white/10 bg-black/20 p-4 shadow-inner shadow-black/20 sm:p-6">
+            <div className="relative z-10 rounded-[1.75rem] border border-white/10 bg-white/[0.035] p-3.5 shadow-[0_18px_60px_rgba(0,0,0,0.28)] sm:p-6">
               <div
                 role="tablist"
                 aria-label="Tipo de acesso"
@@ -437,7 +455,7 @@ export function AuthScreen() {
                         value={fullName}
                         onChange={(event) => setFullName(event.target.value)}
                         required
-                        className="h-11 rounded-xl border-white/10 bg-white/[0.06] pl-9 text-xs text-white placeholder:text-white/30 focus-visible:ring-cyan-300/50"
+                        className="h-12 rounded-xl border-white/10 bg-white/[0.06] pl-9 text-base text-white placeholder:text-white/30 focus-visible:ring-cyan-300/50 sm:h-11 sm:text-xs"
                       />
                     </div>
                   </div>
@@ -460,7 +478,7 @@ export function AuthScreen() {
                         value={email}
                         onChange={(event) => setEmail(event.target.value)}
                         required
-                        className="h-11 rounded-xl border-white/10 bg-white/[0.06] pl-9 text-xs text-white placeholder:text-white/30 focus-visible:ring-cyan-300/50"
+                        className="h-12 rounded-xl border-white/10 bg-white/[0.06] pl-9 text-base text-white placeholder:text-white/30 focus-visible:ring-cyan-300/50 sm:h-11 sm:text-xs"
                       />
                     </div>
                   </div>
@@ -489,7 +507,7 @@ export function AuthScreen() {
                         value={password}
                         onChange={(event) => setPassword(event.target.value)}
                         required
-                        className="h-11 rounded-xl border-white/10 bg-white/[0.06] pl-9 pr-10 text-xs text-white placeholder:text-white/30 focus-visible:ring-cyan-300/50"
+                        className="h-12 rounded-xl border-white/10 bg-white/[0.06] pl-9 pr-10 text-base text-white placeholder:text-white/30 focus-visible:ring-cyan-300/50 sm:h-11 sm:text-xs"
                       />
                       <button
                         type="button"
@@ -510,7 +528,7 @@ export function AuthScreen() {
                         style={{ width: passwordStrength.width }}
                       />
                     </div>
-                    <p className="text-[10px] text-white/40">
+                    <p className="text-[10px] leading-4 text-white/40">
                       Combine letras maiúsculas, números e símbolos.
                     </p>
                   </div>
@@ -532,7 +550,7 @@ export function AuthScreen() {
                         value={confirmPassword}
                         onChange={(event) => setConfirmPassword(event.target.value)}
                         required
-                        className="h-11 rounded-xl border-white/10 bg-white/[0.06] pl-9 text-xs text-white placeholder:text-white/30 focus-visible:ring-cyan-300/50"
+                        className="h-12 rounded-xl border-white/10 bg-white/[0.06] pl-9 text-base text-white placeholder:text-white/30 focus-visible:ring-cyan-300/50 sm:h-11 sm:text-xs"
                       />
                     </div>
                   </div>
@@ -540,7 +558,7 @@ export function AuthScreen() {
                   <Button
                     type="submit"
                     disabled={loading}
-                    className="mt-2 h-11 w-full rounded-xl bg-white text-xs font-bold text-[#10131c] shadow-md shadow-black/20 hover:bg-white/90"
+                    className="mt-2 h-12 w-full touch-manipulation rounded-xl bg-white text-sm font-bold text-[#10131c] shadow-md shadow-black/20 hover:bg-white/90 sm:h-11 sm:text-xs"
                   >
                     {loading ? (
                       <>
@@ -574,7 +592,7 @@ export function AuthScreen() {
                         value={email}
                         onChange={(event) => setEmail(event.target.value)}
                         required
-                        className="h-11 rounded-xl border-white/10 bg-white/[0.06] pl-9 text-xs text-white placeholder:text-white/30 focus-visible:ring-cyan-300/50"
+                        className="h-12 rounded-xl border-white/10 bg-white/[0.06] pl-9 text-base text-white placeholder:text-white/30 focus-visible:ring-cyan-300/50 sm:h-11 sm:text-xs"
                       />
                     </div>
                   </div>
@@ -595,7 +613,7 @@ export function AuthScreen() {
                         value={password}
                         onChange={(event) => setPassword(event.target.value)}
                         required
-                        className="h-11 rounded-xl border-white/10 bg-white/[0.06] pl-9 pr-10 text-xs text-white placeholder:text-white/30 focus-visible:ring-cyan-300/50"
+                        className="h-12 rounded-xl border-white/10 bg-white/[0.06] pl-9 pr-10 text-base text-white placeholder:text-white/30 focus-visible:ring-cyan-300/50 sm:h-11 sm:text-xs"
                       />
                       <button
                         type="button"
@@ -614,7 +632,7 @@ export function AuthScreen() {
                   <Button
                     type="submit"
                     disabled={loading}
-                    className="mt-2 h-11 w-full rounded-xl bg-white text-xs font-bold text-[#10131c] shadow-md shadow-black/20 hover:bg-white/90"
+                    className="mt-2 h-12 w-full touch-manipulation rounded-xl bg-white text-sm font-bold text-[#10131c] shadow-md shadow-black/20 hover:bg-white/90 sm:h-11 sm:text-xs"
                   >
                     {loading ? (
                       <>

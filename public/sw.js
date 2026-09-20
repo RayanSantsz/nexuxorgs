@@ -3,13 +3,15 @@
  * Version: 1.0.0
  */
 
-const CACHE_NAME = "nexus-cache-v1";
+const CACHE_NAME = "nexus-cache-v3";
 const PRECACHE_ASSETS = [
   "/",
   "/offline.html",
   "/manifest.webmanifest",
   "/manifest.json",
-  "/favicon.ico",
+  "/favicon.ico?v=3",
+  "/icons/favicon.png?v=3",
+  "/icons/brand-mark-white.png",
   "/avatars/user-avatar.jpg",
   "/icons/icon.svg",
   "/icons/icon-192.png",

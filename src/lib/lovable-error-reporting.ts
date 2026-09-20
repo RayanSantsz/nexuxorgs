@@ -23,10 +23,26 @@ declare global {
   }
 }
 
+function sanitizeTelemetryText(value: string): string {
+  return value
+    .replace(/Bearer\s+[^\s]+/gi, "Bearer [redacted]")
+    .replace(/AIzaSy[\w-]+/g, "[google-key-redacted]")
+    .replace(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, "[jwt-redacted]")
+    .replace(/([?&](?:access_token|apikey|api_key|token)=)[^&\s]+/gi, "$1[redacted]")
+    .slice(0, 4_000);
+}
+
 export function reportLovableError(error: unknown, context: Record<string, unknown> = {}) {
   if (typeof window === "undefined") return;
+  const safeError =
+    error instanceof Error
+      ? Object.assign(new Error(sanitizeTelemetryText(error.message)), {
+          name: error.name,
+          stack: error.stack ? sanitizeTelemetryText(error.stack) : undefined,
+        })
+      : sanitizeTelemetryText(String(error));
   window.__lovableEvents?.captureException?.(
-    error,
+    safeError,
     {
       source: "react_error_boundary",
       route: window.location.pathname,
@@ -45,11 +61,12 @@ export function reportLovableError(error: unknown, context: Record<string, unkno
   // opaque "[object Response]", so pull out the status and URL instead.
   const message =
     error instanceof Response
-      ? `Response ${error.status}${error.url ? ` at ${error.url}` : ""}`
+      ? `Response ${error.status}${error.url ? ` at ${sanitizeTelemetryText(error.url)}` : ""}`
       : error instanceof Error
-        ? error.message
-        : String(error);
-  const stack = error instanceof Error ? error.stack : undefined;
+        ? sanitizeTelemetryText(error.message)
+        : sanitizeTelemetryText(String(error));
+  const stack =
+    error instanceof Error && error.stack ? sanitizeTelemetryText(error.stack) : undefined;
   window.__lovableReportRuntimeError?.({
     message,
     ...(stack !== undefined && { stack }),

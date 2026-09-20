@@ -9,15 +9,12 @@ import {
   Trash2,
   Calendar as CalendarIcon,
   ExternalLink,
-  RefreshCw,
-  Loader2,
   Download,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useStore } from "@/lib/store";
 import { useUI } from "@/components/ui-context";
 import { useGoogleCalendar } from "@/lib/google-calendar-context";
-import { GoogleCalendarDialog } from "@/components/google-calendar-dialog";
 import { fullDate, shortDate } from "@/lib/format";
 import type { CalendarEvent } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -36,18 +33,10 @@ const KIND_COLORS: Record<CalendarEvent["kind"], { bg: string; text: string }> =
 };
 
 function AgendaPage() {
-  const { data, deleteEvent, updateEvent } = useStore();
+  const { data, deleteEvent } = useStore();
   const { openCreate } = useUI();
-  const {
-    isConnected,
-    connectedEmail,
-    deleteEventFromGoogle,
-    syncAllEvents,
-    isSyncing,
-    buildWebUrl,
-  } = useGoogleCalendar();
+  const { isConnected, deleteEventFromGoogle, buildWebUrl } = useGoogleCalendar();
 
-  const [calendarDialogOpen, setCalendarDialogOpen] = useState(false);
   const [view, setView] = useState<AgendaView>("day");
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
 
@@ -58,12 +47,6 @@ function AgendaPage() {
   const projectMap = useMemo(() => {
     return new Map(data.projects.map((p) => [p.id, p]));
   }, [data.projects]);
-
-  const handleSyncAll = async () => {
-    await syncAllEvents(data.events, clientMap, projectMap, (id, gId, gLink) => {
-      updateEvent(id, { googleEventId: gId, googleHtmlLink: gLink });
-    });
-  };
 
   const handleDeleteEvent = async (evt: CalendarEvent) => {
     const msg =
@@ -233,7 +216,7 @@ function AgendaPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           {/* View switcher */}
           <div className="flex items-center rounded-xl bg-surface-muted p-1 text-xs">
             {(["day", "week", "month"] as AgendaView[]).map((v) => (
@@ -258,100 +241,14 @@ function AgendaPage() {
             <Plus className="size-3.5 mr-1.5 stroke-[2.5]" />
             Novo Evento
           </Button>
-        </div>
-      </div>
-
-      {/* Google Calendar Status Bar */}
-      <div className="surface-card p-4 flex flex-wrap items-center justify-between gap-3 border-border">
-        <div className="flex items-center gap-3">
-          <div className="flex size-9 items-center justify-center rounded-xl bg-card border border-border shadow-xs text-accent">
-            <CalendarIcon className="size-4" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-foreground">Google Calendar</span>
-              {isConnected ? (
-                <span className="flex items-center gap-1 rounded-full bg-success/20 px-2 py-0.5 text-[10px] font-bold text-success">
-                  <span className="size-1.5 rounded-full bg-success animate-pulse" />
-                  Conectado
-                </span>
-              ) : (
-                <span className="rounded-full bg-surface-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
-                  Desconectado
-                </span>
-              )}
-            </div>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
-              {isConnected
-                ? `Sincronizado com ${connectedEmail || "sua conta Google"} • Adicione ou remova eventos em tempo real.`
-                : "Conecte sua conta do Google para refletir reuniões e entregas automaticamente no Google Calendar."}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          {isConnected ? (
-            <>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleSyncAll}
-                disabled={isSyncing}
-                className="h-8 rounded-xl text-xs font-semibold border-border bg-card hover:bg-secondary"
-              >
-                {isSyncing ? (
-                  <Loader2 className="size-3.5 mr-1.5 animate-spin" />
-                ) : (
-                  <RefreshCw className="size-3.5 mr-1.5" />
-                )}
-                Sincronizar Tudo
-              </Button>
-
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                asChild
-                className="h-8 rounded-xl text-xs font-semibold border-border bg-card hover:bg-secondary"
-              >
-                <a href="https://calendar.google.com" target="_blank" rel="noreferrer noopener">
-                  <ExternalLink className="size-3.5 mr-1.5" />
-                  Abrir Google
-                </a>
-              </Button>
-
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setCalendarDialogOpen(true)}
-                className="h-8 rounded-xl text-xs text-muted-foreground hover:text-foreground"
-              >
-                Configurar
-              </Button>
-            </>
-          ) : (
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => setCalendarDialogOpen(true)}
-              className="h-8 rounded-xl bg-ink text-ink-foreground text-xs font-semibold shadow-sm hover:opacity-90"
-            >
-              <CalendarIcon className="size-3.5 mr-1.5" />
-              Conectar Google Calendar
-            </Button>
-          )}
-
           <Button
             type="button"
             variant="outline"
-            size="sm"
             onClick={handleExportIcs}
-            className="h-8 rounded-xl text-xs font-semibold border-border bg-card hover:bg-secondary gap-1.5"
+            className="h-9 rounded-full border-border bg-card px-3 text-xs font-semibold hover:bg-secondary"
             title="Exportar agenda como arquivo iCalendar (.ics)"
           >
-            <Download className="size-3.5" />
+            <Download className="size-3.5 sm:mr-1.5" />
             <span className="hidden sm:inline">Exportar .ics</span>
           </Button>
         </div>
@@ -592,9 +489,6 @@ function AgendaPage() {
           </div>
         </div>
       )}
-
-      {/* Modal de Conexão com Google Calendar */}
-      <GoogleCalendarDialog open={calendarDialogOpen} onOpenChange={setCalendarDialogOpen} />
     </div>
   );
 }

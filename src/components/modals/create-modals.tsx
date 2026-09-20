@@ -7,7 +7,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { ImageIcon, Upload, Calendar } from "lucide-react";
+import { ImageIcon, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { useUI } from "../ui-context";
 import { useStore } from "@/lib/store";
@@ -26,7 +26,7 @@ export function CreateModals() {
     updateEvent,
     addShowcaseProject,
   } = useStore();
-  const { isConnected, connectedEmail, syncEventToGoogle, buildWebUrl } = useGoogleCalendar();
+  const { isConnected, syncEventToGoogle, buildWebUrl } = useGoogleCalendar();
 
   const today = new Date().toISOString().slice(0, 10);
   const inTwoWeeks = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
@@ -219,7 +219,7 @@ export function CreateModals() {
           toast.success("Evento adicionado e sincronizado com o Google Calendar!", {
             action: {
               label: "Ver no Google",
-              onClick: () => window.open(synced.googleHtmlLink, "_blank"),
+              onClick: () => window.open(synced.googleHtmlLink, "_blank", "noopener,noreferrer"),
             },
           });
         } else {
@@ -237,7 +237,7 @@ export function CreateModals() {
       toast.success("Evento adicionado à sua Agenda!", {
         action: {
           label: "Salvar no Google",
-          onClick: () => window.open(googleWebUrl, "_blank"),
+          onClick: () => window.open(googleWebUrl, "_blank", "noopener,noreferrer"),
         },
       });
     }
@@ -749,29 +749,6 @@ export function CreateModals() {
                   <option value="focus">Foco Profundo</option>
                 </select>
               </div>
-            </div>
-
-            {/* Google Calendar Sync Indicator */}
-            <div
-              className={`rounded-xl border p-2.5 flex items-center justify-between text-xs ${
-                isConnected
-                  ? "border-success/30 bg-success-soft/30 text-foreground"
-                  : "border-border bg-surface-muted/50 text-muted-foreground"
-              }`}
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <Calendar
-                  className={`size-3.5 shrink-0 ${isConnected ? "text-success" : "text-muted-foreground"}`}
-                />
-                <span className="text-[11px] truncate">
-                  {isConnected
-                    ? `Sincronização com Google Calendar ativa (${connectedEmail || "Google"})`
-                    : "Conecte o Google Calendar nas Configurações para sincronizar em tempo real"}
-                </span>
-              </div>
-              {isConnected && (
-                <span className="size-2 rounded-full bg-success shrink-0 animate-pulse" />
-              )}
             </div>
 
             <DialogFooter className="pt-2">

@@ -56,6 +56,15 @@ export const Route = createFileRoute("/prospecting")({
 
 type WorkspaceTab = "search" | "pipeline" | "templates";
 type WebsiteFilter = "all" | "with_site" | "without_site";
+type SearchRequest = {
+  query: string;
+  location: string;
+  radiusMeters: number;
+};
+
+const DEFAULT_RADIUS_KM = 5;
+const MIN_RADIUS_KM = 0.1;
+const MAX_RADIUS_KM = 50;
 
 const STAGES: Array<{ id: ProspectStage; label: string; short: string; tone: string }> = [
   { id: "new", label: "Novos", short: "Novos", tone: "bg-slate-500" },
@@ -712,7 +721,12 @@ function SearchPanel({
   loading,
   error,
   importedPlaceIds,
+  nextPageToken,
+  searchNotice,
+  radiusKm,
   onSearch,
+  onLoadMore,
+  onRadiusChange,
   onImport,
   onView,
 }: {
@@ -720,7 +734,12 @@ function SearchPanel({
   loading: boolean;
   error: string | null;
   importedPlaceIds: Set<string>;
-  onSearch: (query: string) => void;
+  nextPageToken: string | null;
+  searchNotice: string | null;
+  radiusKm: number;
+  onSearch: (request: SearchRequest) => void;
+  onLoadMore: () => void;
+  onRadiusChange: (value: number) => void;
   onImport: (place: GooglePlaceResult) => void;
   onView: (place: GooglePlaceResult) => void;
 }) {
@@ -740,9 +759,13 @@ function SearchPanel({
   );
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const query = [category.trim(), location.trim()].filter(Boolean).join(" em ");
+    const query = category.trim();
     if (query.length < 2) return;
-    onSearch(query);
+    onSearch({
+      query,
+      location: location.trim(),
+      radiusMeters: Math.round(radiusKm * 1_000),
+    });
   };
   return (
     <div className="space-y-6">
@@ -766,7 +789,7 @@ function SearchPanel({
               <Search className="size-5" />
             </div>
           </div>
-          <form onSubmit={submit} className="mt-6 grid gap-2 sm:grid-cols-[1.3fr_1fr_auto]">
+          <form onSubmit={submit} className="mt-6 grid gap-2 sm:grid-cols-[1.15fr_1fr_100px_auto]">
             <div className="relative">
               <BriefcaseBusiness className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
@@ -786,6 +809,25 @@ function SearchPanel({
                 aria-label="Cidade, bairro ou endereço"
                 className="h-11 rounded-xl bg-background pl-9"
               />
+            </div>
+            <div className="relative">
+              <Input
+                type="number"
+                min={MIN_RADIUS_KM}
+                max={MAX_RADIUS_KM}
+                step="0.1"
+                value={radiusKm}
+                onChange={(event) => {
+                  const value = Number(event.target.value);
+                  if (!Number.isFinite(value)) return;
+                  onRadiusChange(Math.min(MAX_RADIUS_KM, Math.max(MIN_RADIUS_KM, value)));
+                }}
+                aria-label="Raio da busca em quilômetros"
+                className="h-11 rounded-xl bg-background pr-9 text-center"
+              />
+              <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground">
+                km
+              </span>
             </div>
             <Button
               type="submit"
@@ -836,6 +878,12 @@ function SearchPanel({
                 </button>
               ))}
             </div>
+            <span
+              className="text-[10px] text-muted-foreground"
+              role={searchNotice ? "status" : undefined}
+            >
+              {searchNotice || "O raio é aplicado quando um local é informado."}
+            </span>
           </div>
           {error ? (
             <div
@@ -884,6 +932,19 @@ function SearchPanel({
               </p>
             </div>
           )}
+          {nextPageToken ? (
+            <div className="mt-5 flex justify-center">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={onLoadMore}
+                disabled={loading}
+                className="rounded-full text-xs"
+              >
+                {loading ? "Carregando resultados…" : "Carregar mais resultados"}
+              </Button>
+            </div>
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -1069,7 +1130,7 @@ function TemplatesPanel({
 }
 
 function ProspectingPage() {
-  const { session } = useAuth();
+  const { session, user } = useAuth();
   const {
     data,
     addClient,
@@ -1083,14 +1144,46 @@ function ProspectingPage() {
   } = useStore();
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("search");
   const [results, setResults] = useState<GooglePlaceResult[]>([]);
+  const [nextPageToken, setNextPageToken] = useState<string | null>(null);
+  const [pagesLoaded, setPagesLoaded] = useState(0);
+  const [lastSearch, setLastSearch] = useState<SearchRequest | null>(null);
   const [placeDetails, setPlaceDetails] = useState<Map<string, GooglePlaceResult>>(new Map());
   const [isSearching, setIsSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [searchNotice, setSearchNotice] = useState<string | null>(null);
   const [selectedPlace, setSelectedPlace] = useState<GooglePlaceResult | null>(null);
   const [selectedProspect, setSelectedProspect] = useState<Prospect | null>(null);
   const [templateDialogOpen, setTemplateDialogOpen] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState<Partial<MessageTemplate> | null>(null);
   const [pipelineSearch, setPipelineSearch] = useState("");
+  const [radiusKm, setRadiusKm] = useState(DEFAULT_RADIUS_KM);
+  const [radiusLoaded, setRadiusLoaded] = useState(false);
+  const radiusStorageKey = user?.id ? `nexus_prospecting_radius_v1_${user.id}` : null;
+
+  useEffect(() => {
+    setRadiusLoaded(false);
+    if (!radiusStorageKey) return;
+    try {
+      const raw = window.localStorage.getItem(radiusStorageKey);
+      const stored = raw === null ? Number.NaN : Number(raw);
+      if (Number.isFinite(stored)) {
+        setRadiusKm(Math.min(MAX_RADIUS_KM, Math.max(MIN_RADIUS_KM, stored)));
+      }
+    } catch {
+      // A blocked localStorage must not prevent searching.
+    } finally {
+      setRadiusLoaded(true);
+    }
+  }, [radiusStorageKey]);
+
+  useEffect(() => {
+    if (!radiusStorageKey || !radiusLoaded) return;
+    try {
+      window.localStorage.setItem(radiusStorageKey, String(radiusKm));
+    } catch {
+      // A blocked localStorage must not prevent searching.
+    }
+  }, [radiusKm, radiusLoaded, radiusStorageKey]);
 
   const importedPlaceIds = useMemo(
     () => new Set(data.prospects.map((prospect) => prospect.placeId)),
@@ -1178,18 +1271,38 @@ function ProspectingPage() {
     });
   }, [addClient, data.clients, data.prospects, placeDetails]);
 
-  const handleSearch = async (query: string) => {
+  const handleSearch = async (request: SearchRequest, append = false) => {
     if (!session?.access_token) {
       setError("Entre no sistema para pesquisar estabelecimentos.");
       return;
     }
     setIsSearching(true);
     setError(null);
+    setSearchNotice(null);
     try {
       const response = await searchGooglePlaces({
-        data: { accessToken: session.access_token, query, pageSize: 12 },
+        data: {
+          accessToken: session.access_token,
+          query: request.query,
+          location: request.location || undefined,
+          radiusMeters: request.radiusMeters,
+          pageSize: 20,
+          pageToken: append ? nextPageToken || undefined : undefined,
+        },
       });
-      setResults(response.places);
+      setResults((current) => {
+        const merged = append ? [...current, ...response.places] : response.places;
+        return Array.from(new Map(merged.map((place) => [place.id, place])).values());
+      });
+      setLastSearch(request);
+      const nextPage = append ? pagesLoaded + 1 : 1;
+      setPagesLoaded(nextPage);
+      setNextPageToken(nextPage < 3 ? response.nextPageToken || null : null);
+      setSearchNotice(
+        request.location && !response.locationMatched
+          ? "O local foi usado na consulta. Informe um endereço mais específico para limitar pelo raio."
+          : null,
+      );
       setPlaceDetails(
         (current) =>
           new Map([...current, ...response.places.map((place) => [place.id, place] as const)]),
@@ -1201,6 +1314,11 @@ function ProspectingPage() {
     } finally {
       setIsSearching(false);
     }
+  };
+
+  const handleLoadMore = () => {
+    if (!lastSearch || !nextPageToken || isSearching) return;
+    void handleSearch(lastSearch, true);
   };
 
   const handleImport = (place: GooglePlaceResult) => {
@@ -1341,7 +1459,12 @@ function ProspectingPage() {
           loading={isSearching}
           error={error}
           importedPlaceIds={importedPlaceIds}
+          nextPageToken={nextPageToken}
+          searchNotice={searchNotice}
+          radiusKm={radiusKm}
           onSearch={handleSearch}
+          onLoadMore={handleLoadMore}
+          onRadiusChange={setRadiusKm}
           onImport={handleImport}
           onView={setSelectedPlace}
         />

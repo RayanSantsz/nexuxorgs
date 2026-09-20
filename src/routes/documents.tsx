@@ -60,7 +60,7 @@ const BUDGET_UNITS: Array<{
 ];
 
 function budgetUnit(unit?: BudgetUnit) {
-  return BUDGET_UNITS.find((option) => option.value === (unit || "unit")) || BUDGET_UNITS[0];
+  return BUDGET_UNITS.find((option) => option.value === (unit || "unit")) || BUDGET_UNITS[0]!;
 }
 
 interface DocumentDraft {
