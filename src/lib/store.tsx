@@ -4,15 +4,28 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
+  type SetStateAction,
   type ReactNode,
 } from "react";
 import { toast } from "sonner";
-import { buildMockData, EMPTY_DATA } from "./mock-data";
+import { EMPTY_DATA } from "./mock-data";
 import { isSupabaseConfigured, fetchRemoteAppData } from "./supabase";
 import { useAuth } from "./auth-context";
 import { effectiveTransactionStatus, todayISO } from "./format";
 import { DEFAULT_BUDGET_PRICING_RULES } from "./types";
+import { classifyWebsiteUrl, type GooglePlaceResult } from "./google-places";
+import {
+  applyWorkspaceChanges,
+  compactSyncChanges,
+  diffWorkspace,
+  isSyncChange,
+  mergeInitialWorkspace,
+  readCloudWorkspace,
+  writeCloudWorkspace,
+  type SyncChange,
+} from "./workspace-sync";
 import type {
   ActivityEntry,
   AppData,
@@ -40,7 +53,39 @@ const uid = () => {
   return Math.random().toString(36).slice(2, 10);
 };
 const STORAGE_KEY = "nexus_business_os_data_v1";
+const SYNC_KEY = "nexus_business_os_sync_v1";
 const MAX_BACKUP_CHARS = 5_000_000;
+
+export type SyncStatus = "loading" | "saving" | "synced" | "pending" | "error" | "local";
+
+function syncStorageKey(userId: string) {
+  return `${SYNC_KEY}:${userId}`;
+}
+
+function migrationStorageKey(userId: string) {
+  return `${SYNC_KEY}:migrated:${userId}`;
+}
+
+function syncErrorMessage(error: unknown): string {
+  const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
+  if (code === "PGRST205" || code === "42P01") {
+    return "A sincronização ainda não foi configurada no banco de dados. Seus dados continuam neste aparelho.";
+  }
+  if (code === "42501" || code === "PGRST116") {
+    return "O acesso aos dados foi recusado. Entre novamente com a verificação em duas etapas.";
+  }
+  return "Não foi possível sincronizar agora. As alterações seguem salvas neste aparelho.";
+}
+
+function readPendingChanges(key: string): SyncChange[] {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(key) || "[]");
+    if (!Array.isArray(parsed)) return [];
+    return compactSyncChanges(parsed.filter(isSyncChange));
+  } catch {
+    return [];
+  }
+}
 
 const BUDGET_UNITS = new Set<BudgetUnit>(["unit", "hour", "day", "week", "month"]);
 
@@ -122,6 +167,97 @@ function normalizeContractTemplate(value: unknown): string {
   return value.slice(0, 50_000);
 }
 
+function normalizedPhone(value: unknown): string {
+  return String(value || "").replace(/\D/g, "");
+}
+
+function normalizedWebsiteHost(value: unknown): string {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  try {
+    const url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+    return url.hostname.toLowerCase().replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+}
+
+function normalizedText(value: unknown): string {
+  return String(value || "")
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
+
+function findClientIdForPlace(clients: Client[], place: GooglePlaceResult): string | undefined {
+  const phone = normalizedPhone(place.phone);
+  const name = place.name.trim().toLowerCase();
+  return clients.find((client) => {
+    const samePhone = phone.length >= 10 && normalizedPhone(client.phone) === phone;
+    const sameCompany =
+      String(client.company || "")
+        .trim()
+        .toLowerCase() === name;
+    return samePhone || sameCompany;
+  })?.id;
+}
+
+function sameImportedPlace(prospect: Prospect, place: GooglePlaceResult): boolean {
+  if (prospect.placeId === place.id) return true;
+  const savedPlace = prospect.place;
+  if (!savedPlace) return false;
+  const phone = normalizedPhone(place.phone);
+  const savedPhone = normalizedPhone(savedPlace.phone);
+  if (phone.length >= 10 && savedPhone === phone) return true;
+
+  const domain = normalizedWebsiteHost(place.website);
+  if (domain && domain === normalizedWebsiteHost(savedPlace.website)) return true;
+
+  return (
+    normalizedText(savedPlace.name) === normalizedText(place.name) &&
+    normalizedText(savedPlace.address) === normalizedText(place.address)
+  );
+}
+
+function normalizeProspects(value: unknown, clients: Client[]): Prospect[] {
+  if (!Array.isArray(value)) return [];
+  const clientIds = new Set(clients.map((client) => client.id));
+  return value
+    .slice(0, 5_000)
+    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object"))
+    .map((item) => {
+      const rawPlace =
+        item["place"] && typeof item["place"] === "object"
+          ? (item["place"] as Record<string, unknown>)
+          : null;
+      const website = typeof rawPlace?.["website"] === "string" ? rawPlace["website"] : "";
+      const place = rawPlace
+        ? ({
+            ...rawPlace,
+            website,
+            websiteKind: classifyWebsiteUrl(website),
+          } as GooglePlaceResult)
+        : undefined;
+      const requestedClientId = typeof item["clientId"] === "string" ? item["clientId"] : "";
+      const clientId =
+        requestedClientId && clientIds.has(requestedClientId)
+          ? requestedClientId
+          : place
+            ? findClientIdForPlace(clients, place)
+            : undefined;
+      const sourceTags = Array.isArray(item["tags"])
+        ? item["tags"].filter((tag): tag is string => typeof tag === "string")
+        : [];
+      const websiteTag = place?.websiteKind === "business" ? "tem site" : "sem site";
+      const tags = [
+        ...sourceTags.filter((tag) => tag !== "tem site" && tag !== "sem site"),
+        websiteTag,
+      ];
+      return { ...item, clientId, place, tags } as Prospect;
+    });
+}
+
 function scopedStorageKey(userId: string | undefined): string {
   return `${STORAGE_KEY}:${userId || "guest"}`;
 }
@@ -131,9 +267,10 @@ function parseAppData(raw: string | null): AppData | null {
   try {
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object") return null;
+    const clients: Client[] = Array.isArray(parsed.clients) ? parsed.clients : [];
     return {
-      clients: Array.isArray(parsed.clients) ? parsed.clients : [],
-      prospects: Array.isArray(parsed.prospects) ? parsed.prospects : [],
+      clients,
+      prospects: normalizeProspects(parsed.prospects, clients),
       messageTemplates: Array.isArray(parsed.messageTemplates) ? parsed.messageTemplates : [],
       serviceCatalog: normalizeServiceCatalog(parsed.serviceCatalog),
       budgetPricingRules: normalizeBudgetPricingRules(parsed.budgetPricingRules),
@@ -155,11 +292,15 @@ function parseAppData(raw: string | null): AppData | null {
 interface StoreValue {
   data: AppData;
   isLoaded: boolean;
+  syncStatus: SyncStatus;
+  syncMessage: string | null;
+  retrySync: () => void;
   addClient: (c: Omit<Client, "id" | "createdAt">) => void;
   addClients: (clients: Array<Omit<Client, "id" | "createdAt">>) => number;
   updateClient: (id: string, patch: Partial<Client>) => void;
   deleteClient: (id: string) => void;
   addProspect: (prospect: Omit<Prospect, "id" | "createdAt" | "updatedAt">) => string;
+  importProspects: (places: GooglePlaceResult[]) => { imported: number; skipped: number };
   updateProspect: (id: string, patch: Partial<Prospect>) => void;
   moveProspect: (id: string, stage: ProspectStage) => void;
   deleteProspect: (id: string) => void;
@@ -196,9 +337,7 @@ interface StoreValue {
   addShowcaseProject: (p: Omit<ShowcaseProject, "id">) => void;
   updateShowcaseProject: (id: string, patch: Partial<ShowcaseProject>) => void;
   deleteShowcaseProject: (id: string) => void;
-  loadDemoData: () => void;
   clearAllData: () => void;
-  resetToDefault: () => void;
   exportData: () => string;
   importData: (raw: string) => { error: string | null };
 }
@@ -208,91 +347,215 @@ const StoreContext = createContext<StoreValue | null>(null);
 export function StoreProvider({ children }: { children: ReactNode }) {
   const { user, isLocalSession } = useAuth();
   const storageKey = useMemo(() => scopedStorageKey(user?.id), [user?.id]);
-  // Starts with clean empty data by default (no mock data preloaded)
-  const [data, setData] = useState<AppData>(EMPTY_DATA);
+  const [data, setReactData] = useState<AppData>(EMPTY_DATA);
   const [isLoaded, setIsLoaded] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>("loading");
+  const [syncMessage, setSyncMessage] = useState<string | null>(null);
+  const [syncRequest, setSyncRequest] = useState(0);
+  const dataRef = useRef<AppData>(EMPTY_DATA);
+  const pendingRef = useRef<SyncChange[]>([]);
+  const userIdRef = useRef<string | null>(null);
+  const storageKeyRef = useRef(storageKey);
+  const hydratedRef = useRef(false);
+  const hadLocalDataRef = useRef(false);
+  const syncInFlightRef = useRef(false);
+  const syncAgainRef = useRef(false);
 
-  // Hydrates a private data space per authenticated user. The old unscoped key
-  // is migrated once so existing local data is not lost.
+  const persistLocal = useCallback((next: AppData) => {
+    try {
+      const currentId = userIdRef.current;
+      if (currentId) {
+        localStorage.setItem(syncStorageKey(currentId), JSON.stringify(pendingRef.current));
+      }
+      localStorage.setItem(storageKeyRef.current, JSON.stringify(next));
+      return true;
+    } catch (error) {
+      console.error("Nexus OS: Erro ao salvar os dados no dispositivo", error);
+      setSyncStatus("error");
+      setSyncMessage(
+        "O armazenamento deste aparelho está indisponível ou cheio. Exporte um backup antes de sair.",
+      );
+      return false;
+    }
+  }, []);
+
+  // All existing store actions pass through here; changes and the outbox are
+  // written synchronously before React paints, including a quick sign-out.
+  const setData = useCallback(
+    (action: SetStateAction<AppData>) => {
+      const previous = dataRef.current;
+      const next =
+        typeof action === "function" ? (action as (current: AppData) => AppData)(previous) : action;
+      if (next === previous) return;
+      dataRef.current = next;
+      setReactData(next);
+      if (!hydratedRef.current) return;
+      const changes = diffWorkspace(previous, next);
+      if (changes.length === 0) return;
+      const queued = [...pendingRef.current, ...changes];
+      pendingRef.current = syncInFlightRef.current ? queued : compactSyncChanges(queued);
+      if (persistLocal(next)) {
+        setSyncStatus("pending");
+        setSyncMessage(null);
+      }
+      setSyncRequest((current) => current + 1);
+    },
+    [persistLocal],
+  );
+
+  // Restore each account's cached snapshot and durable outbox immediately.
   useEffect(() => {
+    hydratedRef.current = false;
+    userIdRef.current = user?.id || null;
+    storageKeyRef.current = storageKey;
     setIsLoaded(false);
-    setData(EMPTY_DATA);
+    setSyncStatus("loading");
+    setSyncMessage(null);
+    let parsed: AppData | null = null;
     try {
       if (typeof window !== "undefined") {
         const scopedRaw = localStorage.getItem(storageKey);
         const legacyRaw = user?.id ? localStorage.getItem(STORAGE_KEY) : null;
-        const parsed = parseAppData(scopedRaw || legacyRaw);
-        if (parsed) {
-          setData(parsed);
-          if (!scopedRaw && legacyRaw) {
-            localStorage.setItem(storageKey, legacyRaw);
-            localStorage.removeItem(STORAGE_KEY);
-          }
+        parsed = parseAppData(scopedRaw || legacyRaw);
+        hadLocalDataRef.current = Boolean(parsed);
+        pendingRef.current = user?.id ? readPendingChanges(syncStorageKey(user.id)) : [];
+        if (!scopedRaw && legacyRaw && parsed) {
+          localStorage.setItem(storageKey, legacyRaw);
+          localStorage.removeItem(STORAGE_KEY);
         }
       }
     } catch (err) {
       console.error("Nexus OS: Erro ao carregar dados do armazenamento local", err);
     } finally {
+      dataRef.current = applyWorkspaceChanges(parsed || EMPTY_DATA, pendingRef.current);
+      setReactData(dataRef.current);
+      hydratedRef.current = true;
       setIsLoaded(true);
+      setSyncStatus(user?.id && isSupabaseConfigured && !isLocalSession ? "pending" : "local");
+      if (user?.id && !isLocalSession) setSyncRequest((current) => current + 1);
+    }
+  }, [storageKey, user?.id, isLocalSession]);
 
-      // Remote reads are performed only after a real Supabase session exists;
-      // local sessions must never receive another user's remote data.
-      if (isSupabaseConfigured && user && !isLocalSession) {
-        fetchRemoteAppData().then((remoteData) => {
-          if (
-            remoteData &&
-            (remoteData.projects?.length ||
-              remoteData.showcase?.length ||
-              remoteData.clients?.length)
-          ) {
-            setData((prev) => ({
-              ...prev,
-              ...remoteData,
-            }));
-          }
-        });
+  const retrySync = useCallback(() => setSyncRequest((current) => current + 1), []);
+
+  const syncNow = useCallback(async () => {
+    const userId = user?.id;
+    if (!userId || userIdRef.current !== userId || !hydratedRef.current || isLocalSession) return;
+    if (!isSupabaseConfigured) {
+      setSyncStatus("error");
+      setSyncMessage("Configure o Supabase para sincronizar seus dados entre dispositivos.");
+      return;
+    }
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setSyncStatus("pending");
+      setSyncMessage("Sem conexão. Suas alterações serão enviadas quando a internet voltar.");
+      return;
+    }
+    if (syncInFlightRef.current) {
+      syncAgainRef.current = true;
+      return;
+    }
+    syncInFlightRef.current = true;
+    setSyncStatus("saving");
+    setSyncMessage(null);
+    try {
+      let completed = false;
+      for (let attempt = 0; attempt < 5 && !completed; attempt += 1) {
+        const cloud = await readCloudWorkspace(userId);
+        if (userIdRef.current !== userId) return;
+        let remote: AppData;
+        let remoteWasNormalized = false;
+        if (cloud) {
+          const parsed = parseAppData(JSON.stringify(cloud.data));
+          if (!parsed) throw new Error("invalid_cloud_workspace");
+          remote = parsed;
+          remoteWasNormalized = JSON.stringify(cloud.data) !== JSON.stringify(parsed);
+        } else {
+          const legacy = await fetchRemoteAppData(userId);
+          if (legacy === null) throw new Error("legacy_data_unavailable");
+          const parsed = parseAppData(JSON.stringify({ ...EMPTY_DATA, ...legacy }));
+          if (!parsed) throw new Error("invalid_legacy_workspace");
+          remote = parsed;
+          remoteWasNormalized = true;
+        }
+        if (userIdRef.current !== userId) return;
+        const migratedKey = migrationStorageKey(userId);
+        const needsLocalImport =
+          hadLocalDataRef.current && localStorage.getItem(migratedKey) !== "1";
+        const base = needsLocalImport ? mergeInitialWorkspace(dataRef.current, remote) : remote;
+        const captured = [...pendingRef.current];
+        const target = applyWorkspaceChanges(base, captured);
+        const mustWrite = !cloud || remoteWasNormalized || needsLocalImport || captured.length > 0;
+        if (mustWrite) {
+          const newVersion = await writeCloudWorkspace(userId, target, cloud?.version || 0);
+          if (newVersion === null) continue;
+          if (userIdRef.current !== userId) return;
+          pendingRef.current = pendingRef.current.slice(captured.length);
+          completed = true;
+        } else {
+          completed = true;
+        }
+        const current = applyWorkspaceChanges(target, pendingRef.current);
+        dataRef.current = current;
+        setReactData(current);
+        const cached = persistLocal(current);
+        if (cached) {
+          localStorage.setItem(migratedKey, "1");
+          hadLocalDataRef.current = true;
+          setSyncStatus(pendingRef.current.length ? "pending" : "synced");
+          setSyncMessage(null);
+        }
+        if (pendingRef.current.length) syncAgainRef.current = true;
+      }
+      if (!completed) throw new Error("workspace_version_conflict");
+    } catch (error) {
+      console.warn("Nexus OS: Sincronização pendente", error);
+      if (userIdRef.current === userId) {
+        setSyncStatus("error");
+        setSyncMessage(syncErrorMessage(error));
+      }
+    } finally {
+      syncInFlightRef.current = false;
+      if (syncAgainRef.current && userIdRef.current) {
+        syncAgainRef.current = false;
+        setSyncRequest((current) => current + 1);
       }
     }
-  }, [storageKey, user, isLocalSession]);
+  }, [user?.id, isLocalSession, persistLocal]);
 
-  // Persiste com pequeno atraso para não bloquear a interface em cada tecla/clique.
   useEffect(() => {
-    if (!isLoaded || typeof window === "undefined") return;
-    const timer = window.setTimeout(() => {
-      try {
-        localStorage.setItem(storageKey, JSON.stringify(data));
-      } catch (err) {
-        console.error("Nexus OS: Erro ao persistir dados no armazenamento local", err);
-      }
-    }, 250);
-
+    if (syncRequest === 0) return;
+    const timer = window.setTimeout(() => void syncNow(), 150);
     return () => window.clearTimeout(timer);
-  }, [data, isLoaded, storageKey]);
+  }, [syncRequest, syncNow]);
 
-  const loadDemoData = useCallback(() => {
-    const demo = buildMockData();
-    setData(demo);
-    if (typeof window !== "undefined") {
-      try {
-        localStorage.setItem(storageKey, JSON.stringify(demo));
-      } catch (err) {
-        console.error(err);
-      }
-    }
-    toast.success("Dados de demonstração carregados com sucesso!");
-  }, [storageKey]);
+  useEffect(() => {
+    const resume = () => {
+      if (document.visibilityState === "visible" && navigator.onLine) retrySync();
+    };
+    window.addEventListener("online", retrySync);
+    window.addEventListener("focus", retrySync);
+    document.addEventListener("visibilitychange", resume);
+    return () => {
+      window.removeEventListener("online", retrySync);
+      window.removeEventListener("focus", retrySync);
+      document.removeEventListener("visibilitychange", resume);
+    };
+  }, [retrySync]);
+
+  // A visible second device eventually receives changes without requiring a reload.
+  useEffect(() => {
+    if (!user?.id || isLocalSession) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible" && navigator.onLine) retrySync();
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [user?.id, isLocalSession, retrySync]);
 
   const clearAllData = useCallback(() => {
     setData(EMPTY_DATA);
-    if (typeof window !== "undefined") {
-      try {
-        localStorage.removeItem(storageKey);
-      } catch (err) {
-        console.error(err);
-      }
-    }
-    toast.success("Todos os dados foram apagados com sucesso!");
-  }, [storageKey]);
+    toast.success("Dados apagados neste aparelho. A sincronização será concluída em seguida.");
+  }, [setData]);
 
   const value = useMemo<StoreValue>(() => {
     const log =
@@ -305,9 +568,68 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return {
       data,
       isLoaded,
-      loadDemoData,
+      syncStatus,
+      syncMessage,
+      retrySync,
+      importProspects: (places) => {
+        const uniquePlaces = Array.from(new Map(places.map((place) => [place.id, place])).values());
+        const summary = { imported: 0, skipped: 0 };
+        setData((d) => {
+          const clients = [...d.clients];
+          const prospects = [...d.prospects];
+          const now = new Date().toISOString();
+          for (const place of uniquePlaces) {
+            const websiteKind = place.websiteKind || classifyWebsiteUrl(place.website);
+            const normalizedPlace = { ...place, websiteKind };
+            const existing = prospects.find((prospect) => sameImportedPlace(prospect, place));
+            let clientId = existing?.clientId || findClientIdForPlace(clients, normalizedPlace);
+            if (!clientId) {
+              clientId = uid();
+              clients.unshift({
+                id: clientId,
+                name: normalizedPlace.name,
+                company: normalizedPlace.name,
+                email: "",
+                phone: normalizedPlace.phone || "",
+                createdAt: now,
+              });
+            }
+            const tags = [websiteKind === "business" ? "tem site" : "sem site"];
+            if (existing) {
+              existing.clientId = clientId;
+              existing.place = normalizedPlace;
+              existing.tags = [
+                ...existing.tags.filter((tag) => tag !== "tem site" && tag !== "sem site"),
+                ...tags,
+              ];
+              existing.updatedAt = now;
+              summary.skipped += 1;
+              continue;
+            }
+            prospects.push({
+              id: uid(),
+              placeId: normalizedPlace.id,
+              clientId,
+              place: normalizedPlace,
+              stage: "new",
+              notes: "",
+              tags,
+              createdAt: now,
+              updatedAt: now,
+            });
+            summary.imported += 1;
+          }
+          if (summary.imported === 0 && summary.skipped === 0) return d;
+          return log({
+            actor: "Você",
+            action: "importou estabelecimentos",
+            target: `${summary.imported} novos, ${summary.skipped} já existentes`,
+            kind: "prospect",
+          })({ ...d, clients, prospects });
+        });
+        return summary;
+      },
       clearAllData,
-      resetToDefault: loadDemoData,
       exportData: () =>
         JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), data }, null, 2),
       importData: (raw) => {
@@ -379,14 +701,35 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return id;
       },
       updateProspect: (id, patch) =>
-        setData((d) => ({
-          ...d,
-          prospects: d.prospects.map((prospect) =>
-            prospect.id === id
-              ? { ...prospect, ...patch, updatedAt: new Date().toISOString() }
-              : prospect,
-          ),
-        })),
+        setData((d) => {
+          const clients = [...d.clients];
+          const now = new Date().toISOString();
+          const prospects = d.prospects.map((prospect) => {
+            if (prospect.id !== id) return prospect;
+
+            const nextProspect = { ...prospect, ...patch, updatedAt: now };
+            if (!nextProspect.clientId && nextProspect.place) {
+              const clientId = findClientIdForPlace(clients, nextProspect.place);
+              if (clientId) {
+                nextProspect.clientId = clientId;
+              } else {
+                const newClientId = uid();
+                clients.unshift({
+                  id: newClientId,
+                  name: nextProspect.place.name,
+                  company: nextProspect.place.name,
+                  email: "",
+                  phone: nextProspect.place.phone || "",
+                  createdAt: now,
+                });
+                nextProspect.clientId = newClientId;
+              }
+            }
+            return nextProspect;
+          });
+
+          return { ...d, clients, prospects };
+        }),
       moveProspect: (id, stage) =>
         setData((d) => ({
           ...d,
@@ -692,7 +1035,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           showcase: d.showcase.filter((s) => s.id !== id),
         })),
     };
-  }, [data, isLoaded, loadDemoData, clearAllData]);
+  }, [data, isLoaded, syncStatus, syncMessage, retrySync, clearAllData, setData]);
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }

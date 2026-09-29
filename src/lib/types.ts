@@ -11,6 +11,8 @@ export type BusinessDocumentType = "budget" | "proposal" | "contract";
 export type BudgetUnit = "unit" | "hour" | "day" | "week" | "month";
 export type BudgetCategory = "frontend" | "backend" | "automation" | "design" | "strategy";
 
+import type { GooglePlaceResult } from "./google-places";
+
 export interface BudgetPricingRules {
   hourlyRates: Record<BudgetCategory, number>;
 }
@@ -24,10 +26,12 @@ export interface Client {
   createdAt: string;
 }
 
-/** CRM-owned fields for a prospect. Google Places content is resolved on demand by placeId. */
+/** Imported Google Places details are kept with the opportunity for offline, cross-device use. */
 export interface Prospect {
   id: ID;
   placeId: string;
+  clientId?: ID | undefined;
+  place?: GooglePlaceResult | undefined;
   stage: ProspectStage;
   notes: string;
   tags: string[];

@@ -193,11 +193,28 @@ export async function testSupabaseConnection(): Promise<SupabaseStatus> {
 }
 
 // Busca dados remotos do Supabase com mapeamento de tipos
-export async function fetchRemoteAppData(): Promise<Partial<AppData> | null> {
+export async function fetchRemoteAppData(userId: string): Promise<Partial<AppData> | null> {
   if (!isSupabaseConfigured) return null;
 
   try {
-    const rowLimit = 1000;
+    const pageSize = 1000;
+    const readTable = async (table: string, columns: string) => {
+      // Columns differ by table; the legacy mapping below validates/coerces its known fields.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const rows: any[] = [];
+      for (let offset = 0; ; offset += pageSize) {
+        const { data, error } = await supabase
+          .from(table)
+          .select(columns)
+          .eq("user_id", userId)
+          .order("id", { ascending: true })
+          .range(offset, offset + pageSize - 1);
+        if (error) throw error;
+        rows.push(...(data || []));
+        if (!data || data.length < pageSize) break;
+      }
+      return { data: rows };
+    };
     const [
       clientsRes,
       projectsRes,
@@ -208,57 +225,27 @@ export async function fetchRemoteAppData(): Promise<Partial<AppData> | null> {
       showcaseRes,
       activityRes,
     ] = await Promise.all([
-      supabase.from("clients").select("id,name,company,email,phone,created_at").limit(rowLimit),
-      supabase
-        .from("projects")
-        .select(
-          "id,name,client_id,type,status,budget,start_date,due_date,priority,members,description",
-        )
-        .limit(rowLimit),
-      supabase
-        .from("tasks")
-        .select(
-          "id,title,description,project_id,status,priority,due_date,assignee,checklist,comments,attachments,created_at",
-        )
-        .limit(rowLimit),
-      supabase
-        .from("transactions")
-        .select("id,description,category,client_id,project_id,date,due_date,amount,type,status")
-        .limit(rowLimit),
-      supabase
-        .from("events")
-        .select("id,title,date,time,duration_min,client_id,project_id,kind")
-        .limit(rowLimit),
-      supabase.from("files").select("id,name,size,kind,project_id,uploaded_at").limit(rowLimit),
-      supabase
-        .from("showcase")
-        .select(
-          "id,name,description,category,price,live_url,repo_url,image_url,technologies,completed_at,featured",
-        )
-        .limit(rowLimit),
-      supabase
-        .from("activity")
-        .select("id,actor,action,target,created_at,kind")
-        .order("created_at", { ascending: false })
-        .limit(20),
+      readTable("clients", "id,name,company,email,phone,created_at"),
+      readTable(
+        "projects",
+        "id,name,client_id,type,status,budget,start_date,due_date,priority,members,description",
+      ),
+      readTable(
+        "tasks",
+        "id,title,description,project_id,status,priority,due_date,assignee,checklist,comments,attachments,created_at",
+      ),
+      readTable(
+        "transactions",
+        "id,description,category,client_id,project_id,date,due_date,amount,type,status",
+      ),
+      readTable("events", "id,title,date,time,duration_min,client_id,project_id,kind"),
+      readTable("files", "id,name,size,kind,project_id,uploaded_at"),
+      readTable(
+        "showcase",
+        "id,name,description,category,price,live_url,repo_url,image_url,technologies,completed_at,featured",
+      ),
+      readTable("activity", "id,actor,action,target,created_at,kind"),
     ]);
-
-    if (
-      [
-        clientsRes,
-        projectsRes,
-        tasksRes,
-        txRes,
-        eventsRes,
-        filesRes,
-        showcaseRes,
-        activityRes,
-      ].some((result) => result.error)
-    ) {
-      // Não substitui dados locais por listas vazias quando uma tabela está
-      // bloqueada por RLS ou quando a conexão falha parcialmente.
-      return null;
-    }
 
     return {
       clients: (clientsRes.data || []).map((c) => ({
@@ -339,14 +326,16 @@ export async function fetchRemoteAppData(): Promise<Partial<AppData> | null> {
         completedAt: s.completed_at,
         featured: s.featured ?? false,
       })),
-      activity: (activityRes.data || []).map((a) => ({
-        id: a.id,
-        actor: a.actor,
-        action: a.action,
-        target: a.target,
-        createdAt: a.created_at,
-        kind: a.kind,
-      })),
+      activity: (activityRes.data || [])
+        .map((a) => ({
+          id: a.id,
+          actor: a.actor,
+          action: a.action,
+          target: a.target,
+          createdAt: a.created_at,
+          kind: a.kind,
+        }))
+        .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))),
     };
   } catch (err) {
     console.warn("Não foi possível sincronizar com o Supabase:", err);

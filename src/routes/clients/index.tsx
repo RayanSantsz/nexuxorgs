@@ -257,11 +257,23 @@ function ProspectSummary({
   session: ReturnType<typeof useAuth>["session"];
 }) {
   const [places, setPlaces] = useState<Map<string, GooglePlaceResult>>(new Map());
+  const knownPlaces = useMemo(() => {
+    const next = new Map<string, GooglePlaceResult>();
+    prospects.forEach((prospect) => {
+      if (prospect.place) next.set(prospect.placeId, prospect.place);
+    });
+    places.forEach((place, id) => next.set(id, place));
+    return next;
+  }, [prospects, places]);
   useEffect(() => {
     if (!session?.access_token || prospects.length === 0) return;
+    const missing = prospects
+      .filter((prospect) => !prospect.place && !places.has(prospect.placeId))
+      .slice(0, 8);
+    if (missing.length === 0) return;
     let active = true;
     void Promise.all(
-      prospects.slice(0, 8).map(async (prospect) => {
+      missing.map(async (prospect) => {
         try {
           const response = await getGooglePlaceDetails({
             data: { accessToken: session.access_token, placeId: prospect.placeId },
@@ -284,15 +296,15 @@ function ProspectSummary({
     return () => {
       active = false;
     };
-  }, [prospects, session?.access_token]);
+  }, [prospects, places, session?.access_token]);
 
   const prospectsWithoutWebsite = useMemo(
     () =>
       prospects.filter((prospect) => {
-        const place = places.get(prospect.placeId);
+        const place = knownPlaces.get(prospect.placeId);
         return place ? !place.website : prospect.tags.includes("sem site");
       }),
-    [places, prospects],
+    [knownPlaces, prospects],
   );
 
   if (prospectsWithoutWebsite.length === 0) {
@@ -316,7 +328,7 @@ function ProspectSummary({
   return (
     <div className="space-y-2">
       {prospectsWithoutWebsite.slice(0, 8).map((prospect) => {
-        const place = places.get(prospect.placeId);
+        const place = knownPlaces.get(prospect.placeId);
         const client = place
           ? clients.find(
               (item) =>

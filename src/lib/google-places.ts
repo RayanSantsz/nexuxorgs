@@ -7,6 +7,7 @@ export interface GooglePlaceResult {
   address: string;
   phone: string;
   website: string;
+  websiteKind: WebsiteKind;
   mapsUrl: string;
   rating: number | null;
   reviewCount: number | null;
@@ -17,10 +18,63 @@ export interface GooglePlaceResult {
   openingHours: string[];
 }
 
+export type WebsiteKind = "business" | "social" | "none";
+
+const SOCIAL_HOSTS = new Set([
+  "instagram.com",
+  "facebook.com",
+  "fb.com",
+  "tiktok.com",
+  "linkedin.com",
+  "linktr.ee",
+  "beacons.ai",
+  "bio.link",
+  "solo.to",
+  "lnk.bio",
+  "youtube.com",
+  "youtu.be",
+]);
+
+function hostnameMatches(hostname: string, domain: string): boolean {
+  return hostname === domain || hostname.endsWith(`.${domain}`);
+}
+
+/** Classifies the URL returned by Google without treating social profiles as business websites. */
+export function classifyWebsiteUrl(value: string | undefined | null): WebsiteKind {
+  const raw = String(value || "").trim();
+  if (!raw) return "none";
+  try {
+    const url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+    const hostname = url.hostname.toLowerCase().replace(/^www\./, "");
+    if (!hostname) return "none";
+    if ([...SOCIAL_HOSTS].some((domain) => hostnameMatches(hostname, domain))) {
+      return "social";
+    }
+    return url.protocol === "http:" || url.protocol === "https:" ? "business" : "none";
+  } catch {
+    return "none";
+  }
+}
+
+export function placeWebsiteKind(
+  place: Pick<GooglePlaceResult, "website" | "websiteKind">,
+): WebsiteKind {
+  return place.websiteKind || classifyWebsiteUrl(place.website);
+}
+
 interface GooglePlacesResponse {
   places?: GooglePlace[];
   nextPageToken?: string;
 }
+
+const PROVIDER_ERROR_CODES = new Set([
+  "google_places_not_authorized",
+  "google_places_quota_exceeded",
+  "places_invalid_request",
+  "places_unavailable",
+  "places_invalid_response",
+  "places_network_error",
+]);
 
 interface GooglePlace {
   id?: string;
@@ -86,6 +140,36 @@ function serverEnv(name: string): string {
   return typeof process !== "undefined" ? process.env[name]?.trim() || "" : "";
 }
 
+function mapGoogleErrorCode(payload: unknown, httpStatus: number): string {
+  const providerError =
+    payload && typeof payload === "object" && "error" in payload
+      ? (payload as { error?: unknown }).error
+      : null;
+  const providerStatus =
+    providerError && typeof providerError === "object" && "status" in providerError
+      ? String((providerError as { status?: unknown }).status || "")
+      : "";
+
+  if (
+    httpStatus === 401 ||
+    httpStatus === 403 ||
+    providerStatus === "PERMISSION_DENIED" ||
+    providerStatus === "REQUEST_DENIED"
+  ) {
+    return "google_places_not_authorized";
+  }
+  if (httpStatus === 429 || providerStatus === "RESOURCE_EXHAUSTED") {
+    return "google_places_quota_exceeded";
+  }
+  if (httpStatus >= 500 || providerStatus === "UNAVAILABLE") {
+    return "places_unavailable";
+  }
+  if (httpStatus === 400 || providerStatus === "INVALID_ARGUMENT") {
+    return "places_invalid_request";
+  }
+  return "places_request_failed";
+}
+
 async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
   let timeout: ReturnType<typeof setTimeout> | undefined;
   const timer = new Promise<never>((_, reject) => {
@@ -129,6 +213,21 @@ async function geocodeLocation(
     throw new Error("location_not_found");
   }
   return { latitude: point.lat, longitude: point.lng };
+}
+
+function distanceInMeters(
+  first: { latitude: number; longitude: number },
+  second: { latitude: number; longitude: number },
+): number {
+  const earthRadius = 6_371_000;
+  const latitudeDelta = ((second.latitude - first.latitude) * Math.PI) / 180;
+  const longitudeDelta = ((second.longitude - first.longitude) * Math.PI) / 180;
+  const firstLatitude = (first.latitude * Math.PI) / 180;
+  const secondLatitude = (second.latitude * Math.PI) / 180;
+  const haversine =
+    Math.sin(latitudeDelta / 2) ** 2 +
+    Math.cos(firstLatitude) * Math.cos(secondLatitude) * Math.sin(longitudeDelta / 2) ** 2;
+  return 2 * earthRadius * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine));
 }
 
 async function assertAuthenticated(accessToken: string): Promise<string> {
@@ -176,6 +275,7 @@ function mapPlace(place: GooglePlace): GooglePlaceResult | null {
     address: place.formattedAddress || "Endereço não informado",
     phone: place.internationalPhoneNumber || place.nationalPhoneNumber || "",
     website: place.websiteUri || "",
+    websiteKind: classifyWebsiteUrl(place.websiteUri),
     mapsUrl:
       place.googleMapsUri || `https://www.google.com/maps/search/?api=1&query=place_id:${place.id}`,
     rating: typeof place.rating === "number" ? place.rating : null,
@@ -208,8 +308,22 @@ async function fetchGoogle<T>(
     }),
     10_000,
   );
-  if (!response.ok) throw new Error("places_request_failed");
-  return (await response.json()) as T;
+  const responseText = await response.text();
+  let payload: unknown = null;
+  if (responseText) {
+    try {
+      payload = JSON.parse(responseText) as unknown;
+    } catch {
+      payload = null;
+    }
+  }
+  if (!response.ok) {
+    const code = mapGoogleErrorCode(payload, response.status);
+    console.warn("Google Places request failed", { code, status: response.status });
+    throw new Error(code);
+  }
+  if (!payload || typeof payload !== "object") throw new Error("places_invalid_response");
+  return payload as T;
 }
 
 async function findLocationWithPlaces(
@@ -252,7 +366,9 @@ async function resolveLocation(
     }
     try {
       return await findLocationWithPlaces(location, apiKey);
-    } catch {
+    } catch (fallbackError) {
+      const fallbackCode = fallbackError instanceof Error ? fallbackError.message : "";
+      if (PROVIDER_ERROR_CODES.has(fallbackCode)) throw fallbackError;
       return null;
     }
   }
@@ -264,16 +380,15 @@ export const searchGooglePlaces = createServerFn({ method: "POST" })
     const userId = await assertAuthenticated(data.accessToken);
     enforceRateLimit(userId);
     const apiKey = serverEnv("GOOGLE_PLACES_API_KEY");
-    if (!apiKey) throw new Error("google_places_not_configured");
+    if (apiKey.length < 20) throw new Error("google_places_not_configured");
 
     if (data.pageToken) await waitForNextPage();
 
     const resolvedLocation = data.location ? await resolveLocation(data.location, apiKey) : null;
+    if (data.location && !resolvedLocation) throw new Error("location_not_found");
     const locationBias = resolvedLocation
       ? { circle: { center: resolvedLocation, radius: data.radiusMeters } }
       : undefined;
-    const textQuery =
-      data.location && !resolvedLocation ? `${data.query} em ${data.location}` : data.query;
 
     const payload = await fetchGoogle<GooglePlacesResponse>(
       "https://places.googleapis.com/v1/places:searchText",
@@ -281,7 +396,7 @@ export const searchGooglePlaces = createServerFn({ method: "POST" })
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          textQuery,
+          textQuery: data.query,
           pageSize: data.pageSize,
           languageCode: "pt-BR",
           ...(data.pageToken ? { pageToken: data.pageToken } : {}),
@@ -292,12 +407,27 @@ export const searchGooglePlaces = createServerFn({ method: "POST" })
       SEARCH_FIELDS,
     );
 
+    const mappedPlaces = (payload.places || [])
+      .map(mapPlace)
+      .filter((place): place is GooglePlaceResult => Boolean(place));
+    const places = resolvedLocation
+      ? mappedPlaces.filter(
+          (place) =>
+            place.latitude !== null &&
+            place.longitude !== null &&
+            distanceInMeters(resolvedLocation, {
+              latitude: place.latitude,
+              longitude: place.longitude,
+            }) <= data.radiusMeters,
+        )
+      : mappedPlaces;
+
     return {
-      places: (payload.places || [])
-        .map(mapPlace)
-        .filter((place): place is GooglePlaceResult => Boolean(place)),
+      places,
       nextPageToken: payload.nextPageToken || null,
       locationMatched: Boolean(resolvedLocation),
+      radiusApplied: Boolean(resolvedLocation),
+      filteredOutCount: mappedPlaces.length - places.length,
     };
   });
 
@@ -307,7 +437,7 @@ export const getGooglePlaceDetails = createServerFn({ method: "POST" })
     const userId = await assertAuthenticated(data.accessToken);
     enforceRateLimit(userId);
     const apiKey = serverEnv("GOOGLE_PLACES_API_KEY");
-    if (!apiKey) throw new Error("google_places_not_configured");
+    if (apiKey.length < 20) throw new Error("google_places_not_configured");
 
     const payload = await fetchGoogle<GooglePlace>(
       `https://places.googleapis.com/v1/places/${encodeURIComponent(data.placeId)}`,
@@ -321,7 +451,19 @@ export const getGooglePlaceDetails = createServerFn({ method: "POST" })
 export function placesErrorMessage(error: unknown): string {
   const code = error instanceof Error ? error.message : "";
   if (code === "google_places_not_configured") {
-    return "A busca não está disponível agora. Tente novamente mais tarde.";
+    return "A busca está sem uma chave do Google configurada no servidor. Reinicie o servidor após configurar GOOGLE_PLACES_API_KEY.";
+  }
+  if (code === "google_places_not_authorized") {
+    return "A chave do Google não tem acesso à Places API (New) ou está com restrição incorreta. Revise as APIs e as restrições no Google Cloud.";
+  }
+  if (code === "google_places_quota_exceeded") {
+    return "O limite da busca do Google foi atingido. Verifique a cota e o faturamento no Google Cloud antes de tentar novamente.";
+  }
+  if (code === "places_invalid_request") {
+    return "A consulta de busca é inválida. Informe um tipo de estabelecimento e um local válidos.";
+  }
+  if (code === "places_unavailable" || code === "places_network_error") {
+    return "O Google Maps está temporariamente indisponível. Revise a conexão e tente novamente.";
   }
   if (code === "unauthorized" || code === "supabase_not_configured") {
     return "Sua sessão não pôde ser validada. Entre novamente para pesquisar estabelecimentos.";
@@ -329,7 +471,11 @@ export function placesErrorMessage(error: unknown): string {
   if (code === "rate_limited") {
     return "Limite de buscas atingido. Aguarde um minuto antes de tentar novamente.";
   }
-  if (code === "request_timeout" || code === "places_request_failed") {
+  if (
+    code === "request_timeout" ||
+    code === "places_request_failed" ||
+    code === "places_invalid_response"
+  ) {
     return "O Google Maps demorou para responder. Revise a conexão e tente novamente.";
   }
   if (code === "location_not_found" || code === "location_lookup_failed") {

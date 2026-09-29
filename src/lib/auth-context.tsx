@@ -23,17 +23,6 @@ export interface AuthContextType {
     mfaRequired?: boolean;
     mfaSetupRequired?: boolean;
   }>;
-  signUp: (
-    email: string,
-    password: string,
-    fullName: string,
-  ) => Promise<{
-    error: string | null;
-    needsEmailConfirmation?: boolean;
-    isNetworkError?: boolean;
-    mfaRequired?: boolean;
-    mfaSetupRequired?: boolean;
-  }>;
   signOut: () => Promise<void>;
   userDisplayName: string;
   userEmail: string;
@@ -406,79 +395,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  // Cadastro remoto: a conta só é criada quando o Supabase está configurado.
-  const signUp = async (
-    email: string,
-    password: string,
-    fullName: string,
-  ): Promise<{
-    error: string | null;
-    needsEmailConfirmation?: boolean;
-    isNetworkError?: boolean;
-    mfaRequired?: boolean;
-    mfaSetupRequired?: boolean;
-  }> => {
-    const trimmedEmail = email.trim().toLowerCase();
-    const trimmedName = fullName.trim();
-
-    if (!isSupabaseConfigured) {
-      return {
-        error: getSupabaseConfigurationMessage(),
-        isNetworkError: false,
-      };
-    }
-
-    try {
-      const { data, error } = await withTimeout(
-        supabase.auth.signUp({
-          email: trimmedEmail,
-          password,
-          options: {
-            data: {
-              full_name: trimmedName,
-            },
-          },
-        }),
-        6000,
-      );
-
-      if (error) {
-        const { translated, isNetwork } = translateAuthError(error.message);
-        return {
-          error: isNetwork
-            ? "O servidor remoto está indisponível. Tente novamente mais tarde."
-            : translated,
-          isNetworkError: isNetwork,
-        };
-      }
-
-      if (data.session && data.user) {
-        const mfaResult = await finishRemoteSession(data.session);
-        if (mfaResult.error) return { error: mfaResult.error };
-
-        return {
-          error: null,
-          needsEmailConfirmation: false,
-          mfaRequired: Boolean(mfaResult.challengeRequired),
-          mfaSetupRequired: Boolean(mfaResult.setupRequired),
-        };
-      }
-
-      return {
-        error: null,
-        needsEmailConfirmation: true,
-        mfaRequired: false,
-        mfaSetupRequired: false,
-      };
-    } catch (error) {
-      console.warn("Aviso ao registrar usuário no Supabase remoto", error);
-      return {
-        error: "Não foi possível concluir o cadastro. Verifique sua conexão e tente novamente.",
-        isNetworkError: true,
-      };
-    }
-  };
-
   // Desconexão segura: preserva a conta salva e apenas encerra o token de sessão ativa
   const signOut = async (): Promise<void> => {
     try {
@@ -541,7 +457,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         session,
         isLoading,
         signIn,
-        signUp,
         signOut,
         userDisplayName,
         userEmail,

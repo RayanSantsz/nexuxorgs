@@ -16,6 +16,9 @@ import {
   Settings as SettingsIcon,
   Download,
   WifiOff,
+  CloudUpload,
+  Loader2,
+  RefreshCw,
 } from "lucide-react";
 import { useUI } from "./ui-context";
 import { useAuth } from "@/lib/auth-context";
@@ -38,7 +41,7 @@ const PERIODS = ["Hoje", "7 dias", "Este mês", "Este ano"];
 export function TopBar() {
   const { openCreate, setMobileNavOpen, period, setPeriod } = useUI();
   const { userDisplayName, userEmail, userInitials, userAvatarUrl, signOut } = useAuth();
-  const { data, toggleTaskDone } = useStore();
+  const { data, toggleTaskDone, syncStatus, syncMessage, retrySync } = useStore();
   const { canInstall, isInstalled, isOnline } = usePWA();
   const [installDialogOpen, setInstallDialogOpen] = useState(false);
 
@@ -155,13 +158,54 @@ export function TopBar() {
         {/* Offline indicator badge */}
         {!isOnline && (
           <div
-            title="Operando em modo offline. As alterações locais continuam seguras."
+            title="Sem internet. Confira o status da sincronização."
             className="flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-500 animate-pulse"
           >
             <WifiOff className="size-3" />
             <span className="hidden sm:inline">Offline</span>
           </div>
         )}
+
+        {syncStatus !== "synced" && syncStatus !== "local" ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                aria-label={`Sincronização: ${syncStatus === "saving" ? "enviando" : syncStatus === "pending" ? "pendente" : syncStatus === "error" ? "com problema" : "carregando"}`}
+                className={`flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  syncStatus === "error"
+                    ? "border-danger/40 bg-danger-soft text-danger"
+                    : "border-border bg-card text-muted-foreground"
+                }`}
+              >
+                {syncStatus === "saving" || syncStatus === "loading" ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <CloudUpload className="size-3.5" />
+                )}
+                <span className="hidden sm:inline">
+                  {syncStatus === "saving"
+                    ? "Enviando"
+                    : syncStatus === "error"
+                      ? "Não sincronizado"
+                      : "Pendente"}
+                </span>
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-64 rounded-xl p-2">
+              <DropdownMenuLabel className="text-xs">Status dos dados</DropdownMenuLabel>
+              <p className="px-2 pb-2 text-xs leading-5 text-muted-foreground" aria-live="polite">
+                {syncMessage ||
+                  (syncStatus === "saving" || syncStatus === "loading"
+                    ? "Enviando alterações para sua conta…"
+                    : "Alterações salvas neste aparelho. Aguardando sincronização.")}
+              </p>
+              <DropdownMenuItem onClick={retrySync} className="cursor-pointer gap-2 text-xs">
+                <RefreshCw className="size-3.5" /> Tentar sincronizar agora
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
 
         {/* PWA Install Button */}
         {!isInstalled && (

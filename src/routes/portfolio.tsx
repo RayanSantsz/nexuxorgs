@@ -10,7 +10,6 @@ import {
   Edit,
   DollarSign,
   Layers,
-  Sparkles,
   Calendar,
   Code2,
   Image as ImageIcon,
@@ -45,8 +44,7 @@ const CATEGORIES = [
 ] as const;
 
 export function PortfolioPage() {
-  const { data, addShowcaseProject, updateShowcaseProject, deleteShowcaseProject, loadDemoData } =
-    useStore();
+  const { data, addShowcaseProject, updateShowcaseProject, deleteShowcaseProject } = useStore();
 
   const [activeCategory, setActiveCategory] = useState<string>("Todos");
   const [searchQuery, setSearchQuery] = useState("");
@@ -207,17 +205,6 @@ export function PortfolioPage() {
         </div>
 
         <div className="flex items-center gap-2.5">
-          {totalCount === 0 && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={loadDemoData}
-              className="rounded-full text-xs font-semibold hover:bg-secondary"
-            >
-              <Sparkles className="size-3.5 mr-1.5 text-accent" /> Carregar Exemplos
-            </Button>
-          )}
-
           <Button
             onClick={openNewModal}
             className="rounded-full bg-ink px-4 text-xs font-semibold text-ink-foreground shadow-sm hover:opacity-90 active:scale-95 transition-all"
@@ -314,14 +301,6 @@ export function PortfolioPage() {
               className="rounded-full bg-ink text-xs font-semibold text-ink-foreground shadow-sm hover:opacity-90"
             >
               <Plus className="size-3 mr-1.5" /> Adicionar Primeiro Projeto
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={loadDemoData}
-              className="rounded-full text-xs font-semibold hover:bg-secondary"
-            >
-              <Sparkles className="size-3 mr-1.5 text-accent" /> Carregar Dados de Exemplo
             </Button>
           </div>
         </div>

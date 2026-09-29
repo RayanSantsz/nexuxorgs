@@ -12,6 +12,7 @@ import {
   GripVertical,
   LayoutGrid,
   MapPin,
+  Mail,
   MessageCircle,
   MessageSquareText,
   Pencil,
@@ -42,12 +43,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/lib/auth-context";
 import {
   getGooglePlaceDetails,
+  classifyWebsiteUrl,
+  placeWebsiteKind,
   placesErrorMessage,
   searchGooglePlaces,
   type GooglePlaceResult,
 } from "@/lib/google-places";
 import { useStore } from "@/lib/store";
-import type { MessageTemplate, Prospect, ProspectStage } from "@/lib/types";
+import type { Client, MessageTemplate, Prospect, ProspectStage } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/prospecting")({
@@ -90,6 +93,10 @@ function displayCategory(value: string): string {
     .join(" ");
 }
 
+function formatRadius(value: number): string {
+  return new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 }).format(value);
+}
+
 function normalizePhone(phone: string): string {
   const digits = phone.replace(/\D/g, "");
   if (digits.length === 10 || digits.length === 11) return `55${digits}`;
@@ -117,17 +124,37 @@ function shortAddress(address: string): string {
   return address.split(",").slice(0, 2).join(",");
 }
 
+function websiteLabel(place: GooglePlaceResult): string {
+  const kind = placeWebsiteKind(place);
+  return kind === "business" ? "Tem site" : kind === "social" ? "Rede social" : "Sem site";
+}
+
+function websiteFilterMatches(kind: ReturnType<typeof classifyWebsiteUrl>, filter: WebsiteFilter) {
+  if (filter === "all") return true;
+  if (filter === "with_site") return kind === "business";
+  return kind !== "business";
+}
+
+function prospectWebsiteKind(
+  prospect: Prospect,
+  places: Map<string, GooglePlaceResult>,
+): ReturnType<typeof classifyWebsiteUrl> {
+  const place = places.get(prospect.placeId);
+  if (place) return placeWebsiteKind(place);
+  return prospect.tags.includes("tem site") ? "business" : "none";
+}
+
 function PlaceMeta({ place }: { place: GooglePlaceResult }) {
   return (
     <div className="space-y-2 text-xs text-muted-foreground">
       <div className="flex items-start gap-2">
         <MapPin className="mt-0.5 size-3.5 shrink-0 text-accent" />
-        <span className="line-clamp-2">{shortAddress(place.address)}</span>
+        <span className="min-w-0 break-words line-clamp-2">{shortAddress(place.address)}</span>
       </div>
       {place.phone ? (
         <div className="flex items-center gap-2">
           <Phone className="size-3.5 shrink-0 text-accent" />
-          <span>{place.phone}</span>
+          <span className="min-w-0 break-words">{place.phone}</span>
         </div>
       ) : null}
     </div>
@@ -137,19 +164,36 @@ function PlaceMeta({ place }: { place: GooglePlaceResult }) {
 function PlaceCard({
   place,
   imported,
+  selected,
+  onToggle,
   onImport,
   onView,
 }: {
   place: GooglePlaceResult;
   imported: boolean;
+  selected: boolean;
+  onToggle: () => void;
   onImport: () => void;
   onView: () => void;
 }) {
   return (
-    <article className="surface-card group flex min-h-[272px] flex-col justify-between p-5 transition-colors hover:border-accent/40">
+    <article
+      className={cn(
+        "surface-card group flex w-full min-w-0 min-h-[272px] flex-col justify-between p-5 transition-colors hover:border-accent/40",
+        selected && "border-accent ring-1 ring-accent/40",
+      )}
+    >
       <div>
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
+            <input
+              type="checkbox"
+              checked={selected}
+              disabled={imported}
+              onChange={onToggle}
+              aria-label={`Selecionar ${place.name} para importação`}
+              className="size-4 shrink-0 accent-[hsl(var(--accent))]"
+            />
             <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-accent">
               <BriefcaseBusiness className="size-5" />
             </div>
@@ -172,7 +216,7 @@ function PlaceCard({
           <PlaceMeta place={place} />
           <div className="mt-4 flex flex-wrap gap-1.5">
             <span className="rounded-full bg-surface-muted px-2 py-1 text-[10px] font-semibold text-muted-foreground">
-              {place.website ? "Tem site" : "Sem site"}
+              {websiteLabel(place)}
             </span>
             {place.reviewCount ? (
               <span className="rounded-full bg-surface-muted px-2 py-1 text-[10px] font-semibold text-muted-foreground">
@@ -188,7 +232,7 @@ function PlaceCard({
           variant="outline"
           size="sm"
           onClick={onView}
-          className="h-9 flex-1 rounded-full text-xs font-semibold"
+          className="h-9 min-w-0 flex-1 rounded-full text-xs font-semibold"
         >
           Visualizar <ChevronRight className="ml-1 size-3.5" />
         </Button>
@@ -240,7 +284,7 @@ function PlaceDetailsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl gap-0 overflow-hidden p-0">
+      <DialogContent className="max-h-[calc(100dvh-1rem)] max-w-2xl gap-0 overflow-y-auto p-0">
         <div className="border-b border-border bg-surface-muted/35 p-6 sm:p-7">
           <div className="flex items-start justify-between gap-4 pr-5">
             <div className="flex min-w-0 items-start gap-3">
@@ -294,7 +338,11 @@ function PlaceDetailsDialog({
                 </span>
               ) : null}
               <span className="rounded-full bg-surface-muted px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">
-                {place.website ? "Website encontrado" : "Sem website"}
+                {placeWebsiteKind(place) === "business"
+                  ? "Website encontrado"
+                  : placeWebsiteKind(place) === "social"
+                    ? "Rede social"
+                    : "Sem website"}
               </span>
             </div>
             {place.openingHours.length > 0 ? (
@@ -318,14 +366,16 @@ function PlaceDetailsDialog({
               >
                 Abrir no Google Maps <ExternalLink className="size-3.5" />
               </a>
-              {place.website ? (
+              {placeWebsiteKind(place) !== "none" ? (
                 <a
                   href={place.website}
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border px-3 text-xs font-semibold text-foreground transition-colors hover:bg-secondary"
                 >
-                  <Globe2 className="size-3.5" /> Site <ExternalLink className="size-3.5" />
+                  <Globe2 className="size-3.5" />
+                  {placeWebsiteKind(place) === "social" ? "Perfil social" : "Site"}{" "}
+                  <ExternalLink className="size-3.5" />
                 </a>
               ) : null}
             </div>
@@ -402,24 +452,31 @@ function PlaceDetailsDialog({
 function ProspectEditorDialog({
   prospect,
   place,
+  client,
   open,
   onOpenChange,
   onSave,
+  onUpdateClient,
   onDelete,
   onWhatsApp,
+  onMarkContacted,
 }: {
   prospect: Prospect | null;
   place: GooglePlaceResult | undefined;
+  client: Client | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSave: (patch: Partial<Prospect>) => void;
+  onUpdateClient: (id: string, patch: Partial<Client>) => void;
   onDelete: () => void;
   onWhatsApp: () => void;
+  onMarkContacted: () => void;
 }) {
   const [stage, setStage] = useState<ProspectStage>("new");
   const [notes, setNotes] = useState("");
   const [tags, setTags] = useState("");
   const [nextActionAt, setNextActionAt] = useState("");
+  const [email, setEmail] = useState("");
 
   useEffect(() => {
     if (!prospect) return;
@@ -427,12 +484,14 @@ function ProspectEditorDialog({
     setNotes(prospect.notes);
     setTags(prospect.tags.join(", "));
     setNextActionAt(prospect.nextActionAt?.slice(0, 10) || "");
-  }, [prospect, open]);
+    setEmail(client?.email || "");
+  }, [client, prospect, open]);
 
   if (!prospect) return null;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (client) onUpdateClient(client.id, { email: email.trim() });
     onSave({
       stage,
       notes: notes.trim(),
@@ -463,6 +522,29 @@ function ProspectEditorDialog({
               <p className="mt-1 truncate text-xs text-muted-foreground">
                 {place?.address || `ID do local: ${prospect.placeId}`}
               </p>
+              <div className="mt-2 grid gap-1 text-xs text-muted-foreground">
+                {place?.phone || client?.phone ? (
+                  <span className="flex items-center gap-1.5">
+                    <Phone className="size-3.5" /> {place?.phone || client?.phone}
+                  </span>
+                ) : null}
+                {client?.email ? (
+                  <span className="flex items-center gap-1.5 truncate">
+                    <Mail className="size-3.5 shrink-0" /> {client.email}
+                  </span>
+                ) : null}
+                {place && placeWebsiteKind(place) !== "none" ? (
+                  <a
+                    href={place.website}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex min-w-0 items-center gap-1.5 truncate text-accent hover:underline"
+                  >
+                    <Globe2 className="size-3.5 shrink-0" />
+                    <span className="truncate">{place.website}</span>
+                  </a>
+                ) : null}
+              </div>
             </div>
             {place?.phone ? (
               <Button
@@ -504,6 +586,17 @@ function ProspectEditorDialog({
             </div>
           </div>
           <div className="space-y-1.5">
+            <Label htmlFor="prospect-email">E-mail do estabelecimento</Label>
+            <Input
+              id="prospect-email"
+              name="prospect-email"
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="contato@empresa.com"
+            />
+          </div>
+          <div className="space-y-1.5">
             <Label htmlFor="prospect-tags">Etiquetas</Label>
             <Input
               id="prospect-tags"
@@ -530,9 +623,19 @@ function ProspectEditorDialog({
               onClick={onDelete}
               className="justify-start text-xs text-danger hover:bg-danger-soft hover:text-danger sm:mr-auto"
             >
-              <Trash2 className="size-3.5" /> Excluir cliente
+              <Trash2 className="size-3.5" /> Excluir oportunidade
             </Button>
             <div className="flex gap-2">
+              {prospect.stage !== "contacted" ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={onMarkContacted}
+                  className="text-xs"
+                >
+                  Marcar como contatado
+                </Button>
+              ) : null}
               <DialogClose asChild>
                 <Button type="button" variant="outline">
                   Cancelar
@@ -552,6 +655,8 @@ function ProspectEditorDialog({
 function ProspectCard({
   prospect,
   place,
+  client,
+  draggable = true,
   onView,
   onMove,
   onWhatsApp,
@@ -559,6 +664,8 @@ function ProspectCard({
 }: {
   prospect: Prospect;
   place: GooglePlaceResult | undefined;
+  client: Client | undefined;
+  draggable?: boolean;
   onView: () => void;
   onMove: (stage: ProspectStage) => void;
   onWhatsApp: () => void;
@@ -566,12 +673,14 @@ function ProspectCard({
 }) {
   return (
     <article
-      draggable
-      onDragStart={(event) => event.dataTransfer.setData("text/plain", prospect.id)}
+      draggable={draggable}
+      onDragStart={
+        draggable ? (event) => event.dataTransfer.setData("text/plain", prospect.id) : undefined
+      }
       className="group rounded-2xl border border-border bg-card p-3.5 shadow-sm transition-colors hover:border-accent/40"
     >
       <div className="flex items-start gap-2">
-        <GripVertical className="mt-0.5 size-4 shrink-0 cursor-grab text-muted-foreground/50" />
+        <GripVertical className="mt-0.5 hidden size-4 shrink-0 cursor-grab text-muted-foreground/50 md:block" />
         <button type="button" onClick={onView} className="min-w-0 flex-1 text-left">
           <p className="truncate text-xs font-bold text-foreground group-hover:text-accent">
             {place?.name || "Carregando estabelecimento…"}
@@ -579,6 +688,20 @@ function ProspectCard({
           <p className="mt-1 truncate text-[10px] text-muted-foreground">
             {place ? shortAddress(place.address) : `ID ${prospect.placeId.slice(0, 10)}…`}
           </p>
+          <div className="mt-2 grid min-w-0 gap-1 text-[10px] text-muted-foreground">
+            {place?.phone || client?.phone ? (
+              <span className="flex min-w-0 items-center gap-1.5">
+                <Phone className="size-3 shrink-0" />
+                <span className="truncate">{place?.phone || client?.phone}</span>
+              </span>
+            ) : null}
+            {client?.email ? (
+              <span className="flex min-w-0 items-center gap-1.5">
+                <Mail className="size-3 shrink-0" />
+                <span className="truncate">{client.email}</span>
+              </span>
+            ) : null}
+          </div>
         </button>
         <button
           type="button"
@@ -594,7 +717,7 @@ function ProspectCard({
             event.stopPropagation();
             onDelete();
           }}
-          aria-label="Excluir cliente do Kanban"
+          aria-label="Excluir oportunidade do Kanban"
           className="rounded-lg p-1 text-muted-foreground hover:bg-danger-soft hover:text-danger"
         >
           <Trash2 className="size-3.5" />
@@ -609,12 +732,24 @@ function ProspectCard({
             {tag}
           </span>
         ))}
-        {!place?.website ? (
+        {place && placeWebsiteKind(place) !== "business" ? (
           <span className="rounded-full bg-warning/10 px-2 py-0.5 text-[9px] font-semibold text-warning">
-            Sem site
+            {websiteLabel(place)}
           </span>
         ) : null}
       </div>
+      {place && placeWebsiteKind(place) !== "none" ? (
+        <a
+          href={place.website}
+          target="_blank"
+          rel="noreferrer"
+          onClick={(event) => event.stopPropagation()}
+          className="mt-2 flex min-w-0 items-center gap-1.5 truncate text-[10px] text-accent hover:underline"
+        >
+          <Globe2 className="size-3 shrink-0" />
+          <span className="truncate">{place.website}</span>
+        </a>
+      ) : null}
       {prospect.notes ? (
         <p className="mt-3 line-clamp-2 text-[11px] leading-4 text-muted-foreground">
           {prospect.notes}
@@ -728,6 +863,7 @@ function SearchPanel({
   onLoadMore,
   onRadiusChange,
   onImport,
+  onImportMany,
   onView,
 }: {
   results: GooglePlaceResult[];
@@ -741,22 +877,37 @@ function SearchPanel({
   onLoadMore: () => void;
   onRadiusChange: (value: number) => void;
   onImport: (place: GooglePlaceResult) => void;
+  onImportMany: (places: GooglePlaceResult[]) => void;
   onView: (place: GooglePlaceResult) => void;
 }) {
   const [category, setCategory] = useState("");
   const [location, setLocation] = useState("");
   const [websiteFilter, setWebsiteFilter] = useState<WebsiteFilter>("all");
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const filteredResults = useMemo(
-    () =>
-      results.filter((place) =>
-        websiteFilter === "all"
-          ? true
-          : websiteFilter === "with_site"
-            ? Boolean(place.website)
-            : !place.website,
-      ),
+    () => results.filter((place) => websiteFilterMatches(placeWebsiteKind(place), websiteFilter)),
     [results, websiteFilter],
   );
+  const selectedPlaces = filteredResults.filter(
+    (place) => selectedIds.has(place.id) && !importedPlaceIds.has(place.id),
+  );
+
+  useEffect(() => {
+    const visibleIds = new Set(filteredResults.map((place) => place.id));
+    setSelectedIds((current) => {
+      const next = new Set([...current].filter((id) => visibleIds.has(id)));
+      return next.size === current.size ? current : next;
+    });
+  }, [filteredResults]);
+
+  const toggleSelected = (placeId: string) => {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (next.has(placeId)) next.delete(placeId);
+      else next.add(placeId);
+      return next;
+    });
+  };
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const query = category.trim();
@@ -911,17 +1062,39 @@ function SearchPanel({
             </span>
           </div>
           {filteredResults.length > 0 ? (
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {filteredResults.map((place) => (
-                <PlaceCard
-                  key={place.id}
-                  place={place}
-                  imported={importedPlaceIds.has(place.id)}
-                  onImport={() => onImport(place)}
-                  onView={() => onView(place)}
-                />
-              ))}
-            </div>
+            <>
+              {selectedPlaces.length > 0 ? (
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent/25 bg-accent-soft/10 p-3">
+                  <p className="text-xs font-semibold text-foreground">
+                    {selectedPlaces.length} selecionado(s) para importar
+                  </p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      onImportMany(selectedPlaces);
+                      setSelectedIds(new Set());
+                    }}
+                    className="h-9 rounded-full bg-ink text-xs font-semibold text-ink-foreground hover:opacity-90"
+                  >
+                    <Plus className="size-3.5" /> Importar selecionados
+                  </Button>
+                </div>
+              ) : null}
+              <div className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {filteredResults.map((place) => (
+                  <PlaceCard
+                    key={place.id}
+                    place={place}
+                    imported={importedPlaceIds.has(place.id)}
+                    selected={selectedIds.has(place.id)}
+                    onToggle={() => toggleSelected(place.id)}
+                    onImport={() => onImport(place)}
+                    onView={() => onView(place)}
+                  />
+                ))}
+              </div>
+            </>
           ) : (
             <div className="surface-card border-dashed p-8 text-center">
               <p className="text-sm font-semibold text-foreground">
@@ -954,6 +1127,7 @@ function SearchPanel({
 function PipelineBoard({
   prospects,
   placeDetails,
+  clients,
   onView,
   onMove,
   onWhatsApp,
@@ -961,6 +1135,7 @@ function PipelineBoard({
 }: {
   prospects: Prospect[];
   placeDetails: Map<string, GooglePlaceResult>;
+  clients: Map<string, Client>;
   onView: (prospect: Prospect) => void;
   onMove: (id: string, stage: ProspectStage) => void;
   onWhatsApp: (prospect: Prospect) => void;
@@ -974,7 +1149,7 @@ function PipelineBoard({
     setDragOver(null);
   };
   return (
-    <div className="overflow-x-auto pb-3">
+    <div className="hidden overflow-x-auto pb-3 md:block">
       <div className="flex min-w-max gap-3">
         {STAGES.map((stage) => {
           const items = prospects.filter((prospect) => prospect.stage === stage.id);
@@ -1015,6 +1190,7 @@ function PipelineBoard({
                       key={prospect.id}
                       prospect={prospect}
                       place={placeDetails.get(prospect.placeId)}
+                      client={prospect.clientId ? clients.get(prospect.clientId) : undefined}
                       onView={() => onView(prospect)}
                       onMove={(next) => onMove(prospect.id, next)}
                       onWhatsApp={() => onWhatsApp(prospect)}
@@ -1028,6 +1204,69 @@ function PipelineBoard({
         })}
       </div>
     </div>
+  );
+}
+
+function MobilePipeline({
+  prospects,
+  placeDetails,
+  clients,
+  onView,
+  onMove,
+  onWhatsApp,
+  onDelete,
+}: {
+  prospects: Prospect[];
+  placeDetails: Map<string, GooglePlaceResult>;
+  clients: Map<string, Client>;
+  onView: (prospect: Prospect) => void;
+  onMove: (id: string, stage: ProspectStage) => void;
+  onWhatsApp: (prospect: Prospect) => void;
+  onDelete: (prospect: Prospect) => void;
+}) {
+  const [stage, setStage] = useState<ProspectStage>("new");
+  const visible = prospects.filter((prospect) => prospect.stage === stage);
+  return (
+    <section className="min-w-0 space-y-3 md:hidden" aria-label="Oportunidades por etapa">
+      <div className="rounded-2xl border border-border bg-surface-muted/30 p-3">
+        <Label htmlFor="mobile-prospect-stage" className="mb-2 block text-xs font-semibold">
+          Etapa do pipeline
+        </Label>
+        <select
+          id="mobile-prospect-stage"
+          value={stage}
+          onChange={(event) => setStage(event.target.value as ProspectStage)}
+          className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {STAGES.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.label} ({prospects.filter((prospect) => prospect.stage === item.id).length})
+            </option>
+          ))}
+        </select>
+      </div>
+      {visible.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+          Nenhuma oportunidade nesta etapa.
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {visible.map((prospect) => (
+            <ProspectCard
+              key={prospect.id}
+              prospect={prospect}
+              place={placeDetails.get(prospect.placeId)}
+              client={prospect.clientId ? clients.get(prospect.clientId) : undefined}
+              draggable={false}
+              onView={() => onView(prospect)}
+              onMove={(next) => onMove(prospect.id, next)}
+              onWhatsApp={() => onWhatsApp(prospect)}
+              onDelete={() => onDelete(prospect)}
+            />
+          ))}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -1133,8 +1372,8 @@ function ProspectingPage() {
   const { session, user } = useAuth();
   const {
     data,
-    addClient,
-    addProspect,
+    importProspects,
+    updateClient,
     updateProspect,
     moveProspect,
     deleteProspect,
@@ -1148,6 +1387,14 @@ function ProspectingPage() {
   const [pagesLoaded, setPagesLoaded] = useState(0);
   const [lastSearch, setLastSearch] = useState<SearchRequest | null>(null);
   const [placeDetails, setPlaceDetails] = useState<Map<string, GooglePlaceResult>>(new Map());
+  const knownPlaces = useMemo(() => {
+    const places = new Map<string, GooglePlaceResult>();
+    data.prospects.forEach((prospect) => {
+      if (prospect.place) places.set(prospect.placeId, prospect.place);
+    });
+    placeDetails.forEach((place, id) => places.set(id, place));
+    return places;
+  }, [data.prospects, placeDetails]);
   const [isSearching, setIsSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [searchNotice, setSearchNotice] = useState<string | null>(null);
@@ -1156,6 +1403,7 @@ function ProspectingPage() {
   const [templateDialogOpen, setTemplateDialogOpen] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState<Partial<MessageTemplate> | null>(null);
   const [pipelineSearch, setPipelineSearch] = useState("");
+  const [pipelineWebsiteFilter, setPipelineWebsiteFilter] = useState<WebsiteFilter>("all");
   const [radiusKm, setRadiusKm] = useState(DEFAULT_RADIUS_KM);
   const [radiusLoaded, setRadiusLoaded] = useState(false);
   const radiusStorageKey = user?.id ? `nexus_prospecting_radius_v1_${user.id}` : null;
@@ -1189,32 +1437,40 @@ function ProspectingPage() {
     () => new Set(data.prospects.map((prospect) => prospect.placeId)),
     [data.prospects],
   );
+  const clientMap = useMemo(
+    () => new Map(data.clients.map((client) => [client.id, client])),
+    [data.clients],
+  );
+  const activeProspect = selectedProspect
+    ? data.prospects.find((prospect) => prospect.id === selectedProspect.id) || selectedProspect
+    : null;
   const noWebsiteProspects = useMemo(
     () =>
-      data.prospects.filter((prospect) => {
-        const place = placeDetails.get(prospect.placeId);
-        return place ? !place.website : prospect.tags.includes("sem site");
-      }),
-    [data.prospects, placeDetails],
+      data.prospects.filter(
+        (prospect) => prospectWebsiteKind(prospect, knownPlaces) !== "business",
+      ),
+    [data.prospects, knownPlaces],
   );
   const filteredProspects = useMemo(() => {
     const query = pipelineSearch.toLowerCase().trim();
-    if (!query) return noWebsiteProspects;
-    return noWebsiteProspects.filter((prospect) => {
-      const place = placeDetails.get(prospect.placeId);
+    return data.prospects.filter((prospect) => {
+      const kind = prospectWebsiteKind(prospect, knownPlaces);
+      if (!websiteFilterMatches(kind, pipelineWebsiteFilter)) return false;
+      const place = knownPlaces.get(prospect.placeId);
       return (
+        !query ||
         place?.name.toLowerCase().includes(query) ||
         place?.address.toLowerCase().includes(query) ||
         prospect.tags.some((tag) => tag.toLowerCase().includes(query))
       );
     });
-  }, [noWebsiteProspects, pipelineSearch, placeDetails]);
+  }, [data.prospects, pipelineSearch, pipelineWebsiteFilter, knownPlaces]);
 
   useEffect(() => {
     const token = session?.access_token;
     if (!token || data.prospects.length === 0) return;
     const missing = data.prospects
-      .filter((prospect) => !placeDetails.has(prospect.placeId))
+      .filter((prospect) => !knownPlaces.has(prospect.placeId))
       .slice(0, 12);
     if (missing.length === 0) return;
     let active = true;
@@ -1224,52 +1480,28 @@ function ProspectingPage() {
           const response = await getGooglePlaceDetails({
             data: { accessToken: token, placeId: prospect.placeId },
           });
-          return response.place;
+          return { prospect, place: response.place };
         } catch {
           return null;
         }
       }),
-    ).then((places) => {
+    ).then((items) => {
       if (!active) return;
       setPlaceDetails((current) => {
         const next = new Map(current);
-        places.forEach((place) => {
-          if (place) next.set(place.id, place);
+        items.forEach((item) => {
+          if (item?.place) next.set(item.place.id, item.place);
         });
         return next;
+      });
+      items.forEach((item) => {
+        if (item?.place) updateProspect(item.prospect.id, { place: item.place });
       });
     });
     return () => {
       active = false;
     };
-  }, [data.prospects, placeDetails, session?.access_token]);
-
-  useEffect(() => {
-    const placesToAdd = data.prospects
-      .map((prospect) => placeDetails.get(prospect.placeId))
-      .filter((place): place is GooglePlaceResult => Boolean(place))
-      .filter((place) => {
-        const name = place.name.trim().toLowerCase();
-        const phone = normalizePhone(place.phone);
-        return !data.clients.some(
-          (client) =>
-            (phone && normalizePhone(client.phone) === phone) ||
-            String(client.company || "")
-              .trim()
-              .toLowerCase() === name,
-        );
-      });
-
-    if (placesToAdd.length === 0) return;
-    placesToAdd.forEach((place) => {
-      addClient({
-        name: place.name,
-        company: place.name,
-        email: "",
-        phone: place.phone || "",
-      });
-    });
-  }, [addClient, data.clients, data.prospects, placeDetails]);
+  }, [data.prospects, knownPlaces, session?.access_token, updateProspect]);
 
   const handleSearch = async (request: SearchRequest, append = false) => {
     if (!session?.access_token) {
@@ -1299,8 +1531,8 @@ function ProspectingPage() {
       setPagesLoaded(nextPage);
       setNextPageToken(nextPage < 3 ? response.nextPageToken || null : null);
       setSearchNotice(
-        request.location && !response.locationMatched
-          ? "O local foi usado na consulta. Informe um endereço mais específico para limitar pelo raio."
+        request.location && response.radiusApplied
+          ? `Resultados limitados a ${formatRadius(request.radiusMeters / 1_000)} km de ${request.location}.`
           : null,
       );
       setPlaceDetails(
@@ -1322,37 +1554,26 @@ function ProspectingPage() {
   };
 
   const handleImport = (place: GooglePlaceResult) => {
-    if (importedPlaceIds.has(place.id)) return;
-
-    const normalizedPlaceName = place.name.trim().toLowerCase();
-    const clientAlreadyExists = data.clients.some(
-      (client) =>
-        (place.phone && normalizePhone(client.phone) === normalizePhone(place.phone)) ||
-        String(client.company || "")
-          .trim()
-          .toLowerCase() === normalizedPlaceName,
-    );
-
-    if (!clientAlreadyExists) {
-      addClient({
-        name: place.name,
-        company: place.name,
-        email: "",
-        phone: place.phone || "",
-      });
-    }
-
-    addProspect({
-      placeId: place.id,
-      stage: "new",
-      notes: "",
-      tags: place.website ? ["tem site"] : ["sem site"],
-    });
+    const summary = importProspects([place]);
     setPlaceDetails((current) => new Map(current).set(place.id, place));
     toast.success(
-      clientAlreadyExists
-        ? "Oportunidade adicionada. O cliente já está na sua base."
-        : "Cliente adicionado à base e ao pipeline.",
+      summary.imported > 0
+        ? "Cliente e oportunidade adicionados."
+        : "Este estabelecimento já está na sua base e no pipeline.",
+    );
+  };
+
+  const handleImportMany = (places: GooglePlaceResult[]) => {
+    const summary = importProspects(places);
+    setPlaceDetails((current) => {
+      const next = new Map(current);
+      places.forEach((place) => next.set(place.id, place));
+      return next;
+    });
+    toast.success(
+      summary.imported > 0
+        ? `${summary.imported} estabelecimento(s) importado(s) para a base e o pipeline.`
+        : "Os estabelecimentos selecionados já estão na base e no pipeline.",
     );
   };
 
@@ -1361,7 +1582,7 @@ function ProspectingPage() {
   };
 
   const handleWhatsApp = (prospect: Prospect) => {
-    const place = placeDetails.get(prospect.placeId);
+    const place = knownPlaces.get(prospect.placeId);
     const template = data.messageTemplates[0];
     const url = place && whatsAppUrl(place.phone, templateMessage(template, place));
     if (!url) {
@@ -1369,16 +1590,22 @@ function ProspectingPage() {
       return;
     }
     window.open(url, "_blank", "noopener,noreferrer");
+  };
+
+  const handleMarkContacted = (prospect: Prospect) => {
     moveProspect(prospect.id, "contacted");
+    setSelectedProspect(null);
+    toast.success("Oportunidade marcada como contatada.");
   };
 
   const handleDeleteProspect = (prospect: Prospect) => {
-    const place = placeDetails.get(prospect.placeId);
-    const name = place?.name || "este cliente";
-    if (!window.confirm(`Excluir ${name} definitivamente da sua base?`)) return;
+    const place = knownPlaces.get(prospect.placeId);
+    const name = place?.name || "esta oportunidade";
+    if (!window.confirm(`Excluir a oportunidade de ${name}? O cliente da base não será removido.`))
+      return;
     deleteProspect(prospect.id);
     if (selectedProspect?.id === prospect.id) setSelectedProspect(null);
-    toast.success("Cliente removido definitivamente.");
+    toast.success("Oportunidade removida.");
   };
 
   const saveTemplate = (name: string, body: string) => {
@@ -1426,7 +1653,7 @@ function ProspectingPage() {
           </Link>
         </div>
       </div>
-      <div className="flex gap-1 overflow-x-auto rounded-2xl border border-border bg-surface-muted/40 p-1.5 sm:w-fit">
+      <div className="grid grid-cols-3 gap-1 rounded-2xl border border-border bg-surface-muted/40 p-1.5 sm:flex sm:w-fit">
         {(
           [
             { id: "search", label: "Buscar negócios", icon: Search },
@@ -1441,7 +1668,7 @@ function ProspectingPage() {
               type="button"
               onClick={() => setActiveTab(tabItem.id)}
               className={cn(
-                "flex h-9 shrink-0 items-center gap-2 rounded-xl px-3 text-xs font-semibold transition-colors",
+                "flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-xl px-1 text-center text-[10px] font-semibold leading-tight transition-colors sm:h-9 sm:min-h-0 sm:gap-2 sm:px-3 sm:text-xs",
                 activeTab === tabItem.id
                   ? "bg-ink text-ink-foreground shadow-sm"
                   : "text-muted-foreground hover:text-foreground",
@@ -1466,6 +1693,7 @@ function ProspectingPage() {
           onLoadMore={handleLoadMore}
           onRadiusChange={setRadiusKm}
           onImport={handleImport}
+          onImportMany={handleImportMany}
           onView={setSelectedPlace}
         />
       ) : null}
@@ -1473,25 +1701,47 @@ function ProspectingPage() {
         <div className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-xs font-bold text-foreground">Oportunidades sem site</p>
+              <p className="text-xs font-bold text-foreground">Oportunidades importadas</p>
               <p className="mt-1 text-xs text-muted-foreground">
-                Estabelecimentos sem site, organizados por etapa comercial.
+                Organize todos os estabelecimentos importados por etapa comercial.
               </p>
             </div>
-            <div className="relative w-full sm:w-64">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={pipelineSearch}
-                onChange={(event) => setPipelineSearch(event.target.value)}
-                placeholder="Filtrar pipeline"
-                aria-label="Filtrar pipeline"
-                className="h-9 rounded-full pl-9 text-xs"
-              />
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+              <div className="relative w-full sm:w-64">
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={pipelineSearch}
+                  onChange={(event) => setPipelineSearch(event.target.value)}
+                  placeholder="Filtrar pipeline…"
+                  aria-label="Filtrar pipeline"
+                  className="h-9 w-full rounded-full pl-9 text-xs"
+                />
+              </div>
+              <select
+                value={pipelineWebsiteFilter}
+                onChange={(event) => setPipelineWebsiteFilter(event.target.value as WebsiteFilter)}
+                aria-label="Filtrar oportunidades por presença de site"
+                className="h-9 w-full rounded-full border border-border bg-card px-3 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-36"
+              >
+                <option value="all">Todos</option>
+                <option value="with_site">Com site</option>
+                <option value="without_site">Sem site</option>
+              </select>
             </div>
           </div>
           <PipelineBoard
             prospects={filteredProspects}
-            placeDetails={placeDetails}
+            placeDetails={knownPlaces}
+            clients={clientMap}
+            onView={handleViewProspect}
+            onMove={(id, stage) => moveProspect(id, stage)}
+            onWhatsApp={handleWhatsApp}
+            onDelete={handleDeleteProspect}
+          />
+          <MobilePipeline
+            prospects={filteredProspects}
+            placeDetails={knownPlaces}
+            clients={clientMap}
             onView={handleViewProspect}
             onMove={(id, stage) => moveProspect(id, stage)}
             onWhatsApp={handleWhatsApp}
@@ -1526,9 +1776,10 @@ function ProspectingPage() {
         templates={data.messageTemplates}
       />
       <ProspectEditorDialog
-        prospect={selectedProspect}
-        place={selectedProspect ? placeDetails.get(selectedProspect.placeId) : undefined}
-        open={Boolean(selectedProspect)}
+        prospect={activeProspect}
+        place={activeProspect ? knownPlaces.get(activeProspect.placeId) : undefined}
+        client={activeProspect?.clientId ? clientMap.get(activeProspect.clientId) : undefined}
+        open={Boolean(activeProspect)}
         onOpenChange={(open) => {
           if (!open) setSelectedProspect(null);
         }}
@@ -1538,12 +1789,16 @@ function ProspectingPage() {
           setSelectedProspect(null);
           toast.success("Prospect atualizado.");
         }}
+        onUpdateClient={updateClient}
         onDelete={() => {
           if (!selectedProspect) return;
           handleDeleteProspect(selectedProspect);
         }}
         onWhatsApp={() => {
           if (selectedProspect) handleWhatsApp(selectedProspect);
+        }}
+        onMarkContacted={() => {
+          if (selectedProspect) handleMarkContacted(selectedProspect);
         }}
       />
       <TemplateEditorDialog
