@@ -14,6 +14,13 @@ const empty = () => ({
   projects: [],
   tasks: [],
   transactions: [],
+  financeAccounts: [],
+  financeCategories: [],
+  financeBudgets: [],
+  financeCards: [],
+  financeRecurrences: [],
+  financeGoals: [],
+  financeTransfers: [],
   events: [],
   activity: [],
   files: [],
@@ -43,6 +50,7 @@ const {
   diffWorkspace,
   isSyncChange,
   mergeInitialWorkspace,
+  migrationBaseWorkspace,
 } = exported;
 
 test("a primeira migração preserva valores locais e registros remotos distintos", () => {
@@ -130,4 +138,55 @@ test("compactar a fila mantém a última edição e a última ordem", () => {
     Array.from(full.clients, (client) => `${client.id}:${client.name}`),
   );
   assert.equal(compactSyncChanges(changes).length, 3);
+});
+
+test("uma edição local pendente não recria um registro removido em uma versão remota posterior", () => {
+  const before = empty();
+  before.clients.push({ id: "deleted-remotely", name: "Cliente antigo" });
+  const after = empty();
+  after.clients.push({ id: "deleted-remotely", name: "Edição offline" });
+  const remote = empty();
+  remote.clients.push({ id: "other", name: "Preservado" });
+  const merged = applyWorkspaceChanges(remote, diffWorkspace(before, after));
+  assert.deepEqual(Array.from(merged.clients, (client) => client.id), ["other"]);
+});
+
+test("a migração importa cache local quando o legado está vazio, mas não recicla snapshot antigo sobre nuvem existente", () => {
+  const local = empty();
+  local.clients.push({ id: "local-only", name: "Local" });
+  const remote = empty();
+  remote.clients.push({ id: "cloud", name: "Nuvem" });
+  assert.deepEqual(
+    Array.from(migrationBaseWorkspace(local, remote, true).clients, (client) => client.id),
+    ["cloud"],
+  );
+  assert.deepEqual(
+    Array.from(migrationBaseWorkspace(local, empty(), false).clients, (client) => client.id),
+    ["local-only"],
+  );
+});
+
+test("edições simultâneas preservam campos diferentes e usam a versão remota no conflito", () => {
+  const base = { id: "client", name: "Ana", email: "ana@old.test", phone: "111" };
+  const local = { ...base, name: "Ana Santos", email: "ana@local.test" };
+  const remote = { ...base, email: "ana@remote.test", phone: "222" };
+  const changes = diffWorkspace(
+    { ...empty(), clients: [base] },
+    { ...empty(), clients: [local] },
+  );
+  const merged = applyWorkspaceChanges({ ...empty(), clients: [remote] }, changes).clients[0];
+  assert.equal(merged.name, "Ana Santos");
+  assert.equal(merged.email, "ana@remote.test");
+  assert.equal(merged.phone, "222");
+});
+
+test("as novas categorias e finanças entram no diff e a exclusão não deixa o registro remoto", () => {
+  const before = empty();
+  const after = empty();
+  after.financeAccounts.push({ id: "account", name: "Conta", openingBalance: 100 });
+  const remote = empty();
+  const first = applyWorkspaceChanges(remote, diffWorkspace(before, after));
+  assert.equal(first.financeAccounts[0].openingBalance, 100);
+  const deleted = applyWorkspaceChanges(first, diffWorkspace(after, empty()));
+  assert.equal(deleted.financeAccounts.length, 0);
 });

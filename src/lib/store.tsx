@@ -15,20 +15,35 @@ import { isSupabaseConfigured, fetchRemoteAppData } from "./supabase";
 import { useAuth } from "./auth-context";
 import { effectiveTransactionStatus, todayISO } from "./format";
 import { DEFAULT_BUDGET_PRICING_RULES } from "./types";
+import {
+  advanceFinanceDate,
+  getFinanceSummary,
+  materializeRecurringTransactions,
+  portfolioReceivableAmount,
+  splitInstallments,
+} from "./finance";
 import { classifyWebsiteUrl, type GooglePlaceResult } from "./google-places";
 import {
   applyWorkspaceChanges,
   compactSyncChanges,
   diffWorkspace,
   isSyncChange,
-  mergeInitialWorkspace,
+  migrationBaseWorkspace,
   readCloudWorkspace,
+  readCloudWorkspaceVersion,
   writeCloudWorkspace,
   type SyncChange,
 } from "./workspace-sync";
 import type {
   ActivityEntry,
   AppData,
+  FinanceAccount,
+  FinanceBudget,
+  FinanceCard,
+  FinanceCategory,
+  FinanceGoal,
+  FinanceRecurrence,
+  FinanceTransfer,
   CalendarEvent,
   Client,
   BusinessDocument,
@@ -62,12 +77,58 @@ function syncStorageKey(userId: string) {
   return `${SYNC_KEY}:${userId}`;
 }
 
+function saveMigrationBackup(userId: string, local: AppData, remote: AppData): Promise<void> {
+  if (typeof indexedDB === "undefined") return Promise.reject(new Error("migration_backup_unavailable"));
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open("nexus-workspace-backups", 1);
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains("backups")) {
+        request.result.createObjectStore("backups", { keyPath: "id" });
+      }
+    };
+    request.onerror = () => reject(request.error || new Error("migration_backup_unavailable"));
+    request.onsuccess = () => {
+      const db = request.result;
+      const transaction = db.transaction("backups", "readwrite");
+      const store = transaction.objectStore("backups");
+      const id = `before-migration:${userId}`;
+      const existing = store.get(id);
+      existing.onsuccess = () => {
+        if (!existing.result) {
+          store.put({
+            id,
+            createdAt: new Date().toISOString(),
+            local,
+            remote,
+          });
+        }
+      };
+      transaction.oncomplete = () => {
+        db.close();
+        resolve();
+      };
+      transaction.onerror = () => {
+        db.close();
+        reject(transaction.error || new Error("migration_backup_failed"));
+      };
+      transaction.onabort = () => {
+        db.close();
+        reject(transaction.error || new Error("migration_backup_failed"));
+      };
+    };
+  });
+}
+
 function migrationStorageKey(userId: string) {
   return `${SYNC_KEY}:migrated:${userId}`;
 }
 
 function syncErrorMessage(error: unknown): string {
   const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
+  const message = error instanceof Error ? error.message : "";
+  if (message.startsWith("migration_backup")) {
+    return "Não foi possível salvar a cópia de segurança antes da migração. Os dados deste aparelho foram mantidos e a sincronização foi pausada.";
+  }
   if (code === "PGRST205" || code === "42P01") {
     return "A sincronização ainda não foi configurada no banco de dados. Seus dados continuam neste aparelho.";
   }
@@ -203,6 +264,59 @@ function findClientIdForPlace(clients: Client[], place: GooglePlaceResult): stri
   })?.id;
 }
 
+function detachClientHistory(data: AppData, clientIds: Set<string>): AppData {
+  if (!clientIds.size) return data;
+  const clients = new Map(data.clients.map((client) => [client.id, client]));
+  return {
+    ...data,
+    clients: data.clients.filter((client) => !clientIds.has(client.id)),
+    projects: data.projects.map((project) => {
+      if (!project.clientId || !clientIds.has(project.clientId)) return project;
+      const client = clients.get(project.clientId);
+      return { ...project, clientId: undefined, clientName: project.clientName || client?.company || client?.name };
+    }),
+    transactions: data.transactions.map((transaction) => {
+      if (!transaction.clientId || !clientIds.has(transaction.clientId)) return transaction;
+      const client = clients.get(transaction.clientId);
+      return { ...transaction, clientId: undefined, clientName: transaction.clientName || client?.company || client?.name };
+    }),
+    documents: data.documents.map((document) => {
+      if (!document.clientId || !clientIds.has(document.clientId)) return document;
+      const client = clients.get(document.clientId);
+      return {
+        ...document,
+        clientId: undefined,
+        clientName: document.clientName || client?.name || "",
+        company: document.company || client?.company || "",
+        email: document.email || client?.email || "",
+        phone: document.phone || client?.phone || "",
+      };
+    }),
+    prospects: data.prospects.map((prospect) =>
+      prospect.clientId && clientIds.has(prospect.clientId)
+        ? { ...prospect, clientId: undefined }
+        : prospect,
+    ),
+    events: data.events.map((event) =>
+      event.clientId && clientIds.has(event.clientId) ? { ...event, clientId: undefined } : event,
+    ),
+    financeRecurrences: data.financeRecurrences.map((item) =>
+      item.clientId && clientIds.has(item.clientId) ? { ...item, clientId: undefined } : item,
+    ),
+  };
+}
+
+function prospectClientHasHistory(data: AppData, clientId: string, prospectId: string) {
+  return (
+    data.projects.some((project) => project.clientId === clientId) ||
+    data.transactions.some((transaction) => transaction.clientId === clientId) ||
+    data.documents.some((document) => document.clientId === clientId) ||
+    data.events.some((event) => event.clientId === clientId) ||
+    data.financeRecurrences.some((recurrence) => recurrence.clientId === clientId) ||
+    data.prospects.some((prospect) => prospect.id !== prospectId && prospect.clientId === clientId)
+  );
+}
+
 function sameImportedPlace(prospect: Prospect, place: GooglePlaceResult): boolean {
   if (prospect.placeId === place.id) return true;
   const savedPlace = prospect.place;
@@ -279,6 +393,17 @@ function parseAppData(raw: string | null): AppData | null {
       projects: Array.isArray(parsed.projects) ? parsed.projects : [],
       tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
       transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
+      financeAccounts: Array.isArray(parsed.financeAccounts) ? parsed.financeAccounts : [],
+      financeCategories: Array.isArray(parsed.financeCategories)
+        ? parsed.financeCategories
+        : EMPTY_DATA.financeCategories,
+      financeBudgets: Array.isArray(parsed.financeBudgets) ? parsed.financeBudgets : [],
+      financeCards: Array.isArray(parsed.financeCards) ? parsed.financeCards : [],
+      financeRecurrences: Array.isArray(parsed.financeRecurrences)
+        ? parsed.financeRecurrences
+        : [],
+      financeGoals: Array.isArray(parsed.financeGoals) ? parsed.financeGoals : [],
+      financeTransfers: Array.isArray(parsed.financeTransfers) ? parsed.financeTransfers : [],
       events: Array.isArray(parsed.events) ? parsed.events : [],
       activity: Array.isArray(parsed.activity) ? parsed.activity : [],
       files: Array.isArray(parsed.files) ? parsed.files : [],
@@ -299,6 +424,7 @@ interface StoreValue {
   addClients: (clients: Array<Omit<Client, "id" | "createdAt">>) => number;
   updateClient: (id: string, patch: Partial<Client>) => void;
   deleteClient: (id: string) => void;
+  deleteAllClients: () => void;
   addProspect: (prospect: Omit<Prospect, "id" | "createdAt" | "updatedAt">) => string;
   importProspects: (places: GooglePlaceResult[]) => { imported: number; skipped: number };
   updateProspect: (id: string, patch: Partial<Prospect>) => void;
@@ -320,6 +446,9 @@ interface StoreValue {
   deleteProject: (id: string) => void;
   addTask: (t: Pick<Task, "title" | "projectId" | "priority" | "dueDate"> & Partial<Task>) => void;
   addTransaction: (t: Omit<Transaction, "id">) => void;
+  addTransactions: (transactions: Array<Omit<Transaction, "id">>) => number;
+  addInstallments: (t: Omit<Transaction, "id" | "installmentGroupId" | "installmentIndex" | "installmentCount">, count: number) => void;
+  updateTransaction: (id: string, patch: Partial<Transaction>) => void;
   deleteTransaction: (id: string) => void;
   addEvent: (e: Omit<CalendarEvent, "id">) => CalendarEvent;
   updateEvent: (id: string, patch: Partial<CalendarEvent>) => void;
@@ -334,9 +463,28 @@ interface StoreValue {
   markTransactionPaid: (id: string) => void;
   addFile: (f: Omit<FileItem, "id" | "uploadedAt">) => void;
   deleteFile: (id: string) => void;
-  addShowcaseProject: (p: Omit<ShowcaseProject, "id">) => void;
+  addShowcaseProject: (p: Omit<ShowcaseProject, "id">) => string;
   updateShowcaseProject: (id: string, patch: Partial<ShowcaseProject>) => void;
   deleteShowcaseProject: (id: string) => void;
+  addFinanceAccount: (account: Omit<FinanceAccount, "id" | "createdAt">) => void;
+  updateFinanceAccount: (id: string, patch: Partial<FinanceAccount>) => void;
+  deleteFinanceAccount: (id: string) => void;
+  addFinanceCategory: (category: FinanceCategory) => void;
+  deleteFinanceCategory: (id: string) => void;
+  addFinanceBudget: (budget: Omit<FinanceBudget, "id">) => void;
+  deleteFinanceBudget: (id: string) => void;
+  addFinanceCard: (card: Omit<FinanceCard, "id" | "accountId"> & { accountId?: string }) => void;
+  updateFinanceCard: (id: string, patch: Partial<FinanceCard>) => void;
+  deleteFinanceCard: (id: string) => void;
+  addFinanceRecurrence: (recurrence: Omit<FinanceRecurrence, "id">) => void;
+  updateFinanceRecurrence: (id: string, patch: Partial<FinanceRecurrence>) => void;
+  deleteFinanceRecurrence: (id: string) => void;
+  generateRecurringTransactions: () => number;
+  addFinanceGoal: (goal: Omit<FinanceGoal, "id">) => void;
+  updateFinanceGoal: (id: string, patch: Partial<FinanceGoal>) => void;
+  deleteFinanceGoal: (id: string) => void;
+  addFinanceTransfer: (transfer: Omit<FinanceTransfer, "id">) => void;
+  deleteFinanceTransfer: (id: string) => void;
   clearAllData: () => void;
   exportData: () => string;
   importData: (raw: string) => { error: string | null };
@@ -360,6 +508,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const hadLocalDataRef = useRef(false);
   const syncInFlightRef = useRef(false);
   const syncAgainRef = useRef(false);
+  const cloudVersionRef = useRef<number | null>(null);
 
   const persistLocal = useCallback((next: AppData) => {
     try {
@@ -407,6 +556,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     hydratedRef.current = false;
     userIdRef.current = user?.id || null;
+    cloudVersionRef.current = null;
     storageKeyRef.current = storageKey;
     setIsLoaded(false);
     setSyncStatus("loading");
@@ -465,6 +615,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (userIdRef.current !== userId) return;
         let remote: AppData;
         let remoteWasNormalized = false;
+        let remoteHasLegacyRecords = false;
         if (cloud) {
           const parsed = parseAppData(JSON.stringify(cloud.data));
           if (!parsed) throw new Error("invalid_cloud_workspace");
@@ -473,6 +624,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         } else {
           const legacy = await fetchRemoteAppData(userId);
           if (legacy === null) throw new Error("legacy_data_unavailable");
+          remoteHasLegacyRecords = Object.values(legacy).some(
+            (value) => Array.isArray(value) && value.length > 0,
+          );
           const parsed = parseAppData(JSON.stringify({ ...EMPTY_DATA, ...legacy }));
           if (!parsed) throw new Error("invalid_legacy_workspace");
           remote = parsed;
@@ -480,19 +634,29 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }
         if (userIdRef.current !== userId) return;
         const migratedKey = migrationStorageKey(userId);
+        // A device cache is only imported when the cloud workspace has not been
+        // created yet. Merging it into an existing workspace can resurrect deletions.
         const needsLocalImport =
-          hadLocalDataRef.current && localStorage.getItem(migratedKey) !== "1";
-        const base = needsLocalImport ? mergeInitialWorkspace(dataRef.current, remote) : remote;
+          !cloud && hadLocalDataRef.current && localStorage.getItem(migratedKey) !== "1";
+        const base = needsLocalImport
+          ? migrationBaseWorkspace(dataRef.current, remote, remoteHasLegacyRecords)
+          : remote;
         const captured = [...pendingRef.current];
         const target = applyWorkspaceChanges(base, captured);
         const mustWrite = !cloud || remoteWasNormalized || needsLocalImport || captured.length > 0;
         if (mustWrite) {
+          if (!cloud || needsLocalImport || remoteWasNormalized) {
+            await saveMigrationBackup(userId, dataRef.current, remote);
+            if (userIdRef.current !== userId) return;
+          }
           const newVersion = await writeCloudWorkspace(userId, target, cloud?.version || 0);
           if (newVersion === null) continue;
+          cloudVersionRef.current = newVersion;
           if (userIdRef.current !== userId) return;
           pendingRef.current = pendingRef.current.slice(captured.length);
           completed = true;
         } else {
+          cloudVersionRef.current = cloud?.version ?? null;
           completed = true;
         }
         const current = applyWorkspaceChanges(target, pendingRef.current);
@@ -523,6 +687,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   }, [user?.id, isLocalSession, persistLocal]);
 
+  const checkRemoteVersion = useCallback(async () => {
+    const userId = user?.id;
+    if (
+      !userId ||
+      userIdRef.current !== userId ||
+      !hydratedRef.current ||
+      isLocalSession ||
+      !isSupabaseConfigured ||
+      !navigator.onLine
+    ) return;
+    try {
+      const remoteVersion = await readCloudWorkspaceVersion(userId);
+      if (remoteVersion !== null && remoteVersion !== cloudVersionRef.current) retrySync();
+    } catch {
+      // Keep the current local snapshot visible; the normal sync path reports errors.
+    }
+  }, [user?.id, isLocalSession, retrySync]);
+
   useEffect(() => {
     if (syncRequest === 0) return;
     const timer = window.setTimeout(() => void syncNow(), 150);
@@ -547,10 +729,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!user?.id || isLocalSession) return;
     const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible" && navigator.onLine) retrySync();
-    }, 60_000);
+      if (document.visibilityState === "visible" && navigator.onLine) void checkRemoteVersion();
+    }, 5_000);
     return () => window.clearInterval(timer);
-  }, [user?.id, isLocalSession, retrySync]);
+  }, [user?.id, isLocalSession, checkRemoteVersion]);
 
   const clearAllData = useCallback(() => {
     setData(EMPTY_DATA);
@@ -576,12 +758,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const summary = { imported: 0, skipped: 0 };
         setData((d) => {
           const clients = [...d.clients];
-          const prospects = [...d.prospects];
+          const prospects = d.prospects.map((prospect) => ({ ...prospect, tags: [...prospect.tags] }));
           const now = new Date().toISOString();
           for (const place of uniquePlaces) {
             const websiteKind = place.websiteKind || classifyWebsiteUrl(place.website);
             const normalizedPlace = { ...place, websiteKind };
             const existing = prospects.find((prospect) => sameImportedPlace(prospect, place));
+            const prospectId = existing?.id || uid();
             let clientId = existing?.clientId || findClientIdForPlace(clients, normalizedPlace);
             if (!clientId) {
               clientId = uid();
@@ -592,6 +775,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
                 email: "",
                 phone: normalizedPlace.phone || "",
                 createdAt: now,
+                sourceProspectId: prospectId,
               });
             }
             const tags = [websiteKind === "business" ? "tem site" : "sem site"];
@@ -607,7 +791,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               continue;
             }
             prospects.push({
-              id: uid(),
+              id: prospectId,
               placeId: normalizedPlace.id,
               clientId,
               place: normalizedPlace,
@@ -679,11 +863,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ...d,
           clients: d.clients.map((c) => (c.id === id ? { ...c, ...patch } : c)),
         })),
-      deleteClient: (id) =>
-        setData((d) => ({
-          ...d,
-          clients: d.clients.filter((c) => c.id !== id),
-        })),
+      deleteClient: (id) => setData((d) => detachClientHistory(d, new Set([id]))),
+      deleteAllClients: () =>
+        setData((d) => detachClientHistory(d, new Set(d.clients.map((client) => client.id)))),
       addProspect: (prospect) => {
         const id = uid();
         const now = new Date().toISOString();
@@ -721,6 +903,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
                   email: "",
                   phone: nextProspect.place.phone || "",
                   createdAt: now,
+                  sourceProspectId: id,
                 });
                 nextProspect.clientId = newClientId;
               }
@@ -746,10 +929,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ),
         })),
       deleteProspect: (id) =>
-        setData((d) => ({
-          ...d,
-          prospects: d.prospects.filter((prospect) => prospect.id !== id),
-        })),
+        setData((d) => {
+          const prospect = d.prospects.find((item) => item.id === id);
+          if (!prospect?.clientId) {
+            return { ...d, prospects: d.prospects.filter((item) => item.id !== id) };
+          }
+          const client = d.clients.find((item) => item.id === prospect.clientId);
+          const safeToRemove =
+            client?.sourceProspectId === id && !prospectClientHasHistory(d, client.id, id);
+          return {
+            ...d,
+            prospects: d.prospects.filter((item) => item.id !== id),
+            clients: safeToRemove
+              ? d.clients.filter((item) => item.id !== client.id)
+              : d.clients.map((item) =>
+                  item.id === client?.id ? { ...item, sourceProspectId: undefined } : item,
+                ),
+          };
+        }),
       addMessageTemplate: (template) => {
         const id = uid();
         const now = new Date().toISOString();
@@ -832,13 +1029,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           documents: d.documents.filter((document) => document.id !== id),
         })),
       updateContractTemplate: (template) => setData((d) => ({ ...d, contractTemplate: template })),
-      addProject: (p) =>
+      addProject: (p) => {
+        const id = uid();
         setData((d) =>
           log({ actor: "Você", action: "criou projeto", target: p.name, kind: "project" })({
             ...d,
-            projects: [{ ...p, id: uid(), members: ["RS"] }, ...d.projects],
+            projects: [{ ...p, id, members: ["RS"] }, ...d.projects],
           }),
-        ),
+        );
+        return id;
+      },
       updateProject: (id, patch) =>
         setData((d) => ({
           ...d,
@@ -849,7 +1049,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ...d,
           projects: d.projects.filter((p) => p.id !== id),
           tasks: d.tasks.filter((t) => t.projectId !== id),
-          transactions: d.transactions.filter((t) => t.projectId !== id),
+          transactions: d.transactions.map((transaction) =>
+            transaction.projectId === id
+              ? {
+                  ...transaction,
+                  projectId: undefined,
+                  projectName:
+                    transaction.projectName || d.projects.find((project) => project.id === id)?.name,
+                }
+              : transaction,
+          ),
+          financeRecurrences: d.financeRecurrences.map((recurrence) =>
+            recurrence.projectId === id ? { ...recurrence, projectId: undefined } : recurrence,
+          ),
+          showcase: d.showcase.map((item) =>
+            item.projectId === id ? { ...item, projectId: undefined } : item,
+          ),
         })),
       addTask: (t) =>
         setData((d) =>
@@ -871,14 +1086,98 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           }),
         ),
       addTransaction: (t) =>
-        setData((d) =>
-          log({
+        setData((d) => {
+          const client = t.clientId ? d.clients.find((item) => item.id === t.clientId) : undefined;
+          const project = t.projectId ? d.projects.find((item) => item.id === t.projectId) : undefined;
+          const account = t.accountId ? d.financeAccounts.find((item) => item.id === t.accountId) : undefined;
+          return log({
             actor: t.type === "income" ? "Receita" : "Despesa",
             action: t.type === "income" ? "registrada" : "lançada",
             target: t.description,
             kind: "payment",
-          })({ ...d, transactions: [{ ...t, id: uid() }, ...d.transactions] }),
-        ),
+          })({
+            ...d,
+            transactions: [
+              {
+                ...t,
+                clientName: t.clientName || client?.company || client?.name,
+                projectName: t.projectName || project?.name,
+                accountName: t.accountName || account?.name,
+                id: uid(),
+              },
+              ...d.transactions,
+            ],
+          });
+        }),
+      addTransactions: (items) => {
+        if (!items.length) return 0;
+        const imported = items.map((item) => {
+          const client = item.clientId ? data.clients.find((candidate) => candidate.id === item.clientId) : undefined;
+          const project = item.projectId ? data.projects.find((candidate) => candidate.id === item.projectId) : undefined;
+          const account = item.accountId ? data.financeAccounts.find((candidate) => candidate.id === item.accountId) : undefined;
+          return {
+            ...item,
+            id: uid(),
+            clientName: item.clientName || client?.company || client?.name,
+            projectName: item.projectName || project?.name,
+            accountName: item.accountName || account?.name,
+          };
+        });
+        setData((current) => log({
+          actor: "Você",
+          action: "importou lançamentos financeiros",
+          target: `${imported.length} lançamentos`,
+          kind: "payment",
+        })({ ...current, transactions: [...imported, ...current.transactions] }));
+        return imported.length;
+      },
+      addInstallments: (transaction, count) =>
+        setData((d) => {
+          const installments = Math.max(2, Math.min(60, Math.floor(count)));
+          const groupId = uid();
+          const client = transaction.clientId
+            ? d.clients.find((item) => item.id === transaction.clientId)
+            : undefined;
+          const project = transaction.projectId
+            ? d.projects.find((item) => item.id === transaction.projectId)
+            : undefined;
+          const account = transaction.accountId
+            ? d.financeAccounts.find((item) => item.id === transaction.accountId)
+            : undefined;
+          const amounts = splitInstallments(transaction.amount, installments);
+          let date = transaction.date;
+          const entries = Array.from({ length: installments }, (_, index) => {
+            const entry = {
+              ...transaction,
+              clientName: transaction.clientName || client?.company || client?.name,
+              projectName: transaction.projectName || project?.name,
+              accountName: transaction.accountName || account?.name,
+              id: uid(),
+              amount: amounts[index] || 0,
+              date,
+              dueDate: date,
+              status: index === 0 ? transaction.status : "pending" as const,
+              installmentGroupId: groupId,
+              installmentIndex: index + 1,
+              installmentCount: installments,
+            };
+            date = advanceFinanceDate(date, "monthly");
+            return entry;
+          });
+          return log({
+            actor: transaction.type === "income" ? "Receita parcelada" : "Despesa parcelada",
+            action: "registrada",
+            target: transaction.description,
+            kind: "payment",
+          })({ ...d, transactions: [...entries, ...d.transactions] });
+        }),
+      updateTransaction: (id, patch) =>
+        setData((d) => ({
+          ...d,
+          transactions: d.transactions.map((transaction) =>
+            transaction.id === id ? { ...transaction, ...patch } : transaction,
+          ),
+        })),
       deleteTransaction: (id) =>
         setData((d) => ({
           ...d,
@@ -988,7 +1287,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setData((d) => ({
           ...d,
           transactions: d.transactions.map((x) =>
-            x.id === id ? { ...x, status: "paid" as const } : x,
+            x.id === id ? { ...x, status: "paid" as const, date: todayISO() } : x,
           ),
         })),
       addFile: (f) =>
@@ -1003,37 +1302,323 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ...d,
           files: d.files.filter((f) => f.id !== id),
         })),
-      addShowcaseProject: (p) =>
-        setData((d) =>
-          log({
+      addShowcaseProject: (p) => {
+        const showcaseId = uid();
+        setData((d) => {
+          const now = new Date().toISOString().slice(0, 10);
+          const completionDate = p.completedAt || now;
+          const requestedProject = d.projects.find((project) => project.id === p.projectId);
+          const projectId = requestedProject?.id || uid();
+          const price = Math.max(0, Number(p.price) || 0);
+          const linkedProject: Project = requestedProject
+            ? { ...requestedProject, status: "completed", budget: price || requestedProject.budget }
+            : {
+            id: projectId,
+            name: p.name,
+            type: p.category || "Web App",
+            status: "completed",
+            budget: price,
+            startDate: completionDate,
+            dueDate: completionDate,
+            priority: "medium",
+            members: ["RS"],
+            description: p.description,
+          };
+          const showcase: ShowcaseProject = {
+            ...p,
+            id: showcaseId,
+            projectId,
+            price,
+            completedAt: completionDate,
+            technologies: Array.isArray(p.technologies) ? p.technologies : [],
+          };
+          const remaining = portfolioReceivableAmount(showcase.price, d.transactions, projectId);
+          const receivable: Transaction | null = remaining > 0 ? {
+            id: uid(),
+            description: `Projeto: ${showcase.name}`,
+            category: "Projeto",
+            projectId,
+            projectName: linkedProject.name,
+            date: completionDate,
+            dueDate: completionDate,
+            amount: remaining,
+            type: "income",
+            status: "pending",
+            origin: "portfolio",
+            showcaseId,
+          } : null;
+          return log({
             actor: "Você",
             action: "adicionou ao portfólio",
             target: p.name,
             kind: "showcase",
           })({
             ...d,
-            showcase: [
-              {
-                ...p,
-                id: uid(),
-                price: Number(p.price) || 0,
-                completedAt: p.completedAt || new Date().toISOString().slice(0, 10),
-                technologies: Array.isArray(p.technologies) ? p.technologies : [],
-              },
-              ...d.showcase,
-            ],
-          }),
-        ),
+            projects: requestedProject
+              ? d.projects.map((project) => (project.id === requestedProject.id ? linkedProject : project))
+              : [linkedProject, ...d.projects],
+            showcase: [showcase, ...d.showcase],
+            transactions: receivable ? [receivable, ...d.transactions] : d.transactions,
+          });
+        });
+        return showcaseId;
+      },
       updateShowcaseProject: (id, patch) =>
-        setData((d) => ({
-          ...d,
-          showcase: d.showcase.map((s) => (s.id === id ? { ...s, ...patch } : s)),
-        })),
+        setData((d) => {
+          const current = d.showcase.find((item) => item.id === id);
+          if (!current) return d;
+          const updated = { ...current, ...patch };
+          if (!current.projectId) {
+            return { ...d, showcase: d.showcase.map((item) => item.id === id ? updated : item) };
+          }
+          const project = d.projects.find((item) => item.id === current.projectId);
+          const price = Math.max(0, Number(updated.price) || 0);
+          updated.price = price;
+          const linkedTransactions = d.transactions.filter(
+            (transaction) => transaction.projectId === current.projectId && transaction.type === "income",
+          );
+          const remaining = portfolioReceivableAmount(updated.price, d.transactions, current.projectId, id);
+          const pending = linkedTransactions.find(
+            (transaction) => transaction.showcaseId === id && transaction.status !== "paid",
+          );
+          let transactions = d.transactions;
+          if (pending && remaining <= 0) {
+            transactions = transactions.filter((transaction) => transaction.id !== pending.id);
+          } else if (pending && remaining > 0) {
+            transactions = transactions.map((transaction) =>
+              transaction.id === pending.id
+                ? {
+                    ...transaction,
+                    amount: remaining,
+                    description: `Projeto: ${updated.name}`,
+                    projectName: project?.name || transaction.projectName,
+                    date: updated.completedAt,
+                    dueDate: updated.completedAt,
+                  }
+                : transaction,
+            );
+          } else if (remaining > 0 && project) {
+            transactions = [{
+              id: uid(),
+              description: `Projeto: ${updated.name}`,
+              category: "Projeto",
+              projectId: project.id,
+              projectName: project.name,
+              date: updated.completedAt,
+              dueDate: updated.completedAt,
+              amount: remaining,
+              type: "income",
+              status: "pending",
+              origin: "portfolio",
+              showcaseId: id,
+            }, ...transactions];
+          }
+          return {
+            ...d,
+            projects: project
+              ? d.projects.map((item) => item.id === project.id
+                  ? { ...item, status: "completed", budget: price }
+                  : item)
+              : d.projects,
+            showcase: d.showcase.map((item) => item.id === id ? updated : item),
+            transactions,
+          };
+        }),
       deleteShowcaseProject: (id) =>
         setData((d) => ({
           ...d,
           showcase: d.showcase.filter((s) => s.id !== id),
         })),
+      addFinanceAccount: (account) =>
+        setData((d) => ({
+          ...d,
+          financeAccounts: [{ ...account, id: uid(), createdAt: new Date().toISOString() }, ...d.financeAccounts],
+        })),
+      updateFinanceAccount: (id, patch) =>
+        setData((d) => ({
+          ...d,
+          financeAccounts: d.financeAccounts.map((account) =>
+            account.id === id ? { ...account, ...patch } : account,
+          ),
+        })),
+      deleteFinanceAccount: (id) =>
+        setData((d) => {
+          const account = d.financeAccounts.find((item) => item.id === id);
+          const relatedCards = d.financeCards.filter((card) => card.accountId === id);
+          const cardIds = new Set(relatedCards.map((card) => card.id));
+          const cardNames = new Map(relatedCards.map((card) => [card.id, card.name]));
+          return {
+            ...d,
+            financeAccounts: d.financeAccounts.filter((item) => item.id !== id),
+            financeCards: d.financeCards.filter((card) => card.accountId !== id),
+            transactions: d.transactions.map((transaction) => ({
+              ...transaction,
+              accountId: transaction.accountId === id ? undefined : transaction.accountId,
+              accountName: transaction.accountId === id
+                ? transaction.accountName || account?.name
+                : transaction.cardId && cardIds.has(transaction.cardId)
+                  ? transaction.accountName || cardNames.get(transaction.cardId)
+                  : transaction.accountName,
+              cardId: transaction.cardId && cardIds.has(transaction.cardId) ? undefined : transaction.cardId,
+            })),
+            financeTransfers: d.financeTransfers.map((transfer) => ({
+              ...transfer,
+              fromAccountId: transfer.fromAccountId === id ? undefined : transfer.fromAccountId,
+              fromAccountName: transfer.fromAccountId === id ? transfer.fromAccountName || account?.name : transfer.fromAccountName,
+              toAccountId: transfer.toAccountId === id ? undefined : transfer.toAccountId,
+              toAccountName: transfer.toAccountId === id ? transfer.toAccountName || account?.name : transfer.toAccountName,
+            })),
+          };
+        }),
+      addFinanceCategory: (category) =>
+        setData((d) => ({ ...d, financeCategories: [category, ...d.financeCategories] })),
+      deleteFinanceCategory: (id) =>
+        setData((d) => {
+          const category = d.financeCategories.find((item) => item.id === id);
+          return {
+            ...d,
+            financeCategories: d.financeCategories.filter((item) => item.id !== id),
+            transactions: d.transactions.map((transaction) =>
+              transaction.categoryId === id
+                ? { ...transaction, categoryId: undefined, category: transaction.category || category?.name || "Outros" }
+                : transaction,
+            ),
+            financeBudgets: d.financeBudgets.filter((budget) => budget.categoryId !== id),
+          };
+        }),
+      addFinanceBudget: (budget) =>
+        setData((d) => {
+          const existing = d.financeBudgets.find(
+            (item) => item.categoryId === budget.categoryId && item.month === budget.month,
+          );
+          return {
+            ...d,
+            financeBudgets: existing
+              ? d.financeBudgets.map((item) => item.id === existing.id ? { ...item, ...budget } : item)
+              : [{ ...budget, id: uid() }, ...d.financeBudgets],
+          };
+        }),
+      deleteFinanceBudget: (id) =>
+        setData((d) => ({ ...d, financeBudgets: d.financeBudgets.filter((item) => item.id !== id) })),
+      addFinanceCard: (card) =>
+        setData((d) => {
+          const account = card.accountId
+            ? d.financeAccounts.find((item) => item.id === card.accountId)
+            : undefined;
+          const accountId = account?.id || uid();
+          const accountRecord: FinanceAccount | null = account ? null : {
+            id: accountId,
+            name: card.name,
+            type: "credit_card",
+            openingBalance: 0,
+            color: "#6f72a8",
+            createdAt: new Date().toISOString(),
+          };
+          return {
+            ...d,
+            financeAccounts: accountRecord ? [accountRecord, ...d.financeAccounts] : d.financeAccounts,
+            financeCards: [{ ...card, accountId, id: uid() }, ...d.financeCards],
+          };
+        }),
+      updateFinanceCard: (id, patch) =>
+        setData((d) => {
+          const current = d.financeCards.find((item) => item.id === id);
+          if (!current) return d;
+          const updated = { ...current, ...patch };
+          return {
+            ...d,
+            financeCards: d.financeCards.map((item) => item.id === id ? updated : item),
+            financeAccounts: d.financeAccounts.map((account) =>
+              account.id === current.accountId && patch.name
+                ? { ...account, name: patch.name }
+                : account,
+            ),
+          };
+        }),
+      deleteFinanceCard: (id) =>
+        setData((d) => {
+          const card = d.financeCards.find((item) => item.id === id);
+          if (!card) return d;
+          const account = d.financeAccounts.find((item) => item.id === card.accountId);
+          return {
+            ...d,
+            financeCards: d.financeCards.filter((item) => item.id !== id),
+            financeAccounts: d.financeAccounts.filter((item) => item.id !== card.accountId),
+            transactions: d.transactions.map((transaction) =>
+              transaction.cardId === id
+                ? { ...transaction, cardId: undefined, accountId: undefined, accountName: transaction.accountName || account?.name || card.name }
+                : transaction,
+            ),
+            financeTransfers: d.financeTransfers.map((transfer) => ({
+              ...transfer,
+              fromAccountId: transfer.fromAccountId === card.accountId ? undefined : transfer.fromAccountId,
+              fromAccountName: transfer.fromAccountId === card.accountId ? transfer.fromAccountName || account?.name || card.name : transfer.fromAccountName,
+              toAccountId: transfer.toAccountId === card.accountId ? undefined : transfer.toAccountId,
+              toAccountName: transfer.toAccountId === card.accountId ? transfer.toAccountName || account?.name || card.name : transfer.toAccountName,
+            })),
+          };
+        }),
+      addFinanceRecurrence: (recurrence) =>
+        setData((d) => ({
+          ...d,
+          financeRecurrences: [{ ...recurrence, id: uid() }, ...d.financeRecurrences],
+        })),
+      updateFinanceRecurrence: (id, patch) =>
+        setData((d) => ({
+          ...d,
+          financeRecurrences: d.financeRecurrences.map((item) =>
+            item.id === id ? { ...item, ...patch } : item,
+          ),
+        })),
+      deleteFinanceRecurrence: (id) =>
+        setData((d) => ({
+          ...d,
+          financeRecurrences: d.financeRecurrences.filter((item) => item.id !== id),
+        })),
+      generateRecurringTransactions: () => {
+        let generated = 0;
+        setData((d) => {
+          const result = materializeRecurringTransactions(d);
+          generated = result.generated;
+          if (!result.changed) return d;
+          const updated = {
+            ...d,
+            transactions: result.transactions,
+            financeRecurrences: result.recurrences,
+          };
+          return generated
+            ? log({ actor: "Nexus", action: "gerou lançamentos recorrentes", target: `${generated} lançamentos`, kind: "payment" as ActivityEntry["kind"] })(updated)
+            : updated;
+        });
+        return generated;
+      },
+      addFinanceGoal: (goal) =>
+        setData((d) => ({ ...d, financeGoals: [{ ...goal, id: uid() }, ...d.financeGoals] })),
+      updateFinanceGoal: (id, patch) =>
+        setData((d) => ({
+          ...d,
+          financeGoals: d.financeGoals.map((goal) => goal.id === id ? { ...goal, ...patch } : goal),
+        })),
+      deleteFinanceGoal: (id) =>
+        setData((d) => ({ ...d, financeGoals: d.financeGoals.filter((goal) => goal.id !== id) })),
+      addFinanceTransfer: (transfer) =>
+        setData((d) => {
+          if (transfer.fromAccountId === transfer.toAccountId || transfer.amount <= 0) return d;
+          const from = d.financeAccounts.find((item) => item.id === transfer.fromAccountId);
+          const to = d.financeAccounts.find((item) => item.id === transfer.toAccountId);
+          if (!from || !to) return d;
+          return log({
+            actor: "Você",
+            action: "transferiu entre contas",
+            target: `${from.name} → ${to.name}`,
+            kind: "payment",
+          })({
+            ...d,
+            financeTransfers: [{ ...transfer, id: uid(), fromAccountName: from.name, toAccountName: to.name }, ...d.financeTransfers],
+          });
+        }),
+      deleteFinanceTransfer: (id) =>
+        setData((d) => ({ ...d, financeTransfers: d.financeTransfers.filter((item) => item.id !== id) })),
     };
   }, [data, isLoaded, syncStatus, syncMessage, retrySync, clearAllData, setData]);
 
@@ -1048,7 +1633,12 @@ export function useStore() {
 
 /* ---------- derived helpers ---------- */
 
-export function projectProgress(tasks: Task[], projectId: string) {
+export function projectProgress(
+  tasks: Task[],
+  projectId: string,
+  projectStatus?: Project["status"],
+) {
+  if (projectStatus === "completed") return 100;
   const list = tasks.filter((t) => t.projectId === projectId);
   if (!list.length) return 0;
   return Math.round((list.filter((t) => t.status === "done").length / list.length) * 100);
@@ -1058,10 +1648,10 @@ export function useMetrics() {
   const { data } = useStore();
   return useMemo(() => {
     const income = data.transactions.filter((t) => t.type === "income");
-    const expenses = data.transactions.filter((t) => t.type === "expense");
-    const revenue = income.filter((t) => t.status === "paid").reduce((s, t) => s + t.amount, 0);
-    const expenseTotal = expenses.reduce((s, t) => s + t.amount, 0);
-    const outstanding = income.filter((t) => t.status !== "paid").reduce((s, t) => s + t.amount, 0);
+    const financialSummary = getFinanceSummary(data);
+    const revenue = financialSummary.incomeReceived;
+    const expenseTotal = financialSummary.expensesPaid;
+    const outstanding = financialSummary.receivable;
     const activeProjects = data.projects.filter((p) => p.status !== "completed");
     const openTasks = data.tasks.filter((t) => t.status !== "done");
     const today = todayISO();
@@ -1088,7 +1678,7 @@ export function useMetrics() {
     return {
       revenue,
       expenses: expenseTotal,
-      profit: revenue - expenseTotal,
+      profit: financialSummary.net,
       outstanding,
       activeProjects,
       openTasks,

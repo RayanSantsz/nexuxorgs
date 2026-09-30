@@ -36,7 +36,7 @@ function ProjectsPage() {
   const filteredProjects = useMemo(() => {
     return data.projects.filter((p) => {
       const matchesFilter = activeFilter === "all" || p.status === activeFilter;
-      const client = clientMap.get(p.clientId);
+      const client = clientMap.get(p.clientId || "");
       const q = searchQuery.toLowerCase().trim();
       const matchesSearch =
         !q ||
@@ -165,8 +165,8 @@ function ProjectsPage() {
       ) : (
         <div className="space-y-3">
           {filteredProjects.map((p) => {
-            const client = clientMap.get(p.clientId);
-            const progress = projectProgress(data.tasks, p.id);
+            const client = clientMap.get(p.clientId || "");
+            const progress = projectProgress(data.tasks, p.id, p.status);
             const meta = projectStatusMeta[p.status];
             const tasksCount = data.tasks.filter((t) => t.projectId === p.id).length;
 
@@ -193,7 +193,7 @@ function ProjectsPage() {
                   <p className="mt-1 text-xs text-muted-foreground">
                     Cliente:{" "}
                     <span className="font-semibold text-foreground">
-                      {client?.company || "Acme"}
+                      {client?.company || p.clientName || "Sem cliente"}
                     </span>
                     {client?.name && ` (${client.name})`} • {tasksCount} tarefas
                   </p>

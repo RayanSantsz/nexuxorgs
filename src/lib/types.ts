@@ -5,6 +5,8 @@ export type TaskStatus = "backlog" | "todo" | "in_progress" | "review" | "done";
 export type Priority = "low" | "medium" | "high";
 export type TxType = "income" | "expense";
 export type TxStatus = "paid" | "pending" | "overdue";
+export type FinanceAccountType = "checking" | "savings" | "cash" | "credit_card" | "other";
+export type FinanceFrequency = "weekly" | "monthly" | "yearly";
 export type ProspectStage =
   "new" | "researching" | "contacted" | "responded" | "qualified" | "proposal" | "won" | "lost";
 export type BusinessDocumentType = "budget" | "proposal" | "contract";
@@ -24,6 +26,8 @@ export interface Client {
   email: string;
   phone: string;
   createdAt: string;
+  /** Identifies a client created automatically from this prospect. */
+  sourceProspectId?: ID | undefined;
 }
 
 /** Imported Google Places details are kept with the opportunity for offline, cross-device use. */
@@ -87,7 +91,8 @@ export interface BusinessDocument {
 export interface Project {
   id: ID;
   name: string;
-  clientId: ID;
+  clientId?: ID | undefined;
+  clientName?: string | undefined;
   type: string;
   status: ProjectStatus;
   budget: number;
@@ -143,6 +148,84 @@ export interface Transaction {
   amount: number;
   type: TxType;
   status: TxStatus;
+  accountId?: ID | undefined;
+  accountName?: string | undefined;
+  cardId?: ID | undefined;
+  clientName?: string | undefined;
+  projectName?: string | undefined;
+  categoryId?: ID | undefined;
+  recurrenceId?: ID | undefined;
+  installmentGroupId?: ID | undefined;
+  installmentIndex?: number | undefined;
+  installmentCount?: number | undefined;
+  origin?: "manual" | "portfolio" | "recurring" | undefined;
+  showcaseId?: ID | undefined;
+}
+
+export interface FinanceAccount {
+  id: ID;
+  name: string;
+  type: FinanceAccountType;
+  openingBalance: number;
+  color: string;
+  createdAt: string;
+}
+
+export interface FinanceCategory {
+  id: ID;
+  name: string;
+  type: TxType | "both";
+  color: string;
+}
+
+export interface FinanceBudget {
+  id: ID;
+  categoryId: ID;
+  month: string;
+  limit: number;
+}
+
+export interface FinanceCard {
+  id: ID;
+  accountId: ID;
+  name: string;
+  limit: number;
+  closingDay: number;
+  dueDay: number;
+}
+
+export interface FinanceRecurrence {
+  id: ID;
+  description: string;
+  category: string;
+  categoryId?: ID | undefined;
+  accountId?: ID | undefined;
+  clientId?: ID | undefined;
+  projectId?: ID | undefined;
+  amount: number;
+  type: TxType;
+  frequency: FinanceFrequency;
+  nextDate: string;
+  active: boolean;
+}
+
+export interface FinanceGoal {
+  id: ID;
+  name: string;
+  targetAmount: number;
+  currentAmount: number;
+  dueDate?: string | undefined;
+}
+
+export interface FinanceTransfer {
+  id: ID;
+  fromAccountId?: ID | undefined;
+  fromAccountName?: string | undefined;
+  toAccountId?: ID | undefined;
+  toAccountName?: string | undefined;
+  amount: number;
+  date: string;
+  description: string;
 }
 
 export interface CalendarEvent {
@@ -188,6 +271,7 @@ export interface ShowcaseProject {
   technologies: string[];
   completedAt: string;
   featured?: boolean | undefined;
+  projectId?: ID | undefined;
 }
 
 export interface AppData {
@@ -201,6 +285,13 @@ export interface AppData {
   projects: Project[];
   tasks: Task[];
   transactions: Transaction[];
+  financeAccounts: FinanceAccount[];
+  financeCategories: FinanceCategory[];
+  financeBudgets: FinanceBudget[];
+  financeCards: FinanceCard[];
+  financeRecurrences: FinanceRecurrence[];
+  financeGoals: FinanceGoal[];
+  financeTransfers: FinanceTransfer[];
   events: CalendarEvent[];
   activity: ActivityEntry[];
   files: FileItem[];

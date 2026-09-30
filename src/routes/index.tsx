@@ -84,7 +84,7 @@ function DashboardPage() {
   const overallProgress =
     activeProjects.length > 0
       ? Math.round(
-          activeProjects.reduce((acc, p) => acc + projectProgress(data.tasks, p.id), 0) /
+          activeProjects.reduce((acc, p) => acc + projectProgress(data.tasks, p.id, p.status), 0) /
             activeProjects.length,
         )
       : 0;
@@ -351,7 +351,7 @@ function DashboardPage() {
               {/* Alerta de entrega iminente */}
               {upcomingProject &&
                 (() => {
-                  const client = clientMap.get(upcomingProject.clientId);
+                  const client = clientMap.get(upcomingProject.clientId || "");
                   const diffDays = Math.ceil(
                     (new Date(upcomingProject.dueDate).getTime() - new Date().getTime()) /
                       (1000 * 60 * 60 * 24),
@@ -423,8 +423,8 @@ function DashboardPage() {
               </div>
             ) : (
               sortedProjects.slice(0, 4).map((proj) => {
-                const client = clientMap.get(proj.clientId);
-                const progress = projectProgress(data.tasks, proj.id);
+                const client = clientMap.get(proj.clientId || "");
+                const progress = projectProgress(data.tasks, proj.id, proj.status);
                 const meta = projectStatusMeta[proj.status];
 
                 return (

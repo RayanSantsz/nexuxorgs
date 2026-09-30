@@ -188,7 +188,7 @@ function ClientDetailPage() {
         ) : (
           <div className="space-y-3">
             {clientProjects.map((proj) => {
-              const progress = projectProgress(data.tasks, proj.id);
+                const progress = projectProgress(data.tasks, proj.id, proj.status);
               const meta = projectStatusMeta[proj.status];
 
               return (

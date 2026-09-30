@@ -5,7 +5,14 @@ import type { AppData, Client } from "./types";
 type ListField = Exclude<keyof AppData, "contractTemplate" | "budgetPricingRules">;
 
 export type SyncChange =
-  | { field: ListField; kind: "put"; id: string; value: Record<string, unknown> }
+  | {
+      field: ListField;
+      kind: "put";
+      id: string;
+      value: Record<string, unknown>;
+      /** Snapshot used for a three-way merge after another device saves first. */
+      base?: Record<string, unknown> | null;
+    }
   | { field: ListField; kind: "remove"; id: string }
   | { field: ListField; kind: "order"; ids: string[] }
   | {
@@ -23,6 +30,13 @@ const LIST_FIELDS: ListField[] = [
   "projects",
   "tasks",
   "transactions",
+  "financeAccounts",
+  "financeCategories",
+  "financeBudgets",
+  "financeCards",
+  "financeRecurrences",
+  "financeGoals",
+  "financeTransfers",
   "events",
   "activity",
   "files",
@@ -51,7 +65,8 @@ export function isSyncChange(value: unknown): value is SyncChange {
     Boolean(
       item["value"] &&
       typeof item["value"] === "object" &&
-      (item["value"] as Record<string, unknown>)["id"] === item["id"],
+      (item["value"] as Record<string, unknown>)["id"] === item["id"] &&
+      (item["base"] === undefined || item["base"] === null || typeof item["base"] === "object"),
     )
   );
 }
@@ -66,8 +81,14 @@ export function compactSyncChanges(changes: SyncChange[]): SyncChange[] {
         : change.kind === "order"
           ? `order:${change.field}`
           : `record:${change.field}:${change.id}`;
+    const previous = latest.get(key);
     latest.delete(key);
-    latest.set(key, change);
+    latest.set(
+      key,
+      change.kind === "put" && previous?.kind === "put" && previous.base !== undefined
+        ? { ...change, base: previous.base }
+        : change,
+    );
   }
   const items = [...latest.values()];
   return [
@@ -90,7 +111,13 @@ export function diffWorkspace(before: AppData, after: AppData): SyncChange[] {
     for (const item of newList) {
       const id = recordId(item);
       if (!same(oldById.get(id), item)) {
-        changes.push({ field, kind: "put", id, value: item as Record<string, unknown> });
+        changes.push({
+          field,
+          kind: "put",
+          id,
+          value: item as Record<string, unknown>,
+          base: (oldById.get(id) as Record<string, unknown> | undefined) ?? null,
+        });
       }
     }
     for (const id of oldById.keys()) {
@@ -124,8 +151,37 @@ export function applyWorkspaceChanges(source: AppData, changes: SyncChange[]): A
       );
     } else if (change.kind === "put") {
       const index = items.findIndex((item) => recordId(item) === change.id);
-      if (index < 0) items.push(change.value as { id: string });
-      else items[index] = change.value as { id: string };
+      if (index < 0) {
+        // A record with a base existed before this device went offline. If it
+        // disappeared in a newer cloud version, the deletion wins.
+        if (change.base === null || change.base === undefined) {
+          items.push(change.value as { id: string });
+        }
+      }
+      else {
+        const current = items[index] as Record<string, unknown>;
+        const base = change.base;
+        if (!base) {
+          items[index] = change.value as { id: string };
+          continue;
+        }
+        // Merge non-overlapping edits. If both devices changed the same field,
+        // the value from the already committed (higher version) workspace wins.
+        const merged: Record<string, unknown> = { ...current };
+        const keys = new Set([...Object.keys(base), ...Object.keys(change.value)]);
+        for (const key of keys) {
+          const hadBase = Object.prototype.hasOwnProperty.call(base, key);
+          const hasLocal = Object.prototype.hasOwnProperty.call(change.value, key);
+          const hasRemote = Object.prototype.hasOwnProperty.call(current, key);
+          const localChanged = hadBase !== hasLocal || !same(base[key], change.value[key]);
+          const remoteChanged = hadBase !== hasRemote || !same(base[key], current[key]);
+          if (localChanged && !remoteChanged) {
+            if (hasLocal) merged[key] = change.value[key];
+            else delete merged[key];
+          }
+        }
+        items[index] = merged as { id: string };
+      }
     } else {
       const byId = new Map(items.map((item) => [recordId(item), item]));
       const ordered = change.ids.flatMap((id) => {
@@ -238,6 +294,31 @@ export async function readCloudWorkspace(userId: string): Promise<CloudWorkspace
   if (error) throw error;
   if (!data) return null;
   return { data: data.data, version: Number(data.version) || 0 };
+}
+
+/** Avoid importing a stale device snapshot over existing legacy cloud records. */
+export function migrationBaseWorkspace(
+  local: AppData | null,
+  remote: AppData,
+  remoteHasRecords: boolean,
+): AppData {
+  if (!local) return remote;
+  if (!remoteHasRecords) return mergeInitialWorkspace(local, remote);
+  return {
+    ...remote,
+    contractTemplate: local.contractTemplate || remote.contractTemplate,
+    budgetPricingRules: local.budgetPricingRules || remote.budgetPricingRules,
+  };
+}
+
+export async function readCloudWorkspaceVersion(userId: string): Promise<number | null> {
+  const { data, error } = await supabase
+    .from("nexus_workspaces")
+    .select("version")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) throw error;
+  return data ? Number(data.version) || 0 : null;
 }
 
 /** null means another device won the version race; caller reads and retries. */

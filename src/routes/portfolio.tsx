@@ -50,6 +50,7 @@ export function PortfolioPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<ShowcaseProject | null>(null);
+  const [projectId, setProjectId] = useState("");
 
   // Form states
   const [name, setName] = useState("");
@@ -64,6 +65,7 @@ export function PortfolioPage() {
 
   const openNewModal = () => {
     setEditingProject(null);
+    setProjectId("");
     setName("");
     setCategory("SaaS");
     setPrice("12000");
@@ -78,6 +80,7 @@ export function PortfolioPage() {
 
   const openEditModal = (proj: ShowcaseProject) => {
     setEditingProject(proj);
+    setProjectId(proj.projectId || "");
     setName(proj.name);
     setCategory(proj.category);
     setPrice(String(proj.price || 0));
@@ -140,6 +143,7 @@ export function PortfolioPage() {
       technologies: techs.length > 0 ? techs : ["Full Stack"],
       completedAt: completedAt || new Date().toISOString().slice(0, 10),
       description: description.trim(),
+      projectId: projectId || undefined,
     };
 
     if (editingProject) {
@@ -156,6 +160,8 @@ export function PortfolioPage() {
       deleteShowcaseProject(id);
     }
   };
+
+  const linkedProjects = data.projects;
 
   // Filtered showcase list
   const showcaseList = useMemo(() => {
@@ -517,6 +523,39 @@ export function PortfolioPage() {
                 />
               </div>
             </div>
+
+            {!editingProject ? (
+              <div>
+                <label className="text-xs font-semibold text-muted-foreground" htmlFor="portfolio-project">
+                  Projeto relacionado
+                </label>
+                <select
+                  id="portfolio-project"
+                  value={projectId}
+                  onChange={(event) => setProjectId(event.target.value)}
+                  className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-medium text-foreground focus:outline-none"
+                >
+                  <option value="">Criar projeto concluído automaticamente</option>
+                  {linkedProjects.map((project) => (
+                    <option key={project.id} value={project.id}>
+                      {project.name}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1 text-[10px] text-muted-foreground">
+                  O preço gera uma receita prevista no financeiro; confirme o recebimento ao pagar.
+                </p>
+              </div>
+            ) : editingProject.projectId ? (
+              <p className="text-[10px] text-muted-foreground">
+                Vinculado ao projeto {linkedProjects.find((project) => project.id === editingProject.projectId)?.name || "preservado no histórico"}.
+                O preço atualiza apenas a receita ainda não recebida.
+              </p>
+            ) : (
+              <p className="text-[10px] text-muted-foreground">
+                Este item antigo permanece sem vínculo financeiro automático.
+              </p>
+            )}
 
             {/* Links: Live URL & Repo URL */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

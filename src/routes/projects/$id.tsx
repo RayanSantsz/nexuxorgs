@@ -60,7 +60,7 @@ function ProjectDetailPage() {
     );
   }
 
-  const progress = projectProgress(data.tasks, project.id);
+  const progress = projectProgress(data.tasks, project.id, project.status);
   const meta = projectStatusMeta[project.status];
   const invoicedTotal = projectTransactions
     .filter((tx) => tx.type === "income" && tx.status === "paid")

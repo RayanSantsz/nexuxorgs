@@ -59,7 +59,7 @@ export function GlobalSearchDialog() {
       (p) =>
         p.name.toLowerCase().includes(q) ||
         p.type.toLowerCase().includes(q) ||
-        (clientMap.get(p.clientId)?.company.toLowerCase() || "").includes(q),
+        (clientMap.get(p.clientId || "")?.company.toLowerCase() || "").includes(q),
     );
 
     const tasks = data.tasks.filter((t) => {
@@ -165,7 +165,7 @@ export function GlobalSearchDialog() {
                   </p>
                   <div className="space-y-0.5">
                     {results.projects.map((p) => {
-                      const client = clientMap.get(p.clientId);
+                      const client = clientMap.get(p.clientId || "");
                       return (
                         <button
                           key={p.id}

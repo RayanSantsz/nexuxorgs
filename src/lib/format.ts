@@ -60,11 +60,7 @@ export function effectiveTransactionStatus(
   today = todayISO(),
 ): TxStatus {
   if (transaction.status === "paid") return "paid";
-  if (
-    transaction.type === "income" &&
-    (transaction.status === "overdue" ||
-      Boolean(transaction.dueDate && transaction.dueDate < today))
-  ) {
+  if (transaction.status === "overdue" || Boolean(transaction.dueDate && transaction.dueDate < today)) {
     return "overdue";
   }
   return transaction.status;
