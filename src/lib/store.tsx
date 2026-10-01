@@ -1085,12 +1085,31 @@ export function useMetrics() {
         : currentMonthRevenue > 0
           ? 100
           : 0;
+    const portfolioValue = data.showcase.reduce((sum, project) => sum + (project.price || 0), 0);
+    const portfolioCount = data.showcase.length;
+    const projectBudgetTotal = data.projects.reduce(
+      (sum, project) => sum + (project.budget || 0),
+      0,
+    );
+    const completedProjects = data.projects.filter((project) => project.status === "completed");
+    const completedProjectValue = completedProjects.reduce(
+      (sum, project) => sum + (project.budget || 0),
+      0,
+    );
+    const realizedValue = portfolioCount > 0 ? portfolioValue : completedProjectValue;
+    const realizedCount = portfolioCount > 0 ? portfolioCount : completedProjects.length;
     return {
       revenue,
       expenses: expenseTotal,
       profit: revenue - expenseTotal,
       outstanding,
       activeProjects,
+      projectCount: data.projects.length,
+      projectBudgetTotal,
+      portfolioValue,
+      portfolioCount,
+      realizedValue,
+      realizedCount,
       openTasks,
       overdueTasks,
       overdueInvoices,

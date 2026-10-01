@@ -40,6 +40,10 @@ function DashboardPage() {
     profit,
     outstanding,
     activeProjects,
+    projectCount,
+    projectBudgetTotal,
+    realizedValue,
+    realizedCount,
     openTasks,
     overdueTasks,
     overdueInvoices,
@@ -73,6 +77,7 @@ function DashboardPage() {
   const sortedProjects = [...activeProjects].sort(
     (a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime(),
   );
+  const recentProjects = data.projects.slice(0, 4);
 
   // Tarefas prioritárias
   const priorityRank = { high: 0, medium: 1, low: 2 } as const;
@@ -82,10 +87,14 @@ function DashboardPage() {
 
   // Progresso geral médio
   const overallProgress =
-    activeProjects.length > 0
+    data.projects.length > 0
       ? Math.round(
-          activeProjects.reduce((acc, p) => acc + projectProgress(data.tasks, p.id), 0) /
-            activeProjects.length,
+          data.projects.reduce(
+            (acc, project) =>
+              acc +
+              (project.status === "completed" ? 100 : projectProgress(data.tasks, project.id)),
+            0,
+          ) / data.projects.length,
         )
       : 0;
 
@@ -144,9 +153,9 @@ function DashboardPage() {
       </div>
 
       {/* LINHA 1: Cards Métricos Modulares */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {/* Card 1: Receita Total (5 colunas em lg) */}
-        <div className="surface-card p-6 lg:col-span-5 flex flex-col justify-between relative overflow-hidden group">
+        <div className="surface-card relative flex flex-col justify-between overflow-hidden p-6 group">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               Receita Total
@@ -189,10 +198,10 @@ function DashboardPage() {
         </div>
 
         {/* Card 2: Projetos Ativos (4 colunas em lg) */}
-        <div className="surface-card p-6 lg:col-span-4 flex flex-col justify-between">
+        <div className="surface-card flex flex-col justify-between p-6">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              Projetos Ativos
+              Projetos
             </span>
             <Link
               to="/projects"
@@ -205,9 +214,9 @@ function DashboardPage() {
           <div className="my-3">
             <div className="flex items-baseline gap-2">
               <p className="numeric text-3xl font-extrabold tracking-tight text-foreground">
-                {activeProjects.length}
+                {projectCount}
               </p>
-              <span className="text-xs text-muted-foreground font-medium">em andamento</span>
+              <span className="text-xs text-muted-foreground font-medium">no total</span>
             </div>
 
             <div className="mt-3 space-y-2">
@@ -229,12 +238,40 @@ function DashboardPage() {
               {data.projects.filter((p) => p.status === "in_progress").length} em andamento
             </span>
             <span>{data.projects.filter((p) => p.status === "review").length} em revisão</span>
-            <span>{data.projects.filter((p) => p.status === "planning").length} planejamento</span>
+            <span>{data.projects.filter((p) => p.status === "completed").length} concluídos</span>
           </div>
         </div>
 
-        {/* Card 3: Contas a Receber (3 colunas em lg) */}
-        <div className="surface-card p-6 lg:col-span-3 flex flex-col justify-between">
+        {/* Card 3: Valor realizado no portfólio */}
+        <div className="surface-card flex flex-col justify-between p-6">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Valor realizado
+            </span>
+            <Link to="/portfolio" className="text-[11px] font-semibold text-accent hover:underline">
+              Portfólio
+            </Link>
+          </div>
+
+          <div className="my-3">
+            <p className="numeric text-3xl font-extrabold tracking-tight text-foreground">
+              {brl(realizedValue)}
+            </p>
+            <p className="metadata mt-1">
+              {data.showcase.length > 0
+                ? `${realizedCount} ${realizedCount === 1 ? "projeto entregue" : "projetos entregues"}`
+                : `${realizedCount} concluídos na aba de projetos`}
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-accent/20 bg-accent-soft/20 px-3 py-2 text-[11px] text-muted-foreground">
+            Projetos cadastrados:{" "}
+            <span className="font-bold text-foreground">{brl(projectBudgetTotal)}</span>
+          </div>
+        </div>
+
+        {/* Card 4: Contas a Receber */}
+        <div className="surface-card flex flex-col justify-between p-6">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               Contas a Receber
@@ -387,14 +424,14 @@ function DashboardPage() {
         </div>
       </div>
 
-      {/* LINHA 3: Projetos Ativos (60%) + Tarefas Pendentes (40%) */}
+      {/* LINHA 3: Projetos recentes (60%) + Tarefas Pendentes (40%) */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        {/* Projetos Ativos em Cards Horizontais */}
+        {/* Projetos recentes em Cards Horizontais */}
         <div className="surface-card p-6 lg:col-span-7">
           <div className="flex items-center justify-between mb-4">
             <div>
-              <h3 className="text-base font-semibold tracking-tight">Projetos Ativos</h3>
-              <p className="metadata">Entregas em andamento e orçamentos</p>
+              <h3 className="text-base font-semibold tracking-tight">Projetos recentes</h3>
+              <p className="metadata">Entregas, status e valores cadastrados</p>
             </div>
             <Link
               to="/projects"
@@ -405,10 +442,10 @@ function DashboardPage() {
           </div>
 
           <div className="space-y-3">
-            {sortedProjects.length === 0 ? (
+            {recentProjects.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-border p-8 text-center text-xs text-muted-foreground">
                 <FolderKanban className="size-8 mx-auto text-muted-foreground/40 mb-2" />
-                <p className="font-medium text-foreground">Nenhum projeto ativo</p>
+                <p className="font-medium text-foreground">Nenhum projeto cadastrado</p>
                 <p className="text-[11px] mt-0.5">
                   Crie seu primeiro projeto para acompanhar o andamento.
                 </p>
@@ -422,7 +459,7 @@ function DashboardPage() {
                 </Button>
               </div>
             ) : (
-              sortedProjects.slice(0, 4).map((proj) => {
+              recentProjects.map((proj) => {
                 const client = clientMap.get(proj.clientId);
                 const progress = projectProgress(data.tasks, proj.id);
                 const meta = projectStatusMeta[proj.status];
@@ -443,7 +480,7 @@ function DashboardPage() {
                         </Pill>
                       </div>
                       <p className="text-[11px] text-muted-foreground mt-0.5">
-                        {client?.company} • Prazo: {shortDate(proj.dueDate)}
+                        {client?.company || "Sem cliente"} • Prazo: {shortDate(proj.dueDate)}
                       </p>
                     </div>
 
