@@ -561,6 +561,12 @@ function ProjectDetailPage() {
                         </p>
                       </div>
                     </div>
+                    <button
+                      onClick={() => alert(`Baixando: ${file.name}`)}
+                      className="text-xs font-semibold text-accent hover:underline"
+                    >
+                      Baixar
+                    </button>
                   </div>
                 ))}
               </div>

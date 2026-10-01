@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   CalendarPlus,
@@ -14,7 +13,6 @@ import {
   X,
   LogOut,
   Settings as SettingsIcon,
-  Smartphone,
   WifiOff,
   CloudUpload,
   Loader2,
@@ -25,7 +23,6 @@ import {
 import { useUI } from "./ui-context";
 import { useAuth } from "@/lib/auth-context";
 import { usePWA } from "@/lib/pwa-context";
-import { PWAInstallDialog } from "@/components/pwa-install-dialog";
 import { useStore, useMetrics } from "@/lib/store";
 import { timeAgo, brl } from "@/lib/format";
 import {
@@ -51,8 +48,7 @@ export function TopBar() {
   } = useUI();
   const { userDisplayName, userEmail, userInitials, userAvatarUrl, signOut } = useAuth();
   const { data, toggleTaskDone, syncStatus, syncMessage, retrySync } = useStore();
-  const { canInstall, isInstalled, isOnline } = usePWA();
-  const [installDialogOpen, setInstallDialogOpen] = useState(false);
+  const { isOnline } = usePWA();
 
   return (
     <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-center border-b border-border bg-background/80 px-4 backdrop-blur-md transition-colors sm:px-6">
@@ -230,20 +226,6 @@ export function TopBar() {
           </DropdownMenu>
         ) : null}
 
-        {/* PWA Install Button */}
-        {!isInstalled && (
-          <button
-            type="button"
-            onClick={() => setInstallDialogOpen(true)}
-            title="Instalar Nexus Sistema de Gerenciamento como Aplicativo"
-            aria-label="Instalar Nexus Sistema de Gerenciamento como Aplicativo"
-            className="flex h-8 items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 text-xs font-semibold text-primary transition-all duration-200 hover:bg-primary/20 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <Smartphone className="size-3.5" />
-            <span className="hidden sm:inline">Instalar App</span>
-          </button>
-        )}
-
         {/* Profile & Account Dropdown */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -286,14 +268,6 @@ export function TopBar() {
               </Link>
             </DropdownMenuItem>
             <DropdownMenuItem
-              onClick={() => setInstallDialogOpen(true)}
-              className="cursor-pointer gap-2 rounded-xl py-2 text-xs font-medium"
-            >
-              <Smartphone className="size-3.5 text-primary" />
-              <span>{isInstalled ? "Status do App (PWA)" : "Instalar Aplicativo"}</span>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
               onClick={() => void signOut()}
               className="cursor-pointer gap-2 rounded-xl py-2 text-xs font-medium text-danger focus:bg-danger-soft focus:text-danger"
             >
@@ -303,7 +277,6 @@ export function TopBar() {
           </DropdownMenuContent>
         </DropdownMenu>
 
-        <PWAInstallDialog open={installDialogOpen} onOpenChange={setInstallDialogOpen} />
       </div>
     </header>
   );

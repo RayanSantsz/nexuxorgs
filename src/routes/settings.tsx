@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   Calendar as CalendarIcon,
@@ -11,7 +10,6 @@ import {
   WifiOff,
 } from "lucide-react";
 import { toast } from "sonner";
-import { PWAInstallDialog } from "@/components/pwa-install-dialog";
 import { Button } from "@/components/ui/button";
 import { usePWA } from "@/lib/pwa-context";
 import { useAuth } from "@/lib/auth-context";
@@ -30,7 +28,6 @@ function SettingsPage() {
   const { userDisplayName, userEmail, userInitials, userAvatarUrl, signOut } = useAuth();
   const { isInstalled, isOnline } = usePWA();
   const { isConnected, connectedEmail, disconnect } = useGoogleCalendar();
-  const [installDialogOpen, setInstallDialogOpen] = useState(false);
 
   const handleRefreshCache = async () => {
     if (!("caches" in window)) {
@@ -161,16 +158,6 @@ function SettingsPage() {
             <span className="text-muted-foreground">{isInstalled ? "Instalado" : "Navegador"}</span>
           </div>
           <div className="flex flex-wrap gap-2">
-            {!isInstalled ? (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setInstallDialogOpen(true)}
-                className="rounded-xl text-xs"
-              >
-                <Smartphone className="mr-1.5 size-3.5" /> Instalar aplicativo
-              </Button>
-            ) : null}
             <Button
               type="button"
               variant="outline"
@@ -183,7 +170,6 @@ function SettingsPage() {
         </div>
       </section>
 
-      <PWAInstallDialog open={installDialogOpen} onOpenChange={setInstallDialogOpen} />
     </div>
   );
 }

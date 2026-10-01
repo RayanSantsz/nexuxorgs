@@ -5,6 +5,7 @@ import {
   Upload,
   Search,
   FolderKanban,
+  Download,
   Trash2,
   FileCode,
   FileSpreadsheet,
@@ -225,7 +226,12 @@ function FilesPage() {
                 </div>
 
                 <div className="flex items-center justify-between border-t border-border pt-3 text-xs">
-                  <div />
+                  <button
+                    onClick={() => alert(`Baixando arquivo: ${file.name}`)}
+                    className="flex items-center gap-1.5 font-semibold text-accent hover:underline"
+                  >
+                    <Download className="size-3.5" /> Baixar
+                  </button>
                   <button
                     onClick={() => deleteFile(file.id)}
                     className="text-muted-foreground hover:text-danger p-1"

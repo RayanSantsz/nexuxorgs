@@ -5,6 +5,7 @@ import {
   ArrowLeftRight,
   ArrowUpRight,
   CreditCard,
+  Download,
   Plus,
   Pencil,
   Repeat2,
@@ -100,6 +101,10 @@ function parseCsvAmount(value: string) {
     normalized = cleaned.replace(/\./g, "");
   }
   return Number(normalized);
+}
+
+function csvEscape(value: string | number) {
+  return `"${String(value).replaceAll('"', '""')}"`;
 }
 
 function FinancePage() {
@@ -238,6 +243,34 @@ function FinancePage() {
           (!transaction.categoryId && transaction.category.trim().toLowerCase() === categoryName)),
       )
       .reduce((sum, transaction) => sum + transaction.amount, 0);
+  };
+
+  const exportCsv = () => {
+    if (!filteredTransactions.length) {
+      toast.info("Não há lançamentos para exportar com os filtros atuais.");
+      return;
+    }
+    const header = ["data", "vencimento", "descrição", "categoria", "tipo", "valor", "status", "conta/cartão", "cliente", "projeto"];
+    const rows = filteredTransactions.map((transaction) => [
+      transaction.date,
+      transaction.dueDate || "",
+      transaction.description,
+      transaction.category,
+      transaction.type === "income" ? "receita" : "despesa",
+      transaction.amount.toFixed(2),
+      effectiveTransactionStatus(transaction),
+      data.financeCards.find((card) => card.id === transaction.cardId)?.name || transaction.accountName || data.financeAccounts.find((account) => account.id === transaction.accountId)?.name || "",
+      transaction.clientName || "",
+      transaction.projectName || "",
+    ].map(csvEscape).join(","));
+    const blob = new Blob(["\uFEFF", [header.join(","), ...rows].join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `nexus-financeiro-${month}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    toast.success("Arquivo CSV exportado.");
   };
 
   const importCsv = async (file?: File) => {
@@ -568,6 +601,7 @@ function FinancePage() {
               <label className="flex h-9 items-center gap-1 rounded-full border border-border bg-background px-2 text-[10px] text-muted-foreground">De<input type="date" value={transactionFrom} onChange={(event) => setTransactionFrom(event.target.value)} aria-label="Data inicial" className="min-w-0 bg-transparent text-[10px] text-foreground" /></label>
               <label className="flex h-9 items-center gap-1 rounded-full border border-border bg-background px-2 text-[10px] text-muted-foreground">Até<input type="date" value={transactionTo} onChange={(event) => setTransactionTo(event.target.value)} aria-label="Data final" className="min-w-0 bg-transparent text-[10px] text-foreground" /></label>
               <label className="inline-flex h-9 cursor-pointer items-center rounded-full border border-border px-3 text-xs font-semibold hover:bg-secondary"><Upload className="mr-1.5 size-3.5" /> Importar<input type="file" accept=".csv,text/csv" className="sr-only" onChange={(event) => { void importCsv(event.target.files?.[0]); event.currentTarget.value = ""; }} /></label>
+              <Button variant="outline" size="sm" onClick={exportCsv} className="h-9 rounded-full text-xs"><Download className="mr-1.5 size-3.5" /> CSV</Button>
             </div>
           </div>
 
