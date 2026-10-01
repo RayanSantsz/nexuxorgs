@@ -1,6 +1,5 @@
 import { useState } from "react";
 import {
-  Download,
   Smartphone,
   Laptop,
   Check,
@@ -168,7 +167,7 @@ export function PWAInstallDialog({ open, onOpenChange }: PWAInstallDialogProps) 
                 disabled={installing || !canInstall}
                 className="flex-1 rounded-xl bg-primary text-primary-foreground text-xs font-semibold shadow-sm hover:opacity-90 flex items-center justify-center gap-1.5"
               >
-                <Download className="size-3.5" />
+                <Smartphone className="size-3.5" />
                 {installing ? "Instalando..." : "Instalar Agora"}
               </Button>
             </div>

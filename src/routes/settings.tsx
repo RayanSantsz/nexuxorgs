@@ -2,7 +2,6 @@ import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   Calendar as CalendarIcon,
-  Download,
   LogOut,
   Mail,
   RefreshCw,
@@ -19,6 +18,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useMetrics, useStore } from "@/lib/store";
 import { brl } from "@/lib/format";
 import { useGoogleCalendar } from "@/lib/google-calendar-context";
+import { FinancialValue } from "@/components/financial-value";
 
 export const Route = createFileRoute("/settings")({
   component: SettingsPage,
@@ -112,7 +112,7 @@ function SettingsPage() {
           </div>
           <div className="rounded-xl bg-surface-muted/50 p-3">
             <p className="text-[10px] font-semibold text-muted-foreground">Recebido</p>
-            <p className="numeric mt-1 text-xl font-black text-accent">{brl(revenue)}</p>
+            <p className="numeric mt-1 text-xl font-black text-accent"><FinancialValue value={brl(revenue)} /></p>
           </div>
         </div>
       </section>
@@ -168,7 +168,7 @@ function SettingsPage() {
                 onClick={() => setInstallDialogOpen(true)}
                 className="rounded-xl text-xs"
               >
-                <Download className="mr-1.5 size-3.5" /> Instalar aplicativo
+                <Smartphone className="mr-1.5 size-3.5" /> Instalar aplicativo
               </Button>
             ) : null}
             <Button

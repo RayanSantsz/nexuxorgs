@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   Calculator,
@@ -18,6 +18,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useStore } from "@/lib/store";
+import { useUI } from "@/components/ui-context";
+import { FinancialValue } from "@/components/financial-value";
 import {
   DEFAULT_CONTRACT_TEMPLATE,
   type BudgetItem,
@@ -192,7 +194,7 @@ function SummaryMetric({
   accent,
 }: {
   label: string;
-  value: string;
+  value: ReactNode;
   accent?: boolean;
 }) {
   return (
@@ -387,7 +389,7 @@ function ItemsEditor({
                 <option value="">Personalizado</option>
                 {services.map((service) => (
                   <option key={service.id} value={service.id}>
-                    {service.name} — {brlExact(service.defaultPrice)}
+                    {service.name} — <FinancialValue value={brlExact(service.defaultPrice)} />
                   </option>
                 ))}
               </select>
@@ -482,7 +484,7 @@ function ItemsEditor({
               <div className="rounded-xl bg-accent-soft/50 px-2.5 py-2 text-right xl:min-h-10">
                 <span className="block text-[9px] text-muted-foreground">Subtotal</span>
                 <strong className="numeric text-xs text-accent">
-                  {brlExact(calculateBudget([item], budgetPricingRules!).tasks[0]?.subtotal || 0)}
+                    <FinancialValue value={brlExact(calculateBudget([item], budgetPricingRules!).tasks[0]?.subtotal || 0)} />
                 </strong>
               </div>
             ) : null}
@@ -673,25 +675,25 @@ function BudgetBreakdown({ calculation }: { calculation: BudgetCalculation }) {
       </div>
       <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-muted/25 px-3 py-3 text-xs">
         <span className="text-muted-foreground">Total das tarefas</span>
-        <strong className="numeric text-foreground">{brlExact(calculation.taskSubtotal)}</strong>
+        <FinancialValue value={brlExact(calculation.taskSubtotal)} className="numeric text-foreground" />
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
         <div className="rounded-xl bg-surface-muted/50 p-3">
           <span className="block text-[10px] text-muted-foreground">Entrada (50%)</span>
           <strong className="numeric mt-1 block text-foreground">
-            {brlExact(calculation.entry)}
+            <FinancialValue value={brlExact(calculation.entry)} />
           </strong>
         </div>
         <div className="rounded-xl bg-surface-muted/50 p-3">
           <span className="block text-[10px] text-muted-foreground">Saldo (50%)</span>
           <strong className="numeric mt-1 block text-foreground">
-            {brlExact(calculation.balance)}
+            <FinancialValue value={brlExact(calculation.balance)} />
           </strong>
         </div>
       </div>
       <div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3 text-sm font-black">
         <span className="text-foreground">Total calculado</span>
-        <span className="numeric text-accent">{brlExact(calculation.total)}</span>
+        <FinancialValue value={brlExact(calculation.total)} className="numeric text-accent" />
       </div>
     </section>
   );
@@ -712,7 +714,11 @@ function Preview({
 }) {
   const isBudget = mode === "budget";
   const isContract = mode === "contract";
+  const { hideFinancialValues } = useUI();
   const renderedBody = applyTokens(draft.body, draft, total);
+  const visibleBody = hideFinancialValues
+    ? renderedBody.replace(/R\$\s?[\d.,]+/g, "••••")
+    : renderedBody;
   return (
     <div className="print-area rounded-[1.75rem] border border-border bg-card p-5 shadow-sm sm:p-8">
       <div className="flex items-start justify-between gap-4 border-b border-border pb-5">
@@ -766,7 +772,7 @@ function Preview({
       {!isBudget ? (
         <div className="py-5">
           <p className="whitespace-pre-wrap text-xs leading-6 text-muted-foreground">
-            {renderedBody}
+            {visibleBody}
           </p>
         </div>
       ) : null}
@@ -792,7 +798,7 @@ function Preview({
                       </span>
                       <span className="text-muted-foreground">{task.hours} h</span>
                       <span className="text-right font-semibold text-foreground">
-                        {brlExact(task.subtotal)}
+                        <FinancialValue value={brlExact(task.subtotal)} />
                       </span>
                     </div>
                   ))
@@ -810,7 +816,7 @@ function Preview({
                         {item.quantity} {budgetUnit(item.unit).shortLabel}
                       </span>
                       <span className="text-right font-semibold text-foreground">
-                        {brlExact(item.quantity * item.unitPrice)}
+                        <FinancialValue value={brlExact(item.quantity * item.unitPrice)} />
                       </span>
                     </div>
                   ))}
@@ -818,17 +824,17 @@ function Preview({
           <div className="space-y-2 border-t border-border bg-surface-muted/25 p-3 text-xs">
             <div className="flex justify-between text-muted-foreground">
               <span>Subtotal</span>
-              <span>{brlExact(isBudget ? calculation?.taskSubtotal || 0 : subtotal)}</span>
+              <FinancialValue value={brlExact(isBudget ? calculation?.taskSubtotal || 0 : subtotal)} />
             </div>
             {!isBudget && draft.discount > 0 ? (
               <div className="flex justify-between text-success">
                 <span>Desconto</span>
-                <span>− {brlExact(draft.discount)}</span>
+                <span>− <FinancialValue value={brlExact(draft.discount)} /></span>
               </div>
             ) : null}
             <div className="flex justify-between border-t border-border pt-2 text-sm font-black text-foreground">
               <span>Total</span>
-              <span>{brlExact(total)}</span>
+              <FinancialValue value={brlExact(total)} />
             </div>
           </div>
         </div>
@@ -838,7 +844,7 @@ function Preview({
             Condições financeiras
           </p>
           <p>
-            Investimento total: <strong className="text-foreground">{brlExact(total)}</strong>
+            Investimento total: <FinancialValue value={brlExact(total)} className="font-bold text-foreground" />
           </p>
           <p>Forma de pagamento: {draft.paymentTerms || "A combinar"}</p>
         </div>
@@ -1128,17 +1134,27 @@ function DocumentsPage() {
       <div className="grid gap-3 sm:grid-cols-3">
         <SummaryMetric
           label={activeTab === "budget" ? "Horas previstas" : "Subtotal"}
-          value={activeTab === "budget" ? `${budgetCalculation.totalHours} h` : brlExact(subtotal)}
+                  value={
+                    activeTab === "budget" ? (
+                      `${budgetCalculation.totalHours} h`
+                    ) : (
+                      <FinancialValue value={brlExact(subtotal)} />
+                    )
+                  }
         />
         <SummaryMetric
           label={activeTab === "budget" ? "Custos diretos" : "Desconto"}
           value={
-            activeTab === "budget" ? brlExact(budgetCalculation.taskSubtotal) : brlExact(discount)
+            activeTab === "budget" ? (
+              <FinancialValue value={brlExact(budgetCalculation.taskSubtotal)} />
+            ) : (
+              <FinancialValue value={brlExact(discount)} />
+            )
           }
         />
         <SummaryMetric
           label={activeTab === "budget" ? "Total calculado" : "Total do documento"}
-          value={brlExact(total)}
+          value={<FinancialValue value={brlExact(total)} />}
           accent
         />
       </div>
@@ -1253,7 +1269,7 @@ function DocumentsPage() {
                 </div>
                 <div className="flex items-end justify-between rounded-xl bg-accent-soft/50 px-3 py-2.5 text-xs">
                   <span className="text-muted-foreground">Total final</span>
-                  <strong className="numeric text-base text-accent">{brlExact(total)}</strong>
+                  <FinancialValue value={brlExact(total)} className="numeric text-base text-accent" />
                 </div>
               </div>
             )}

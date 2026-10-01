@@ -2,6 +2,7 @@ import { useState, useMemo } from "react";
 import { brl } from "@/lib/format";
 import { useStore } from "@/lib/store";
 import { useUI } from "@/components/ui-context";
+import { FinancialValue } from "@/components/financial-value";
 import { Plus, TrendingUp } from "lucide-react";
 import type { Transaction } from "@/lib/types";
 
@@ -13,8 +14,17 @@ interface ChartPoint {
   expenses: number;
 }
 
+function localISODate(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function localDateFromISO(value: string) {
+  return new Date(`${value.slice(0, 10)}T12:00:00`);
+}
+
 function computeChartPoints(transactions: Transaction[], period: PeriodOption): ChartPoint[] {
   const now = new Date();
+  const settledTransactions = transactions.filter((transaction) => transaction.status === "paid");
 
   if (period === "1W") {
     const days: ChartPoint[] = [];
@@ -22,9 +32,9 @@ function computeChartPoints(transactions: Transaction[], period: PeriodOption): 
     for (let i = 6; i >= 0; i--) {
       const d = new Date();
       d.setDate(now.getDate() - i);
-      const iso = d.toISOString().slice(0, 10);
+      const iso = localISODate(d);
       const label = dayNames[d.getDay()] ?? "";
-      const dayTxs = transactions.filter((t) => t.date === iso);
+      const dayTxs = settledTransactions.filter((t) => t.date === iso);
       const income = dayTxs.filter((t) => t.type === "income").reduce((s, t) => s + t.amount, 0);
       const expenses = dayTxs.filter((t) => t.type === "expense").reduce((s, t) => s + t.amount, 0);
       days.push({ label, income, expenses });
@@ -39,8 +49,8 @@ function computeChartPoints(transactions: Transaction[], period: PeriodOption): 
       { label: "Sem 3", income: 0, expenses: 0 },
       { label: "Sem 4", income: 0, expenses: 0 },
     ];
-    for (const t of transactions) {
-      const txDate = new Date(t.date);
+    for (const t of settledTransactions) {
+      const txDate = localDateFromISO(t.date);
       const diffDays = Math.floor((now.getTime() - txDate.getTime()) / (1000 * 60 * 60 * 24));
       if (diffDays >= 0 && diffDays < 28) {
         const weekIdx = 3 - Math.min(3, Math.floor(diffDays / 7));
@@ -77,10 +87,10 @@ function computeChartPoints(transactions: Transaction[], period: PeriodOption): 
       const month = d.getMonth();
       const label = monthNames[month] ?? "";
 
-      const mStart = new Date(year, month, 1).toISOString().slice(0, 10);
-      const mEnd = new Date(year, month + 1, 0).toISOString().slice(0, 10);
+      const mStart = localISODate(new Date(year, month, 1));
+      const mEnd = localISODate(new Date(year, month + 1, 0));
 
-      const mTxs = transactions.filter((t) => t.date >= mStart && t.date <= mEnd);
+      const mTxs = settledTransactions.filter((t) => t.date >= mStart && t.date <= mEnd);
       const income = mTxs.filter((t) => t.type === "income").reduce((s, t) => s + t.amount, 0);
       const expenses = mTxs.filter((t) => t.type === "expense").reduce((s, t) => s + t.amount, 0);
       months.push({ label, income, expenses });
@@ -95,8 +105,8 @@ function computeChartPoints(transactions: Transaction[], period: PeriodOption): 
     { label: "3º Trim", income: 0, expenses: 0 },
     { label: "4º Trim", income: 0, expenses: 0 },
   ];
-  for (const t of transactions) {
-    const d = new Date(t.date);
+  for (const t of settledTransactions) {
+    const d = localDateFromISO(t.date);
     if (d.getFullYear() === now.getFullYear()) {
       const qIdx = Math.floor(d.getMonth() / 3);
       if (qIdx >= 0 && qIdx < 4) {
@@ -161,7 +171,7 @@ export function CashflowChart() {
     expenses: 0,
   };
 
-  if (data.transactions.length === 0) {
+  if (data.transactions.every((transaction) => transaction.status !== "paid")) {
     return (
       <div className="surface-card p-6 flex flex-col items-center justify-center min-h-[330px] text-center">
         <div className="size-12 rounded-2xl bg-secondary flex items-center justify-center text-muted-foreground mb-3">
@@ -195,11 +205,11 @@ export function CashflowChart() {
           </div>
           <div className="mt-1 flex flex-wrap items-baseline gap-3">
             <span className="numeric text-2xl font-bold tracking-tight text-foreground">
-              {brl(activePoint.income)}
+              <FinancialValue value={brl(activePoint.income)} />
             </span>
             <span className="text-xs text-muted-foreground">
               Despesas:{" "}
-              <span className="font-semibold text-foreground">{brl(activePoint.expenses)}</span>
+              <FinancialValue value={brl(activePoint.expenses)} className="font-semibold text-foreground" />
             </span>
             <span
               className={`text-xs font-semibold ${
@@ -207,7 +217,7 @@ export function CashflowChart() {
               }`}
             >
               Líquido: {activePoint.income >= activePoint.expenses ? "+" : ""}
-              {brl(activePoint.income - activePoint.expenses)}
+              <FinancialValue value={brl(activePoint.income - activePoint.expenses)} />
             </span>
             {activePoint.label && (
               <span className="rounded-md bg-surface-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">

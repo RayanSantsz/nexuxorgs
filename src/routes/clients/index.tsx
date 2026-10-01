@@ -9,6 +9,7 @@ import {
   MapPin,
   Phone,
   Search,
+  Trash2,
   Upload,
   Users,
 } from "lucide-react";
@@ -376,7 +377,7 @@ function ProspectSummary({
 }
 
 function ClientsPage() {
-  const { data, addClients } = useStore();
+  const { data, addClients, deleteAllClients } = useStore();
   const { session } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
   const [importOpen, setImportOpen] = useState(false);
@@ -396,6 +397,18 @@ function ClientsPage() {
     const count = addClients(clients);
     if (count)
       toast.success(`${count} ${count === 1 ? "cliente importado" : "clientes importados"}.`);
+  };
+
+  const handleDeleteAll = () => {
+    const count = data.clients.length;
+    if (!count) return;
+    if (
+      !window.confirm(
+        `Apagar os ${count} clientes da base? Projetos, tarefas e lançamentos financeiros serão preservados sem o vínculo ativo com o cliente.`,
+      )
+    ) return;
+    deleteAllClients();
+    toast.success(`${count} ${count === 1 ? "cliente removido" : "clientes removidos"}. O histórico foi preservado.`);
   };
 
   return (
@@ -419,6 +432,16 @@ function ClientsPage() {
           >
             <Upload className="size-3.5" /> Importar vários
           </Button>
+          {data.clients.length > 0 ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleDeleteAll}
+              className="rounded-full border-danger/30 text-xs font-semibold text-danger hover:bg-danger-soft"
+            >
+              <Trash2 className="size-3.5" /> Apagar todos ({data.clients.length})
+            </Button>
+          ) : null}
         </div>
       </div>
 

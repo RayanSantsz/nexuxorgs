@@ -14,11 +14,13 @@ import {
   X,
   LogOut,
   Settings as SettingsIcon,
-  Download,
+  Smartphone,
   WifiOff,
   CloudUpload,
   Loader2,
   RefreshCw,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { useUI } from "./ui-context";
 import { useAuth } from "@/lib/auth-context";
@@ -39,7 +41,14 @@ import { Button } from "@/components/ui/button";
 const PERIODS = ["Hoje", "7 dias", "Este mês", "Este ano"];
 
 export function TopBar() {
-  const { openCreate, setMobileNavOpen, period, setPeriod } = useUI();
+  const {
+    openCreate,
+    setMobileNavOpen,
+    period,
+    setPeriod,
+    hideFinancialValues,
+    toggleFinancialValues,
+  } = useUI();
   const { userDisplayName, userEmail, userInitials, userAvatarUrl, signOut } = useAuth();
   const { data, toggleTaskDone, syncStatus, syncMessage, retrySync } = useStore();
   const { canInstall, isInstalled, isOnline } = usePWA();
@@ -84,6 +93,20 @@ export function TopBar() {
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
+
+        <button
+          type="button"
+          onClick={toggleFinancialValues}
+          title={hideFinancialValues ? "Mostrar valores" : "Ocultar valores"}
+          aria-label={hideFinancialValues ? "Mostrar valores" : "Ocultar valores"}
+          aria-pressed={hideFinancialValues}
+          className="flex h-8 items-center gap-1.5 rounded-full border border-border bg-card px-2.5 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {hideFinancialValues ? <Eye className="size-3.5" /> : <EyeOff className="size-3.5" />}
+          <span className="hidden lg:inline text-[11px] font-semibold">
+            {hideFinancialValues ? "Mostrar valores" : "Ocultar valores"}
+          </span>
+        </button>
 
         {/* Quick "+ New" Dropdown */}
         <DropdownMenu>
@@ -216,7 +239,7 @@ export function TopBar() {
             aria-label="Instalar Nexus Sistema de Gerenciamento como Aplicativo"
             className="flex h-8 items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 text-xs font-semibold text-primary transition-all duration-200 hover:bg-primary/20 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <Download className="size-3.5" />
+            <Smartphone className="size-3.5" />
             <span className="hidden sm:inline">Instalar App</span>
           </button>
         )}
@@ -266,7 +289,7 @@ export function TopBar() {
               onClick={() => setInstallDialogOpen(true)}
               className="cursor-pointer gap-2 rounded-xl py-2 text-xs font-medium"
             >
-              <Download className="size-3.5 text-primary" />
+              <Smartphone className="size-3.5 text-primary" />
               <span>{isInstalled ? "Status do App (PWA)" : "Instalar Aplicativo"}</span>
             </DropdownMenuItem>
             <DropdownMenuSeparator />

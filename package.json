@@ -8,7 +8,7 @@
     "build": "vite build",
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
-    "test:sync": "node tests/workspace-sync.test.cjs",
+    "test:sync": "node --test tests/workspace-sync.test.cjs tests/finance.test.cjs",
     "lint": "eslint .",
     "format": "prettier --write ."
   },

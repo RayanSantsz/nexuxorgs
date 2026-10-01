@@ -31,6 +31,8 @@ interface UIValue {
   toggleTheme: () => void;
   period: string;
   setPeriod: (p: string) => void;
+  hideFinancialValues: boolean;
+  toggleFinancialValues: () => void;
 }
 
 const UIContext = createContext<UIValue | null>(null);
@@ -42,6 +44,13 @@ export function UIProvider({ children }: { children: ReactNode }) {
   const [createKind, setCreateKind] = useState<CreateKind>(null);
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
   const [period, setPeriod] = useState("Este mês");
+  const [hideFinancialValues, setHideFinancialValues] = useState(() => {
+    try {
+      return localStorage.getItem("nexus_hide_financial_values_v1") === "1";
+    } catch {
+      return false;
+    }
+  });
   const theme = "dark" as const;
   const effectiveTheme = "dark" as const;
 
@@ -55,6 +64,18 @@ export function UIProvider({ children }: { children: ReactNode }) {
 
   const toggleTheme = useCallback(() => {
     // Sistema opera exclusivamente em tema escuro
+  }, []);
+
+  const toggleFinancialValues = useCallback(() => {
+    setHideFinancialValues((current) => {
+      const next = !current;
+      try {
+        localStorage.setItem("nexus_hide_financial_values_v1", next ? "1" : "0");
+      } catch {
+        // Ignore storage errors; the control still works for the current session.
+      }
+      return next;
+    });
   }, []);
 
   useEffect(() => {
@@ -127,6 +148,8 @@ export function UIProvider({ children }: { children: ReactNode }) {
       toggleTheme,
       period,
       setPeriod,
+      hideFinancialValues,
+      toggleFinancialValues,
     }),
     [
       sidebarExpanded,
@@ -140,6 +163,8 @@ export function UIProvider({ children }: { children: ReactNode }) {
       effectiveTheme,
       setTheme,
       toggleTheme,
+      hideFinancialValues,
+      toggleFinancialValues,
     ],
   );
 

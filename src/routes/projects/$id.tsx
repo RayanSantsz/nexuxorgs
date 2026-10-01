@@ -17,6 +17,7 @@ import { brl, shortDate, timeAgo } from "@/lib/format";
 import { Pill, projectStatusMeta, PriorityDot, AvatarStack, EmptyState } from "@/components/kit";
 import type { ProjectStatus } from "@/lib/types";
 import { Button } from "@/components/ui/button";
+import { FinancialValue } from "@/components/financial-value";
 
 export const Route = createFileRoute("/projects/$id")({
   component: ProjectDetailPage,
@@ -60,7 +61,7 @@ function ProjectDetailPage() {
     );
   }
 
-  const progress = projectProgress(data.tasks, project.id);
+  const progress = projectProgress(data.tasks, project.id, project.status);
   const meta = projectStatusMeta[project.status];
   const invoicedTotal = projectTransactions
     .filter((tx) => tx.type === "income" && tx.status === "paid")
@@ -169,13 +170,13 @@ function ProjectDetailPage() {
 
           <div>
             <p className="metadata">Orçamento Total</p>
-            <p className="numeric mt-1 text-2xl font-bold text-foreground">{brl(project.budget)}</p>
+            <p className="numeric mt-1 text-2xl font-bold text-foreground"><FinancialValue value={brl(project.budget)} /></p>
             <p className="text-[10px] text-muted-foreground mt-1">Valor contratado</p>
           </div>
 
           <div>
             <p className="metadata">Faturas Pagas</p>
-            <p className="numeric mt-1 text-2xl font-bold text-success">{brl(invoicedTotal)}</p>
+            <p className="numeric mt-1 text-2xl font-bold text-success"><FinancialValue value={brl(invoicedTotal)} /></p>
             <p className="text-[10px] text-muted-foreground mt-1">
               {project.budget > 0 ? Math.round((invoicedTotal / project.budget) * 100) : 0}%
               recebido
@@ -437,16 +438,16 @@ function ProjectDetailPage() {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="surface-card p-4">
                 <p className="metadata">Orçamento Total</p>
-                <p className="numeric text-2xl font-bold mt-1">{brl(project.budget)}</p>
+                <p className="numeric text-2xl font-bold mt-1"><FinancialValue value={brl(project.budget)} /></p>
               </div>
               <div className="surface-card p-4">
                 <p className="metadata">Total Faturado (Pago)</p>
-                <p className="numeric text-2xl font-bold text-success mt-1">{brl(invoicedTotal)}</p>
+                <p className="numeric text-2xl font-bold text-success mt-1"><FinancialValue value={brl(invoicedTotal)} /></p>
               </div>
               <div className="surface-card p-4">
                 <p className="metadata">Saldo Restante</p>
                 <p className="numeric text-2xl font-bold text-warning mt-1">
-                  {brl(Math.max(0, project.budget - invoicedTotal))}
+                  <FinancialValue value={brl(Math.max(0, project.budget - invoicedTotal))} />
                 </p>
               </div>
             </div>
@@ -485,7 +486,7 @@ function ProjectDetailPage() {
                           }`}
                         >
                           {tx.type === "income" ? "+" : "-"}
-                          {brl(tx.amount)}
+                          <FinancialValue value={brl(tx.amount)} />
                         </span>
 
                         <span
@@ -560,12 +561,6 @@ function ProjectDetailPage() {
                         </p>
                       </div>
                     </div>
-                    <button
-                      onClick={() => alert(`Baixando: ${file.name}`)}
-                      className="text-xs font-semibold text-accent hover:underline"
-                    >
-                      Baixar
-                    </button>
                   </div>
                 ))}
               </div>

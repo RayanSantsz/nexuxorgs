@@ -22,6 +22,7 @@ export function CreateModals() {
     addTask,
     addClient,
     addTransaction,
+    addInstallments,
     addEvent,
     updateEvent,
     addShowcaseProject,
@@ -57,6 +58,9 @@ export function CreateModals() {
   const [txAmount, setTxAmount] = useState("4500");
   const [txCategory, setTxCategory] = useState("Desenvolvimento");
   const [txClientId, setTxClientId] = useState("");
+  const [txAccountId, setTxAccountId] = useState("");
+  const [txCardId, setTxCardId] = useState("");
+  const [txInstallmentCount, setTxInstallmentCount] = useState("1");
   const [txProjectId, setTxProjectId] = useState("");
   const [txDate, setTxDate] = useState(today);
   const [txStatus, setTxStatus] = useState<"paid" | "pending">("pending");
@@ -81,13 +85,19 @@ export function CreateModals() {
 
   // Default client & project selection when opened
   useEffect(() => {
-    if (data.clients.length > 0 && !projClient && data.clients[0]) {
+    if (projClient && !data.clients.some((client) => client.id === projClient)) {
+      setProjClient("");
+    } else if (data.clients.length > 0 && !projClient && data.clients[0]) {
       setProjClient(data.clients[0].id);
     }
     if (data.projects.length > 0 && !taskProjId && data.projects[0]) {
       setTaskProjId(data.projects[0].id);
+    } else if (taskProjId && !data.projects.some((project) => project.id === taskProjId)) {
+      setTaskProjId("");
     }
-  }, [data.clients, data.projects, projClient, taskProjId]);
+    if (txClientId && !data.clients.some((client) => client.id === txClientId)) setTxClientId("");
+    if (txProjectId && !data.projects.some((project) => project.id === txProjectId)) setTxProjectId("");
+  }, [data.clients, data.projects, projClient, taskProjId, txClientId, txProjectId]);
 
   const handleCreateShowcase = (e: React.FormEvent) => {
     e.preventDefault();
@@ -120,7 +130,7 @@ export function CreateModals() {
     if (!projName.trim()) return;
     addProject({
       name: projName.trim(),
-      clientId: projClient || (data.clients[0]?.id ?? "c1"),
+      clientId: projClient || undefined,
       type: projType,
       status: "in_progress",
       budget: Number(projBudget) || 5000,
@@ -167,17 +177,25 @@ export function CreateModals() {
   const handleCreateTransaction = (e: React.FormEvent) => {
     e.preventDefault();
     if (!txDesc.trim() || !txAmount) return;
-    addTransaction({
+    const transaction = {
       description: txDesc.trim(),
       type: txType,
       amount: Number(txAmount) || 0,
       category: txCategory,
       clientId: txClientId || undefined,
       projectId: txProjectId || undefined,
+      accountId: txCardId ? undefined : txAccountId || undefined,
+      cardId: txType === "expense" ? txCardId || undefined : undefined,
+      categoryId: data.financeCategories.find((item) => item.name === txCategory)?.id,
       date: txDate,
-      status: txStatus,
-    });
+      dueDate: txDate,
+      status: txCardId && txType === "expense" ? "paid" : txStatus,
+    };
+    const installmentCount = Number(txInstallmentCount) || 1;
+    if (installmentCount > 1) addInstallments(transaction, installmentCount);
+    else addTransaction(transaction);
     setTxDesc("");
+    setTxInstallmentCount("1");
     closeCreate();
   };
 
@@ -272,6 +290,7 @@ export function CreateModals() {
                   onChange={(e) => setProjClient(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-medium text-foreground focus:outline-none"
                 >
+                  <option value="">Sem cliente</option>
                   {data.clients.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.company} ({c.name})
@@ -581,7 +600,10 @@ export function CreateModals() {
                 <label className="text-xs font-semibold text-muted-foreground">Tipo</label>
                 <select
                   value={txType}
-                  onChange={(e) => setTxType(e.target.value as TxType)}
+                  onChange={(e) => {
+                    setTxType(e.target.value as TxType);
+                    setTxCardId("");
+                  }}
                   className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-medium text-foreground focus:outline-none"
                 >
                   <option value="income">Receita (Entrada)</option>
@@ -609,13 +631,12 @@ export function CreateModals() {
                   onChange={(e) => setTxCategory(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-medium text-foreground focus:outline-none"
                 >
-                  <option value="Desenvolvimento">Desenvolvimento</option>
-                  <option value="Retenção / Retainer">Retenção / Retainer</option>
-                  <option value="Consultoria">Consultoria</option>
-                  <option value="Infraestrutura">Infraestrutura</option>
-                  <option value="Software">Software</option>
-                  <option value="Contratados">Contratados</option>
-                  <option value="Serviços">Serviços</option>
+                  {!data.financeCategories.some((item) => item.name === txCategory) ? (
+                    <option value={txCategory}>{txCategory}</option>
+                  ) : null}
+                  {data.financeCategories
+                    .filter((item) => item.type === "both" || item.type === txType)
+                    .map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}
                 </select>
               </div>
 
@@ -631,6 +652,48 @@ export function CreateModals() {
                 </select>
               </div>
             </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-semibold text-muted-foreground">Conta</label>
+                <select
+                  value={txAccountId}
+                  onChange={(e) => setTxAccountId(e.target.value)}
+                  disabled={Boolean(txCardId)}
+                  className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-medium text-foreground focus:outline-none"
+                >
+                  <option value="">Sem conta</option>
+                  {data.financeAccounts
+                    .filter((account) => account.type !== "credit_card")
+                    .map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-muted-foreground">Parcelas</label>
+                <input
+                  type="number"
+                  min="1"
+                  max="60"
+                  value={txInstallmentCount}
+                  onChange={(e) => setTxInstallmentCount(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-medium text-foreground focus:outline-none"
+                />
+              </div>
+            </div>
+
+            {txType === "expense" && data.financeCards.length > 0 ? (
+              <div>
+                <label className="text-xs font-semibold text-muted-foreground">Cartão (opcional)</label>
+                <select
+                  value={txCardId}
+                  onChange={(e) => setTxCardId(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-medium text-foreground focus:outline-none"
+                >
+                  <option value="">Sem cartão</option>
+                  {data.financeCards.map((card) => <option key={card.id} value={card.id}>{card.name}</option>)}
+                </select>
+              </div>
+            ) : null}
 
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -650,14 +713,26 @@ export function CreateModals() {
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-muted-foreground">Data</label>
-                <input
-                  type="date"
-                  value={txDate}
-                  onChange={(e) => setTxDate(e.target.value)}
+                <label className="text-xs font-semibold text-muted-foreground">Cliente</label>
+                <select
+                  value={txClientId}
+                  onChange={(e) => setTxClientId(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-medium text-foreground focus:outline-none"
-                />
+                >
+                  <option value="">Nenhum</option>
+                  {data.clients.map((client) => <option key={client.id} value={client.id}>{client.company || client.name}</option>)}
+                </select>
               </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-muted-foreground">Data de vencimento/lançamento</label>
+              <input
+                type="date"
+                value={txDate}
+                onChange={(e) => setTxDate(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-medium text-foreground focus:outline-none"
+              />
             </div>
 
             <DialogFooter className="pt-2">

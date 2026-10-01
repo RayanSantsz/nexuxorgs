@@ -16,6 +16,7 @@ import { useUI } from "@/components/ui-context";
 import { brl, shortDate, timeAgo } from "@/lib/format";
 import { Pill, projectStatusMeta, EmptyState } from "@/components/kit";
 import { Button } from "@/components/ui/button";
+import { FinancialValue } from "@/components/financial-value";
 
 export const Route = createFileRoute("/clients/$id")({
   component: ClientDetailPage,
@@ -134,7 +135,7 @@ function ClientDetailPage() {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 border-t border-border pt-6">
           <div>
             <p className="metadata">Faturamento Total Recebido</p>
-            <p className="numeric mt-1 text-2xl font-bold text-foreground">{brl(totalPaid)}</p>
+            <p className="numeric mt-1 text-2xl font-bold text-foreground"><FinancialValue value={brl(totalPaid)} /></p>
             <p className="text-[10px] text-muted-foreground mt-0.5">Recebido até o momento</p>
           </div>
 
@@ -145,7 +146,7 @@ function ClientDetailPage() {
                 totalOutstanding > 0 ? "text-warning" : "text-muted-foreground"
               }`}
             >
-              {brl(totalOutstanding)}
+              <FinancialValue value={brl(totalOutstanding)} />
             </p>
             <p className="text-[10px] text-muted-foreground mt-0.5">
               Faturas pendentes ou a vencer
@@ -188,7 +189,7 @@ function ClientDetailPage() {
         ) : (
           <div className="space-y-3">
             {clientProjects.map((proj) => {
-              const progress = projectProgress(data.tasks, proj.id);
+                const progress = projectProgress(data.tasks, proj.id, proj.status);
               const meta = projectStatusMeta[proj.status];
 
               return (
@@ -227,7 +228,7 @@ function ClientDetailPage() {
 
                     <div className="text-right min-w-[70px]">
                       <span className="numeric text-xs font-bold text-foreground block">
-                        {brl(proj.budget)}
+                        <FinancialValue value={brl(proj.budget)} />
                       </span>
                     </div>
 
@@ -281,7 +282,7 @@ function ClientDetailPage() {
                     }`}
                   >
                     {tx.type === "income" ? "+" : "-"}
-                    {brl(tx.amount)}
+                    <FinancialValue value={brl(tx.amount)} />
                   </span>
 
                   <span

@@ -7,6 +7,7 @@ import { brl, shortDate } from "@/lib/format";
 import { Pill, projectStatusMeta, AvatarStack, EmptyState } from "@/components/kit";
 import type { ProjectStatus } from "@/lib/types";
 import { Button } from "@/components/ui/button";
+import { FinancialValue } from "@/components/financial-value";
 
 export const Route = createFileRoute("/projects/")({
   component: ProjectsPage,
@@ -36,7 +37,7 @@ function ProjectsPage() {
   const filteredProjects = useMemo(() => {
     return data.projects.filter((p) => {
       const matchesFilter = activeFilter === "all" || p.status === activeFilter;
-      const client = clientMap.get(p.clientId);
+      const client = clientMap.get(p.clientId || "");
       const q = searchQuery.toLowerCase().trim();
       const matchesSearch =
         !q ||
@@ -82,7 +83,7 @@ function ProjectsPage() {
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <div className="surface-card p-4">
           <p className="metadata">Pipeline Total</p>
-          <p className="numeric mt-1 text-2xl font-bold text-foreground">{brl(totalBudget)}</p>
+          <p className="numeric mt-1 text-2xl font-bold text-foreground"><FinancialValue value={brl(totalBudget)} /></p>
           <p className="text-[10px] text-muted-foreground mt-0.5">Soma de todos os escopos</p>
         </div>
 
@@ -165,8 +166,8 @@ function ProjectsPage() {
       ) : (
         <div className="space-y-3">
           {filteredProjects.map((p) => {
-            const client = clientMap.get(p.clientId);
-            const progress = projectProgress(data.tasks, p.id);
+            const client = clientMap.get(p.clientId || "");
+            const progress = projectProgress(data.tasks, p.id, p.status);
             const meta = projectStatusMeta[p.status];
             const tasksCount = data.tasks.filter((t) => t.projectId === p.id).length;
 
@@ -193,7 +194,7 @@ function ProjectsPage() {
                   <p className="mt-1 text-xs text-muted-foreground">
                     Cliente:{" "}
                     <span className="font-semibold text-foreground">
-                      {client?.company || "Acme"}
+                      {client?.company || p.clientName || "Sem cliente"}
                     </span>
                     {client?.name && ` (${client.name})`} • {tasksCount} tarefas
                   </p>
@@ -237,7 +238,7 @@ function ProjectsPage() {
                       Orçamento
                     </span>
                     <span className="numeric text-sm font-bold text-foreground">
-                      {brl(p.budget)}
+                      <FinancialValue value={brl(p.budget)} />
                     </span>
                   </div>
 

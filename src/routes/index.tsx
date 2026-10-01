@@ -19,6 +19,7 @@ import { brl, shortDate, timeAgo, todayISO } from "@/lib/format";
 import { Pill, projectStatusMeta, PriorityDot } from "@/components/kit";
 import { CashflowChart } from "@/components/dashboard/cashflow-chart";
 import { Button } from "@/components/ui/button";
+import { FinancialValue } from "@/components/financial-value";
 
 function getGreeting(): string {
   if (typeof window === "undefined") return "Boa noite";
@@ -90,9 +91,7 @@ function DashboardPage() {
     data.projects.length > 0
       ? Math.round(
           data.projects.reduce(
-            (acc, project) =>
-              acc +
-              (project.status === "completed" ? 100 : projectProgress(data.tasks, project.id)),
+            (acc, project) => acc + projectProgress(data.tasks, project.id, project.status),
             0,
           ) / data.projects.length,
         )
@@ -167,10 +166,10 @@ function DashboardPage() {
 
           <div className="my-4">
             <p className="numeric text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">
-              {brl(revenue)}
+              <FinancialValue value={brl(revenue)} />
             </p>
             <p className="metadata mt-1">
-              Lucro Líquido: <span className="font-semibold text-foreground">{brl(profit)}</span> •
+              Lucro Líquido: <FinancialValue value={brl(profit)} className="font-semibold text-foreground" /> •
               Margem: {revenue > 0 ? Math.round((profit / revenue) * 100) : 0}%
             </p>
           </div>
@@ -180,7 +179,7 @@ function DashboardPage() {
             <div className="flex items-center justify-between text-[11px] text-muted-foreground mb-1.5">
               <span>Ritmo Mensal</span>
               <span className="font-semibold text-foreground">
-                vs Mês Passado ({brl(previousMonthRevenue)})
+                vs Mês Passado (<FinancialValue value={brl(previousMonthRevenue)} />)
               </span>
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-secondary">
@@ -255,7 +254,7 @@ function DashboardPage() {
 
           <div className="my-3">
             <p className="numeric text-3xl font-extrabold tracking-tight text-foreground">
-              {brl(realizedValue)}
+              <FinancialValue value={brl(realizedValue)} />
             </p>
             <p className="metadata mt-1">
               {data.showcase.length > 0
@@ -266,7 +265,7 @@ function DashboardPage() {
 
           <div className="rounded-xl border border-accent/20 bg-accent-soft/20 px-3 py-2 text-[11px] text-muted-foreground">
             Projetos cadastrados:{" "}
-            <span className="font-bold text-foreground">{brl(projectBudgetTotal)}</span>
+            <FinancialValue value={brl(projectBudgetTotal)} className="font-bold text-foreground" />
           </div>
         </div>
 
@@ -283,7 +282,7 @@ function DashboardPage() {
 
           <div className="my-3">
             <p className="numeric text-3xl font-extrabold tracking-tight text-foreground">
-              {brl(outstanding)}
+              <FinancialValue value={brl(outstanding)} />
             </p>
             <p className="metadata mt-1">Faturas pendentes de clientes</p>
           </div>
@@ -373,7 +372,7 @@ function DashboardPage() {
                         {inv.description}
                       </p>
                       <p className="text-[10px] text-danger/80">
-                        {brl(inv.amount)} • pagamento em atraso
+                        <FinancialValue value={brl(inv.amount)} /> • pagamento em atraso
                       </p>
                     </div>
                     <button
@@ -388,7 +387,7 @@ function DashboardPage() {
               {/* Alerta de entrega iminente */}
               {upcomingProject &&
                 (() => {
-                  const client = clientMap.get(upcomingProject.clientId);
+                  const client = clientMap.get(upcomingProject.clientId || "");
                   const diffDays = Math.ceil(
                     (new Date(upcomingProject.dueDate).getTime() - new Date().getTime()) /
                       (1000 * 60 * 60 * 24),
@@ -460,8 +459,8 @@ function DashboardPage() {
               </div>
             ) : (
               recentProjects.map((proj) => {
-                const client = clientMap.get(proj.clientId);
-                const progress = projectProgress(data.tasks, proj.id);
+                const client = clientMap.get(proj.clientId || "");
+                const progress = projectProgress(data.tasks, proj.id, proj.status);
                 const meta = projectStatusMeta[proj.status];
 
                 return (
@@ -501,7 +500,7 @@ function DashboardPage() {
 
                       <div className="text-right shrink-0 min-w-[70px]">
                         <span className="numeric text-xs font-bold text-foreground block">
-                          {brl(proj.budget)}
+                          <FinancialValue value={brl(proj.budget)} />
                         </span>
                         <span className="text-[10px] text-muted-foreground">{proj.type}</span>
                       </div>

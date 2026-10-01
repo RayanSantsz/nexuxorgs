@@ -14,6 +14,7 @@ import {
 import { useUI } from "../ui-context";
 import { useStore } from "@/lib/store";
 import { brl } from "@/lib/format";
+import { FinancialValue } from "@/components/financial-value";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
 export function GlobalSearchDialog() {
@@ -59,7 +60,7 @@ export function GlobalSearchDialog() {
       (p) =>
         p.name.toLowerCase().includes(q) ||
         p.type.toLowerCase().includes(q) ||
-        (clientMap.get(p.clientId)?.company.toLowerCase() || "").includes(q),
+        (clientMap.get(p.clientId || "")?.company.toLowerCase() || "").includes(q),
     );
 
     const tasks = data.tasks.filter((t) => {
@@ -165,7 +166,7 @@ export function GlobalSearchDialog() {
                   </p>
                   <div className="space-y-0.5">
                     {results.projects.map((p) => {
-                      const client = clientMap.get(p.clientId);
+                      const client = clientMap.get(p.clientId || "");
                       return (
                         <button
                           key={p.id}
@@ -181,7 +182,7 @@ export function GlobalSearchDialog() {
                             </p>
                           </div>
                           <span className="shrink-0 text-muted-foreground group-hover:text-accent flex items-center text-[11px]">
-                            {brl(p.budget)}
+                            <FinancialValue value={brl(p.budget)} />
                             <ArrowRight className="ml-1.5 size-3 opacity-0 group-hover:opacity-100 transition-opacity" />
                           </span>
                         </button>
@@ -279,7 +280,7 @@ export function GlobalSearchDialog() {
                           }`}
                         >
                           {tx.type === "income" ? "+" : "-"}
-                          {brl(tx.amount)}
+                          <FinancialValue value={brl(tx.amount)} />
                         </span>
                       </button>
                     ))}
@@ -310,7 +311,7 @@ export function GlobalSearchDialog() {
                           </p>
                         </div>
                         <span className="shrink-0 font-bold numeric text-xs text-foreground">
-                          {brl(sh.price)}
+                          <FinancialValue value={brl(sh.price)} />
                         </span>
                       </button>
                     ))}
