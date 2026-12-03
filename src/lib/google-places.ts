@@ -451,7 +451,7 @@ export const getGooglePlaceDetails = createServerFn({ method: "POST" })
 export function placesErrorMessage(error: unknown): string {
   const code = error instanceof Error ? error.message : "";
   if (code === "google_places_not_configured") {
-    return "A busca está sem uma chave do Google configurada no servidor. Reinicie o servidor após configurar GOOGLE_PLACES_API_KEY.";
+    return "Esta função de servidor não recebeu GOOGLE_PLACES_API_KEY. Verifique o ambiente em que a chave já foi cadastrada e reinicie ou republique esse ambiente.";
   }
   if (code === "google_places_not_authorized") {
     return "A chave do Google não tem acesso à Places API (New) ou está com restrição incorreta. Revise as APIs e as restrições no Google Cloud.";

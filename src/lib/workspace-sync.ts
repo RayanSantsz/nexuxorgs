@@ -22,6 +22,16 @@ export type SyncChange =
     };
 
 const LIST_FIELDS: ListField[] = [
+  "officeRuns",
+  "agentDefinitions",
+  "agentPlans",
+  "agentTasks",
+  "agentExecutions",
+  "agentApprovals",
+  "agentEvents",
+  "agentStates",
+  "agentMeetings",
+  "agentPolicies",
   "clients",
   "prospects",
   "messageTemplates",
@@ -157,8 +167,7 @@ export function applyWorkspaceChanges(source: AppData, changes: SyncChange[]): A
         if (change.base === null || change.base === undefined) {
           items.push(change.value as { id: string });
         }
-      }
-      else {
+      } else {
         const current = items[index] as Record<string, unknown>;
         const base = change.base;
         if (!base) {
@@ -239,8 +248,17 @@ export function mergeInitialWorkspace(local: AppData | null, remote: AppData): A
   }
   for (const field of LIST_FIELDS) {
     if (field === "clients") continue;
-    const current = result[field] as Array<{ id: string; placeId?: string; clientId?: string }>;
-    const incoming = remote[field] as Array<{ id: string; placeId?: string; clientId?: string }>;
+    const current = (result[field] ?? []) as Array<{
+      id: string;
+      placeId?: string;
+      clientId?: string;
+    }>;
+    const incoming = (remote[field] ?? []) as Array<{
+      id: string;
+      placeId?: string;
+      clientId?: string;
+    }>;
+    if (!result[field]) (result as unknown as Record<string, unknown>)[field] = current;
     const ids = new Set(current.map((item) => recordId(item)));
     const placeIds = field === "prospects" ? new Set(current.map((item) => item.placeId)) : null;
     for (const item of incoming) {

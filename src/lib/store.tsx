@@ -23,6 +23,24 @@ import {
   splitInstallments,
 } from "./finance";
 import { classifyWebsiteUrl, type GooglePlaceResult } from "./google-places";
+import { findClientIdForPlace, importPlacesIntoData } from "./prospects";
+import {
+  authorizeOfficeDay as authorizeOfficeDayDomain,
+  cancelAgentTask as cancelAgentTaskDomain,
+  closeAgentMeeting as closeAgentMeetingDomain,
+  closeOfficeDay as closeOfficeDayDomain,
+  conveneAgentMeeting as conveneAgentMeetingDomain,
+  decideAgentApproval as decideAgentApprovalDomain,
+  getAgentPolicy,
+  normalizeAgentWorkspace,
+  pauseOfficeDay as pauseOfficeDayDomain,
+  reconcileAgentRuntime,
+  resumeAgentTask as resumeAgentTaskDomain,
+  resumeOfficeDay as resumeOfficeDayDomain,
+} from "./agents/engine";
+import { runAgentQueue } from "./agents/runner";
+import { normalizeAgentDefinitions } from "./agents/definitions";
+import type { AgentActor, AgentDefinition, AgentPolicy } from "./agents/model";
 import {
   applyWorkspaceChanges,
   compactSyncChanges,
@@ -59,6 +77,7 @@ import type {
   Task,
   TaskStatus,
   Transaction,
+  OfficeRun,
 } from "./types";
 
 const uid = () => {
@@ -78,7 +97,8 @@ function syncStorageKey(userId: string) {
 }
 
 function saveMigrationBackup(userId: string, local: AppData, remote: AppData): Promise<void> {
-  if (typeof indexedDB === "undefined") return Promise.reject(new Error("migration_backup_unavailable"));
+  if (typeof indexedDB === "undefined")
+    return Promise.reject(new Error("migration_backup_unavailable"));
   return new Promise((resolve, reject) => {
     const request = indexedDB.open("nexus-workspace-backups", 1);
     request.onupgradeneeded = () => {
@@ -121,6 +141,38 @@ function saveMigrationBackup(userId: string, local: AppData, remote: AppData): P
 
 function migrationStorageKey(userId: string) {
   return `${SYNC_KEY}:migrated:${userId}`;
+}
+
+function officeErrorMessage(code: string): string {
+  const messages: Record<string, string> = {
+    owner_authentication_required: "Entre com a conta do proprietário para autorizar o expediente.",
+    invalid_day: "A data do expediente é inválida.",
+    office_already_authorized: "O expediente de hoje já está autorizado.",
+    office_paused_use_resume: "O expediente está pausado. Retome antes de iniciar novas tarefas.",
+    office_closed_today: "O expediente de hoje já foi encerrado.",
+    office_not_authorized: "O expediente precisa estar autorizado para esta ação.",
+    office_already_paused: "O expediente já está pausado.",
+    office_not_paused: "O expediente não está pausado.",
+    office_closed: "O expediente está encerrado. Uma nova autorização diária é necessária.",
+    approval_not_found: "A aprovação não foi encontrada.",
+    approval_not_pending: "Esta aprovação já foi decidida.",
+    rejection_note_required: "Informe o motivo da rejeição.",
+    task_not_found: "A tarefa não foi encontrada.",
+    task_not_resumable: "Esta tarefa não pode ser retomada neste estado.",
+    task_terminal: "A tarefa já está concluída ou cancelada.",
+    task_not_in_progress: "A tarefa não está em execução.",
+    execution_not_running: "A execução não está ativa.",
+    agent_not_available: "O agente não está disponível para essa tarefa.",
+    agent_busy: "O agente já está ocupado com outra tarefa.",
+    meeting_requires_two_agents: "Uma reunião exige pelo menos dois agentes.",
+    meeting_decision_required: "Registre a decisão da reunião.",
+    meeting_not_found: "A reunião não foi encontrada.",
+    meeting_not_open: "A reunião já foi encerrada.",
+  };
+  if (code.startsWith("agent_not_available:")) {
+    return "Um dos participantes não está disponível para a reunião.";
+  }
+  return messages[code] || "Não foi possível concluir a ação do expediente.";
 }
 
 function syncErrorMessage(error: unknown): string {
@@ -228,42 +280,6 @@ function normalizeContractTemplate(value: unknown): string {
   return value.slice(0, 50_000);
 }
 
-function normalizedPhone(value: unknown): string {
-  return String(value || "").replace(/\D/g, "");
-}
-
-function normalizedWebsiteHost(value: unknown): string {
-  const raw = String(value || "").trim();
-  if (!raw) return "";
-  try {
-    const url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
-    return url.hostname.toLowerCase().replace(/^www\./, "");
-  } catch {
-    return "";
-  }
-}
-
-function normalizedText(value: unknown): string {
-  return String(value || "")
-    .trim()
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-}
-
-function findClientIdForPlace(clients: Client[], place: GooglePlaceResult): string | undefined {
-  const phone = normalizedPhone(place.phone);
-  const name = place.name.trim().toLowerCase();
-  return clients.find((client) => {
-    const samePhone = phone.length >= 10 && normalizedPhone(client.phone) === phone;
-    const sameCompany =
-      String(client.company || "")
-        .trim()
-        .toLowerCase() === name;
-    return samePhone || sameCompany;
-  })?.id;
-}
-
 function detachClientHistory(data: AppData, clientIds: Set<string>): AppData {
   if (!clientIds.size) return data;
   const clients = new Map(data.clients.map((client) => [client.id, client]));
@@ -273,12 +289,20 @@ function detachClientHistory(data: AppData, clientIds: Set<string>): AppData {
     projects: data.projects.map((project) => {
       if (!project.clientId || !clientIds.has(project.clientId)) return project;
       const client = clients.get(project.clientId);
-      return { ...project, clientId: undefined, clientName: project.clientName || client?.company || client?.name };
+      return {
+        ...project,
+        clientId: undefined,
+        clientName: project.clientName || client?.company || client?.name,
+      };
     }),
     transactions: data.transactions.map((transaction) => {
       if (!transaction.clientId || !clientIds.has(transaction.clientId)) return transaction;
       const client = clients.get(transaction.clientId);
-      return { ...transaction, clientId: undefined, clientName: transaction.clientName || client?.company || client?.name };
+      return {
+        ...transaction,
+        clientId: undefined,
+        clientName: transaction.clientName || client?.company || client?.name,
+      };
     }),
     documents: data.documents.map((document) => {
       if (!document.clientId || !clientIds.has(document.clientId)) return document;
@@ -317,23 +341,6 @@ function prospectClientHasHistory(data: AppData, clientId: string, prospectId: s
   );
 }
 
-function sameImportedPlace(prospect: Prospect, place: GooglePlaceResult): boolean {
-  if (prospect.placeId === place.id) return true;
-  const savedPlace = prospect.place;
-  if (!savedPlace) return false;
-  const phone = normalizedPhone(place.phone);
-  const savedPhone = normalizedPhone(savedPlace.phone);
-  if (phone.length >= 10 && savedPhone === phone) return true;
-
-  const domain = normalizedWebsiteHost(place.website);
-  if (domain && domain === normalizedWebsiteHost(savedPlace.website)) return true;
-
-  return (
-    normalizedText(savedPlace.name) === normalizedText(place.name) &&
-    normalizedText(savedPlace.address) === normalizedText(place.address)
-  );
-}
-
 function normalizeProspects(value: unknown, clients: Client[]): Prospect[] {
   if (!Array.isArray(value)) return [];
   const clientIds = new Set(clients.map((client) => client.id));
@@ -368,7 +375,33 @@ function normalizeProspects(value: unknown, clients: Client[]): Prospect[] {
         ...sourceTags.filter((tag) => tag !== "tem site" && tag !== "sem site"),
         websiteTag,
       ];
-      return { ...item, clientId, place, tags } as Prospect;
+      const consentStatusRaw = item["consentStatus"];
+      const consentStatus =
+        consentStatusRaw === "granted" ||
+        consentStatusRaw === "denied" ||
+        consentStatusRaw === "unknown"
+          ? consentStatusRaw
+          : undefined;
+      const sourceRaw = item["source"];
+      const source =
+        sourceRaw === "manual" || sourceRaw === "import"
+          ? sourceRaw
+          : String(item["placeId"] || "").startsWith("manual-")
+            ? "manual"
+            : "google_places";
+      return {
+        ...item,
+        clientId,
+        place,
+        tags,
+        source,
+        consentStatus,
+        consentRecordedAt:
+          typeof item["consentRecordedAt"] === "string" ? item["consentRecordedAt"] : undefined,
+        consentSource:
+          typeof item["consentSource"] === "string" ? item["consentSource"] : undefined,
+        optOutAt: typeof item["optOutAt"] === "string" ? item["optOutAt"] : undefined,
+      } as Prospect;
     });
 }
 
@@ -382,7 +415,17 @@ function parseAppData(raw: string | null): AppData | null {
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object") return null;
     const clients: Client[] = Array.isArray(parsed.clients) ? parsed.clients : [];
+    const agentWorkspace = normalizeAgentWorkspace(parsed as Record<string, unknown>);
     return {
+      officeRuns: Array.isArray(parsed.officeRuns)
+        ? parsed.officeRuns.filter((run: unknown): run is OfficeRun =>
+            Boolean(
+              run && typeof run === "object" && "id" in run && "day" in run && "status" in run,
+            ),
+          )
+        : [],
+      ...agentWorkspace,
+      agentDefinitions: normalizeAgentDefinitions(parsed.agentDefinitions),
       clients,
       prospects: normalizeProspects(parsed.prospects, clients),
       messageTemplates: Array.isArray(parsed.messageTemplates) ? parsed.messageTemplates : [],
@@ -399,9 +442,7 @@ function parseAppData(raw: string | null): AppData | null {
         : EMPTY_DATA.financeCategories,
       financeBudgets: Array.isArray(parsed.financeBudgets) ? parsed.financeBudgets : [],
       financeCards: Array.isArray(parsed.financeCards) ? parsed.financeCards : [],
-      financeRecurrences: Array.isArray(parsed.financeRecurrences)
-        ? parsed.financeRecurrences
-        : [],
+      financeRecurrences: Array.isArray(parsed.financeRecurrences) ? parsed.financeRecurrences : [],
       financeGoals: Array.isArray(parsed.financeGoals) ? parsed.financeGoals : [],
       financeTransfers: Array.isArray(parsed.financeTransfers) ? parsed.financeTransfers : [],
       events: Array.isArray(parsed.events) ? parsed.events : [],
@@ -416,6 +457,28 @@ function parseAppData(raw: string | null): AppData | null {
 
 interface StoreValue {
   data: AppData;
+  saveAgentDefinition: (agent: AgentDefinition) => void;
+  deleteAgentDefinition: (id: string) => void;
+  authorizeOfficeDay: (options?: { objectives?: string[] | undefined }) => void;
+  pauseOfficeDay: (reason?: string) => void;
+  resumeOfficeDay: () => void;
+  closeOfficeDay: (reason?: string) => void;
+  sendAgentCommand: (command: string, objectives?: string[]) => { ok: boolean; message: string };
+  executeAgentQueue: () => Promise<void>;
+  updateAgentPolicy: (patch: Partial<AgentPolicy>) => void;
+  decideAgentApproval: (
+    approvalId: string,
+    decision: "approved" | "rejected",
+    note?: string,
+  ) => { ok: boolean; message: string };
+  resumeAgentTask: (taskId: string, note?: string) => { ok: boolean; message: string };
+  cancelAgentTask: (taskId: string, note?: string) => { ok: boolean; message: string };
+  conveneAgentMeeting: (input: {
+    title: string;
+    agenda: string;
+    participantAgentIds: string[];
+  }) => { ok: boolean; message: string };
+  closeAgentMeeting: (meetingId: string, decision: string) => { ok: boolean; message: string };
   isLoaded: boolean;
   syncStatus: SyncStatus;
   syncMessage: string | null;
@@ -447,7 +510,10 @@ interface StoreValue {
   addTask: (t: Pick<Task, "title" | "projectId" | "priority" | "dueDate"> & Partial<Task>) => void;
   addTransaction: (t: Omit<Transaction, "id">) => void;
   addTransactions: (transactions: Array<Omit<Transaction, "id">>) => number;
-  addInstallments: (t: Omit<Transaction, "id" | "installmentGroupId" | "installmentIndex" | "installmentCount">, count: number) => void;
+  addInstallments: (
+    t: Omit<Transaction, "id" | "installmentGroupId" | "installmentIndex" | "installmentCount">,
+    count: number,
+  ) => void;
   updateTransaction: (id: string, patch: Partial<Transaction>) => void;
   deleteTransaction: (id: string) => void;
   addEvent: (e: Omit<CalendarEvent, "id">) => CalendarEvent;
@@ -493,7 +559,7 @@ interface StoreValue {
 const StoreContext = createContext<StoreValue | null>(null);
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const { user, isLocalSession } = useAuth();
+  const { user, session, isLocalSession, userDisplayName } = useAuth();
   const storageKey = useMemo(() => scopedStorageKey(user?.id), [user?.id]);
   const [data, setReactData] = useState<AppData>(EMPTY_DATA);
   const [isLoaded, setIsLoaded] = useState(false);
@@ -509,6 +575,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const syncInFlightRef = useRef(false);
   const syncAgainRef = useRef(false);
   const cloudVersionRef = useRef<number | null>(null);
+  const agentQueueRef = useRef<() => Promise<void>>(async () => {});
 
   const persistLocal = useCallback((next: AppData) => {
     try {
@@ -696,7 +763,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       isLocalSession ||
       !isSupabaseConfigured ||
       !navigator.onLine
-    ) return;
+    )
+      return;
     try {
       const remoteVersion = await readCloudWorkspaceVersion(userId);
       if (remoteVersion !== null && remoteVersion !== cloudVersionRef.current) retrySync();
@@ -747,69 +815,325 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         activity: [{ ...entry, id: uid(), createdAt: new Date().toISOString() }, ...d.activity],
       });
 
+    const actor = (): AgentActor => ({
+      userId: user?.id || "",
+      name: userDisplayName || "Proprietário",
+    });
+
+    const runQueue = async () => {
+      if (!user?.id) return;
+      try {
+        await runAgentQueue({
+          getData: () => dataRef.current,
+          getActor: actor,
+          getAccessToken: () => session?.access_token,
+          apply: (updater) => setData(updater),
+          maxTasks: 6,
+        });
+      } catch (error) {
+        console.warn("Nexus agent runner: falha inesperada", error);
+      }
+    };
+
+    const authorize = (options?: { objectives?: string[] | undefined }) => {
+      const result = authorizeOfficeDayDomain(dataRef.current, {
+        day: todayISO(),
+        now: new Date().toISOString(),
+        actor: actor(),
+        objectives: options?.objectives,
+      });
+      if (result.error) {
+        toast.error(officeErrorMessage(result.error));
+        return;
+      }
+      setData(result.data);
+      toast.success("Expediente autorizado. O coordenador registrou o plano do dia.");
+      window.setTimeout(() => void runQueue(), 120);
+    };
+
+    const pause = (reason?: string) => {
+      const result = pauseOfficeDayDomain(dataRef.current, {
+        day: todayISO(),
+        now: new Date().toISOString(),
+        actor: actor(),
+        reason,
+      });
+      if (result.error) {
+        toast.error(officeErrorMessage(result.error));
+        return;
+      }
+      setData(result.data);
+      toast.success("Expediente pausado. Nenhuma nova ação será iniciada.");
+    };
+
+    const resume = () => {
+      const result = resumeOfficeDayDomain(dataRef.current, {
+        day: todayISO(),
+        now: new Date().toISOString(),
+        actor: actor(),
+      });
+      if (result.error) {
+        toast.error(officeErrorMessage(result.error));
+        return;
+      }
+      setData(result.data);
+      toast.success("Expediente retomado.");
+      window.setTimeout(() => void runQueue(), 120);
+    };
+
+    const close = (reason?: string) => {
+      const result = closeOfficeDayDomain(dataRef.current, {
+        day: todayISO(),
+        now: new Date().toISOString(),
+        actor: actor(),
+        reason,
+      });
+      if (result.error) {
+        toast.error(officeErrorMessage(result.error));
+        return;
+      }
+      setData(result.data);
+      toast.success("Expediente encerrado. O histórico foi preservado.");
+    };
+
+    const command = (raw: string, objectives?: string[]) => {
+      if (!user?.id) {
+        return {
+          ok: false,
+          message: "Entre com uma sessão autenticada para comandar o expediente.",
+        };
+      }
+      const normalized = String(raw || "")
+        .trim()
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[.!?]+$/g, "");
+      const day = todayISO();
+      const run = dataRef.current.officeRuns.find(
+        (item) => item.day === day && item.status !== "closed",
+      );
+      if (normalized === "parem" || normalized === "parar" || normalized === "pausar") {
+        if (!run || run.status !== "authorized") {
+          return { ok: false, message: "Não há expediente em andamento para pausar." };
+        }
+        pause("Comando do proprietário: parem");
+        return { ok: true, message: "Comando aceito. O expediente foi pausado." };
+      }
+      if (
+        normalized !== "podem iniciar" &&
+        normalized !== "pode iniciar" &&
+        normalized !== "podem comecar" &&
+        normalized !== "pode comecar"
+      ) {
+        return {
+          ok: false,
+          message: 'Comando não reconhecido. Digite "podem iniciar" ou "parem".',
+        };
+      }
+      if (run?.status === "authorized") {
+        return { ok: true, message: "O expediente já está autorizado hoje." };
+      }
+      if (run?.status === "paused") {
+        resume();
+        return { ok: true, message: "Expediente retomado a partir do comando do proprietário." };
+      }
+      if (run?.status === "closed") {
+        return { ok: false, message: "O expediente de hoje já foi encerrado." };
+      }
+      authorize({ objectives });
+      return { ok: true, message: "Comando aceito. O coordenador está montando o plano do dia." };
+    };
+
+    const approve = (approvalId: string, decision: "approved" | "rejected", note?: string) => {
+      if (!user?.id) return { ok: false, message: "Sessão do proprietário não encontrada." };
+      const result = decideAgentApprovalDomain(dataRef.current, {
+        approvalId,
+        decision,
+        note,
+        now: new Date().toISOString(),
+        actor: actor(),
+      });
+      if (result.error) return { ok: false, message: officeErrorMessage(result.error) };
+      setData(result.data);
+      toast.success(
+        decision === "approved"
+          ? "Aprovação registrada."
+          : "Rejeição registrada e tarefa cancelada.",
+      );
+      if (decision === "approved") window.setTimeout(() => void runQueue(), 120);
+      return {
+        ok: true,
+        message: decision === "approved" ? "Aprovação registrada." : "Rejeição registrada.",
+      };
+    };
+
+    const resumeTask = (taskId: string, note?: string) => {
+      if (!user?.id) return { ok: false, message: "Sessão do proprietário não encontrada." };
+      const result = resumeAgentTaskDomain(dataRef.current, {
+        taskId,
+        note,
+        now: new Date().toISOString(),
+        actor: actor(),
+      });
+      if (result.error) return { ok: false, message: officeErrorMessage(result.error) };
+      setData(result.data);
+      toast.success("Tarefa devolvida à fila.");
+      window.setTimeout(() => void runQueue(), 120);
+      return { ok: true, message: "Tarefa devolvida à fila." };
+    };
+
+    const cancelTask = (taskId: string, note?: string) => {
+      if (!user?.id) return { ok: false, message: "Sessão do proprietário não encontrada." };
+      const result = cancelAgentTaskDomain(dataRef.current, {
+        taskId,
+        note,
+        now: new Date().toISOString(),
+        actor: actor(),
+      });
+      if (result.error) return { ok: false, message: officeErrorMessage(result.error) };
+      setData(result.data);
+      toast.success("Tarefa cancelada.");
+      return { ok: true, message: "Tarefa cancelada." };
+    };
+
+    const updatePolicy = (patch: Partial<AgentPolicy>) => {
+      const current = dataRef.current;
+      const existing = current.agentPolicies[0] || getAgentPolicy(current);
+      const candidate = {
+        ...existing,
+        ...patch,
+        id: "default" as const,
+        updatedAt: new Date().toISOString(),
+      };
+      const normalized = getAgentPolicy({
+        ...current,
+        agentPolicies: [candidate],
+      });
+      setData({ ...current, agentPolicies: [normalized] });
+      toast.success("Política dos agentes atualizada.");
+    };
+
+    const conveneMeeting = (meetingInput: {
+      title: string;
+      agenda: string;
+      participantAgentIds: string[];
+    }) => {
+      if (!user?.id) return { ok: false, message: "Sessão do proprietário não encontrada." };
+      const result = conveneAgentMeetingDomain(dataRef.current, {
+        day: todayISO(),
+        now: new Date().toISOString(),
+        actor: actor(),
+        ...meetingInput,
+      });
+      if (result.error) return { ok: false, message: officeErrorMessage(result.error) };
+      setData(result.data);
+      toast.success("Reunião registrada. Os agentes estão em reunião.");
+      return { ok: true, message: "Reunião registrada." };
+    };
+
+    const closeMeeting = (meetingId: string, decision: string) => {
+      if (!user?.id) return { ok: false, message: "Sessão do proprietário não encontrada." };
+      const result = closeAgentMeetingDomain(dataRef.current, {
+        meetingId,
+        decision,
+        now: new Date().toISOString(),
+        actor: actor(),
+      });
+      if (result.error) return { ok: false, message: officeErrorMessage(result.error) };
+      setData(result.data);
+      toast.success("Reunião concluída com decisão registrada.");
+      return { ok: true, message: "Reunião concluída." };
+    };
+
     return {
       data,
+      saveAgentDefinition: (agent) => {
+        const normalized = normalizeAgentDefinitions([agent])[0];
+        if (!normalized) return;
+        setData((current) => {
+          const previous = current.agentDefinitions.find((item) => item.id === normalized.id);
+          const now = new Date().toISOString();
+          const changes: string[] = [];
+          if (!previous) changes.push("Perfil criado no workspace");
+          if (previous) {
+            const beforeTools = new Set(previous.allowedTools);
+            const afterTools = new Set(normalized.allowedTools);
+            const added = normalized.allowedTools.filter((tool) => !beforeTools.has(tool));
+            const removed = previous.allowedTools.filter((tool) => !afterTools.has(tool));
+            if (added.length) changes.push(`Ferramentas adicionadas: ${added.join(", ")}`);
+            if (removed.length) changes.push(`Ferramentas removidas: ${removed.join(", ")}`);
+            if (previous.room !== normalized.room) changes.push("Sala alterada");
+            if (previous.reportsTo !== normalized.reportsTo) changes.push("Superior alterado");
+            if (previous.prompt.version !== normalized.prompt.version)
+              changes.push("Instruções versionadas");
+            if (
+              previous.limits.timeoutMs !== normalized.limits.timeoutMs ||
+              previous.limits.maxAttempts !== normalized.limits.maxAttempts ||
+              previous.limits.maxCostBrl !== normalized.limits.maxCostBrl
+            ) {
+              changes.push("Limites alterados");
+            }
+          }
+          const versioned = {
+            ...normalized,
+            revision: (previous?.revision || 0) + 1,
+            updatedAt: now,
+            updatedBy: userDisplayName || "Proprietário",
+            changeLog: [
+              {
+                at: now,
+                by: userDisplayName || "Proprietário",
+                summary: changes.length
+                  ? changes.join(" · ")
+                  : "Perfil salvo sem alterações materiais",
+              },
+              ...(previous?.changeLog || []),
+            ].slice(0, 20),
+          };
+          return {
+            ...current,
+            agentDefinitions: [
+              ...current.agentDefinitions.filter((item) => item.id !== versioned.id),
+              versioned,
+            ],
+          };
+        });
+      },
+      deleteAgentDefinition: (id) =>
+        setData((current) => ({
+          ...current,
+          agentDefinitions: current.agentDefinitions.filter((item) => item.id !== id),
+        })),
+      authorizeOfficeDay: authorize,
+      pauseOfficeDay: pause,
+      resumeOfficeDay: resume,
+      closeOfficeDay: close,
+      sendAgentCommand: command,
+      executeAgentQueue: runQueue,
+      updateAgentPolicy: updatePolicy,
+      decideAgentApproval: approve,
+      resumeAgentTask: resumeTask,
+      cancelAgentTask: cancelTask,
+      conveneAgentMeeting: conveneMeeting,
+      closeAgentMeeting: closeMeeting,
       isLoaded,
       syncStatus,
       syncMessage,
       retrySync,
       importProspects: (places) => {
-        const uniquePlaces = Array.from(new Map(places.map((place) => [place.id, place])).values());
         const summary = { imported: 0, skipped: 0 };
         setData((d) => {
-          const clients = [...d.clients];
-          const prospects = d.prospects.map((prospect) => ({ ...prospect, tags: [...prospect.tags] }));
-          const now = new Date().toISOString();
-          for (const place of uniquePlaces) {
-            const websiteKind = place.websiteKind || classifyWebsiteUrl(place.website);
-            const normalizedPlace = { ...place, websiteKind };
-            const existing = prospects.find((prospect) => sameImportedPlace(prospect, place));
-            const prospectId = existing?.id || uid();
-            let clientId = existing?.clientId || findClientIdForPlace(clients, normalizedPlace);
-            if (!clientId) {
-              clientId = uid();
-              clients.unshift({
-                id: clientId,
-                name: normalizedPlace.name,
-                company: normalizedPlace.name,
-                email: "",
-                phone: normalizedPlace.phone || "",
-                createdAt: now,
-                sourceProspectId: prospectId,
-              });
-            }
-            const tags = [websiteKind === "business" ? "tem site" : "sem site"];
-            if (existing) {
-              existing.clientId = clientId;
-              existing.place = normalizedPlace;
-              existing.tags = [
-                ...existing.tags.filter((tag) => tag !== "tem site" && tag !== "sem site"),
-                ...tags,
-              ];
-              existing.updatedAt = now;
-              summary.skipped += 1;
-              continue;
-            }
-            prospects.push({
-              id: prospectId,
-              placeId: normalizedPlace.id,
-              clientId,
-              place: normalizedPlace,
-              stage: "new",
-              notes: "",
-              tags,
-              createdAt: now,
-              updatedAt: now,
-            });
-            summary.imported += 1;
-          }
-          if (summary.imported === 0 && summary.skipped === 0) return d;
+          const result = importPlacesIntoData(d, places);
+          summary.imported = result.imported;
+          summary.skipped = result.skipped;
+          if (result.imported === 0 && result.skipped === 0) return d;
           return log({
             actor: "Você",
             action: "importou estabelecimentos",
-            target: `${summary.imported} novos, ${summary.skipped} já existentes`,
+            target: `${result.imported} novos, ${result.skipped} já existentes`,
             kind: "prospect",
-          })({ ...d, clients, prospects });
+          })(result.data);
         });
         return summary;
       },
@@ -1055,7 +1379,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
                   ...transaction,
                   projectId: undefined,
                   projectName:
-                    transaction.projectName || d.projects.find((project) => project.id === id)?.name,
+                    transaction.projectName ||
+                    d.projects.find((project) => project.id === id)?.name,
                 }
               : transaction,
           ),
@@ -1088,8 +1413,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       addTransaction: (t) =>
         setData((d) => {
           const client = t.clientId ? d.clients.find((item) => item.id === t.clientId) : undefined;
-          const project = t.projectId ? d.projects.find((item) => item.id === t.projectId) : undefined;
-          const account = t.accountId ? d.financeAccounts.find((item) => item.id === t.accountId) : undefined;
+          const project = t.projectId
+            ? d.projects.find((item) => item.id === t.projectId)
+            : undefined;
+          const account = t.accountId
+            ? d.financeAccounts.find((item) => item.id === t.accountId)
+            : undefined;
           return log({
             actor: t.type === "income" ? "Receita" : "Despesa",
             action: t.type === "income" ? "registrada" : "lançada",
@@ -1112,9 +1441,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       addTransactions: (items) => {
         if (!items.length) return 0;
         const imported = items.map((item) => {
-          const client = item.clientId ? data.clients.find((candidate) => candidate.id === item.clientId) : undefined;
-          const project = item.projectId ? data.projects.find((candidate) => candidate.id === item.projectId) : undefined;
-          const account = item.accountId ? data.financeAccounts.find((candidate) => candidate.id === item.accountId) : undefined;
+          const client = item.clientId
+            ? data.clients.find((candidate) => candidate.id === item.clientId)
+            : undefined;
+          const project = item.projectId
+            ? data.projects.find((candidate) => candidate.id === item.projectId)
+            : undefined;
+          const account = item.accountId
+            ? data.financeAccounts.find((candidate) => candidate.id === item.accountId)
+            : undefined;
           return {
             ...item,
             id: uid(),
@@ -1123,12 +1458,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             accountName: item.accountName || account?.name,
           };
         });
-        setData((current) => log({
-          actor: "Você",
-          action: "importou lançamentos financeiros",
-          target: `${imported.length} lançamentos`,
-          kind: "payment",
-        })({ ...current, transactions: [...imported, ...current.transactions] }));
+        setData((current) =>
+          log({
+            actor: "Você",
+            action: "importou lançamentos financeiros",
+            target: `${imported.length} lançamentos`,
+            kind: "payment",
+          })({ ...current, transactions: [...imported, ...current.transactions] }),
+        );
         return imported.length;
       },
       addInstallments: (transaction, count) =>
@@ -1156,7 +1493,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               amount: amounts[index] || 0,
               date,
               dueDate: date,
-              status: index === 0 ? transaction.status : "pending" as const,
+              status: index === 0 ? transaction.status : ("pending" as const),
               installmentGroupId: groupId,
               installmentIndex: index + 1,
               installmentCount: installments,
@@ -1313,17 +1650,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const linkedProject: Project = requestedProject
             ? { ...requestedProject, status: "completed", budget: price || requestedProject.budget }
             : {
-            id: projectId,
-            name: p.name,
-            type: p.category || "Web App",
-            status: "completed",
-            budget: price,
-            startDate: completionDate,
-            dueDate: completionDate,
-            priority: "medium",
-            members: ["RS"],
-            description: p.description,
-          };
+                id: projectId,
+                name: p.name,
+                type: p.category || "Web App",
+                status: "completed",
+                budget: price,
+                startDate: completionDate,
+                dueDate: completionDate,
+                priority: "medium",
+                members: ["RS"],
+                description: p.description,
+              };
           const showcase: ShowcaseProject = {
             ...p,
             id: showcaseId,
@@ -1333,20 +1670,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             technologies: Array.isArray(p.technologies) ? p.technologies : [],
           };
           const remaining = portfolioReceivableAmount(showcase.price, d.transactions, projectId);
-          const receivable: Transaction | null = remaining > 0 ? {
-            id: uid(),
-            description: `Projeto: ${showcase.name}`,
-            category: "Projeto",
-            projectId,
-            projectName: linkedProject.name,
-            date: completionDate,
-            dueDate: completionDate,
-            amount: remaining,
-            type: "income",
-            status: "pending",
-            origin: "portfolio",
-            showcaseId,
-          } : null;
+          const receivable: Transaction | null =
+            remaining > 0
+              ? {
+                  id: uid(),
+                  description: `Projeto: ${showcase.name}`,
+                  category: "Projeto",
+                  projectId,
+                  projectName: linkedProject.name,
+                  date: completionDate,
+                  dueDate: completionDate,
+                  amount: remaining,
+                  type: "income",
+                  status: "pending",
+                  origin: "portfolio",
+                  showcaseId,
+                }
+              : null;
           return log({
             actor: "Você",
             action: "adicionou ao portfólio",
@@ -1355,7 +1695,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           })({
             ...d,
             projects: requestedProject
-              ? d.projects.map((project) => (project.id === requestedProject.id ? linkedProject : project))
+              ? d.projects.map((project) =>
+                  project.id === requestedProject.id ? linkedProject : project,
+                )
               : [linkedProject, ...d.projects],
             showcase: [showcase, ...d.showcase],
             transactions: receivable ? [receivable, ...d.transactions] : d.transactions,
@@ -1369,15 +1711,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           if (!current) return d;
           const updated = { ...current, ...patch };
           if (!current.projectId) {
-            return { ...d, showcase: d.showcase.map((item) => item.id === id ? updated : item) };
+            return { ...d, showcase: d.showcase.map((item) => (item.id === id ? updated : item)) };
           }
           const project = d.projects.find((item) => item.id === current.projectId);
           const price = Math.max(0, Number(updated.price) || 0);
           updated.price = price;
           const linkedTransactions = d.transactions.filter(
-            (transaction) => transaction.projectId === current.projectId && transaction.type === "income",
+            (transaction) =>
+              transaction.projectId === current.projectId && transaction.type === "income",
           );
-          const remaining = portfolioReceivableAmount(updated.price, d.transactions, current.projectId, id);
+          const remaining = portfolioReceivableAmount(
+            updated.price,
+            d.transactions,
+            current.projectId,
+            id,
+          );
           const pending = linkedTransactions.find(
             (transaction) => transaction.showcaseId === id && transaction.status !== "paid",
           );
@@ -1398,29 +1746,32 @@ export function StoreProvider({ children }: { children: ReactNode }) {
                 : transaction,
             );
           } else if (remaining > 0 && project) {
-            transactions = [{
-              id: uid(),
-              description: `Projeto: ${updated.name}`,
-              category: "Projeto",
-              projectId: project.id,
-              projectName: project.name,
-              date: updated.completedAt,
-              dueDate: updated.completedAt,
-              amount: remaining,
-              type: "income",
-              status: "pending",
-              origin: "portfolio",
-              showcaseId: id,
-            }, ...transactions];
+            transactions = [
+              {
+                id: uid(),
+                description: `Projeto: ${updated.name}`,
+                category: "Projeto",
+                projectId: project.id,
+                projectName: project.name,
+                date: updated.completedAt,
+                dueDate: updated.completedAt,
+                amount: remaining,
+                type: "income",
+                status: "pending",
+                origin: "portfolio",
+                showcaseId: id,
+              },
+              ...transactions,
+            ];
           }
           return {
             ...d,
             projects: project
-              ? d.projects.map((item) => item.id === project.id
-                  ? { ...item, status: "completed", budget: price }
-                  : item)
+              ? d.projects.map((item) =>
+                  item.id === project.id ? { ...item, status: "completed", budget: price } : item,
+                )
               : d.projects,
-            showcase: d.showcase.map((item) => item.id === id ? updated : item),
+            showcase: d.showcase.map((item) => (item.id === id ? updated : item)),
             transactions,
           };
         }),
@@ -1432,7 +1783,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       addFinanceAccount: (account) =>
         setData((d) => ({
           ...d,
-          financeAccounts: [{ ...account, id: uid(), createdAt: new Date().toISOString() }, ...d.financeAccounts],
+          financeAccounts: [
+            { ...account, id: uid(), createdAt: new Date().toISOString() },
+            ...d.financeAccounts,
+          ],
         })),
       updateFinanceAccount: (id, patch) =>
         setData((d) => ({
@@ -1454,19 +1808,29 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             transactions: d.transactions.map((transaction) => ({
               ...transaction,
               accountId: transaction.accountId === id ? undefined : transaction.accountId,
-              accountName: transaction.accountId === id
-                ? transaction.accountName || account?.name
-                : transaction.cardId && cardIds.has(transaction.cardId)
-                  ? transaction.accountName || cardNames.get(transaction.cardId)
-                  : transaction.accountName,
-              cardId: transaction.cardId && cardIds.has(transaction.cardId) ? undefined : transaction.cardId,
+              accountName:
+                transaction.accountId === id
+                  ? transaction.accountName || account?.name
+                  : transaction.cardId && cardIds.has(transaction.cardId)
+                    ? transaction.accountName || cardNames.get(transaction.cardId)
+                    : transaction.accountName,
+              cardId:
+                transaction.cardId && cardIds.has(transaction.cardId)
+                  ? undefined
+                  : transaction.cardId,
             })),
             financeTransfers: d.financeTransfers.map((transfer) => ({
               ...transfer,
               fromAccountId: transfer.fromAccountId === id ? undefined : transfer.fromAccountId,
-              fromAccountName: transfer.fromAccountId === id ? transfer.fromAccountName || account?.name : transfer.fromAccountName,
+              fromAccountName:
+                transfer.fromAccountId === id
+                  ? transfer.fromAccountName || account?.name
+                  : transfer.fromAccountName,
               toAccountId: transfer.toAccountId === id ? undefined : transfer.toAccountId,
-              toAccountName: transfer.toAccountId === id ? transfer.toAccountName || account?.name : transfer.toAccountName,
+              toAccountName:
+                transfer.toAccountId === id
+                  ? transfer.toAccountName || account?.name
+                  : transfer.toAccountName,
             })),
           };
         }),
@@ -1480,7 +1844,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             financeCategories: d.financeCategories.filter((item) => item.id !== id),
             transactions: d.transactions.map((transaction) =>
               transaction.categoryId === id
-                ? { ...transaction, categoryId: undefined, category: transaction.category || category?.name || "Outros" }
+                ? {
+                    ...transaction,
+                    categoryId: undefined,
+                    category: transaction.category || category?.name || "Outros",
+                  }
                 : transaction,
             ),
             financeBudgets: d.financeBudgets.filter((budget) => budget.categoryId !== id),
@@ -1494,29 +1862,38 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           return {
             ...d,
             financeBudgets: existing
-              ? d.financeBudgets.map((item) => item.id === existing.id ? { ...item, ...budget } : item)
+              ? d.financeBudgets.map((item) =>
+                  item.id === existing.id ? { ...item, ...budget } : item,
+                )
               : [{ ...budget, id: uid() }, ...d.financeBudgets],
           };
         }),
       deleteFinanceBudget: (id) =>
-        setData((d) => ({ ...d, financeBudgets: d.financeBudgets.filter((item) => item.id !== id) })),
+        setData((d) => ({
+          ...d,
+          financeBudgets: d.financeBudgets.filter((item) => item.id !== id),
+        })),
       addFinanceCard: (card) =>
         setData((d) => {
           const account = card.accountId
             ? d.financeAccounts.find((item) => item.id === card.accountId)
             : undefined;
           const accountId = account?.id || uid();
-          const accountRecord: FinanceAccount | null = account ? null : {
-            id: accountId,
-            name: card.name,
-            type: "credit_card",
-            openingBalance: 0,
-            color: "#6f72a8",
-            createdAt: new Date().toISOString(),
-          };
+          const accountRecord: FinanceAccount | null = account
+            ? null
+            : {
+                id: accountId,
+                name: card.name,
+                type: "credit_card",
+                openingBalance: 0,
+                color: "#6f72a8",
+                createdAt: new Date().toISOString(),
+              };
           return {
             ...d,
-            financeAccounts: accountRecord ? [accountRecord, ...d.financeAccounts] : d.financeAccounts,
+            financeAccounts: accountRecord
+              ? [accountRecord, ...d.financeAccounts]
+              : d.financeAccounts,
             financeCards: [{ ...card, accountId, id: uid() }, ...d.financeCards],
           };
         }),
@@ -1527,7 +1904,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const updated = { ...current, ...patch };
           return {
             ...d,
-            financeCards: d.financeCards.map((item) => item.id === id ? updated : item),
+            financeCards: d.financeCards.map((item) => (item.id === id ? updated : item)),
             financeAccounts: d.financeAccounts.map((account) =>
               account.id === current.accountId && patch.name
                 ? { ...account, name: patch.name }
@@ -1546,15 +1923,28 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             financeAccounts: d.financeAccounts.filter((item) => item.id !== card.accountId),
             transactions: d.transactions.map((transaction) =>
               transaction.cardId === id
-                ? { ...transaction, cardId: undefined, accountId: undefined, accountName: transaction.accountName || account?.name || card.name }
+                ? {
+                    ...transaction,
+                    cardId: undefined,
+                    accountId: undefined,
+                    accountName: transaction.accountName || account?.name || card.name,
+                  }
                 : transaction,
             ),
             financeTransfers: d.financeTransfers.map((transfer) => ({
               ...transfer,
-              fromAccountId: transfer.fromAccountId === card.accountId ? undefined : transfer.fromAccountId,
-              fromAccountName: transfer.fromAccountId === card.accountId ? transfer.fromAccountName || account?.name || card.name : transfer.fromAccountName,
-              toAccountId: transfer.toAccountId === card.accountId ? undefined : transfer.toAccountId,
-              toAccountName: transfer.toAccountId === card.accountId ? transfer.toAccountName || account?.name || card.name : transfer.toAccountName,
+              fromAccountId:
+                transfer.fromAccountId === card.accountId ? undefined : transfer.fromAccountId,
+              fromAccountName:
+                transfer.fromAccountId === card.accountId
+                  ? transfer.fromAccountName || account?.name || card.name
+                  : transfer.fromAccountName,
+              toAccountId:
+                transfer.toAccountId === card.accountId ? undefined : transfer.toAccountId,
+              toAccountName:
+                transfer.toAccountId === card.accountId
+                  ? transfer.toAccountName || account?.name || card.name
+                  : transfer.toAccountName,
             })),
           };
         }),
@@ -1587,7 +1977,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             financeRecurrences: result.recurrences,
           };
           return generated
-            ? log({ actor: "Nexus", action: "gerou lançamentos recorrentes", target: `${generated} lançamentos`, kind: "payment" as ActivityEntry["kind"] })(updated)
+            ? log({
+                actor: "Nexus",
+                action: "gerou lançamentos recorrentes",
+                target: `${generated} lançamentos`,
+                kind: "payment" as ActivityEntry["kind"],
+              })(updated)
             : updated;
         });
         return generated;
@@ -1597,7 +1992,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       updateFinanceGoal: (id, patch) =>
         setData((d) => ({
           ...d,
-          financeGoals: d.financeGoals.map((goal) => goal.id === id ? { ...goal, ...patch } : goal),
+          financeGoals: d.financeGoals.map((goal) =>
+            goal.id === id ? { ...goal, ...patch } : goal,
+          ),
         })),
       deleteFinanceGoal: (id) =>
         setData((d) => ({ ...d, financeGoals: d.financeGoals.filter((goal) => goal.id !== id) })),
@@ -1614,13 +2011,58 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             kind: "payment",
           })({
             ...d,
-            financeTransfers: [{ ...transfer, id: uid(), fromAccountName: from.name, toAccountName: to.name }, ...d.financeTransfers],
+            financeTransfers: [
+              { ...transfer, id: uid(), fromAccountName: from.name, toAccountName: to.name },
+              ...d.financeTransfers,
+            ],
           });
         }),
       deleteFinanceTransfer: (id) =>
-        setData((d) => ({ ...d, financeTransfers: d.financeTransfers.filter((item) => item.id !== id) })),
+        setData((d) => ({
+          ...d,
+          financeTransfers: d.financeTransfers.filter((item) => item.id !== id),
+        })),
     };
-  }, [data, isLoaded, syncStatus, syncMessage, retrySync, clearAllData, setData]);
+  }, [
+    data,
+    isLoaded,
+    syncStatus,
+    syncMessage,
+    retrySync,
+    clearAllData,
+    setData,
+    user?.id,
+    userDisplayName,
+    session?.access_token,
+  ]);
+
+  agentQueueRef.current = value.executeAgentQueue;
+
+  useEffect(() => {
+    if (!isLoaded || !user?.id) return;
+    const reconciled = reconcileAgentRuntime(dataRef.current, todayISO(), new Date().toISOString());
+    if (reconciled !== dataRef.current) setData(reconciled);
+  }, [isLoaded, user?.id, setData]);
+
+  useEffect(() => {
+    if (!isLoaded || !user?.id) return;
+    const tick = () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      const run = dataRef.current.officeRuns.find(
+        (item) => item.day === todayISO() && item.status === "authorized",
+      );
+      if (!run) return;
+      void agentQueueRef.current();
+    };
+    const timer = window.setInterval(tick, 5_000);
+    window.addEventListener("focus", tick);
+    window.addEventListener("online", tick);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", tick);
+      window.removeEventListener("online", tick);
+    };
+  }, [isLoaded, user?.id]);
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }

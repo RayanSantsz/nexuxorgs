@@ -4,9 +4,29 @@ import {
   DEFAULT_SERVICE_CATALOG,
   type AppData,
 } from "./types";
+import { AGENT_CATALOG } from "./agents/catalog";
+import { DEFAULT_AGENT_POLICY } from "./agents/model";
+
+const INITIAL_AGENT_TIME = "1970-01-01T00:00:00.000Z";
 
 /** Empty workspace defaults. Demo records are intentionally not shipped. */
 export const EMPTY_DATA: AppData = {
+  officeRuns: [],
+  agentDefinitions: [],
+  agentPlans: [],
+  agentTasks: [],
+  agentExecutions: [],
+  agentApprovals: [],
+  agentEvents: [],
+  agentStates: AGENT_CATALOG.map((agent) => ({
+    id: `agent-state:${agent.id}`,
+    agentId: agent.id,
+    status: "sleeping",
+    lastTransitionAt: INITIAL_AGENT_TIME,
+    updatedAt: INITIAL_AGENT_TIME,
+  })),
+  agentMeetings: [],
+  agentPolicies: [DEFAULT_AGENT_POLICY],
   clients: [],
   prospects: [],
   messageTemplates: [],

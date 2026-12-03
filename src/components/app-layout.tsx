@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useRouterState } from "@tanstack/react-router";
 import { AppSidebar } from "./app-sidebar";
 import { TopBar } from "./top-bar";
 import { GlobalSearchDialog } from "./modals/global-search-dialog";
@@ -9,6 +10,13 @@ import { Sheet, SheetContent } from "@/components/ui/sheet";
 
 export function AppLayout({ children }: { children: ReactNode }) {
   const { mobileNavOpen, setMobileNavOpen } = useUI();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const isWide =
+    pathname === "/office" ||
+    pathname === "/agents" ||
+    pathname === "/agent-editor" ||
+    pathname === "/agent-creator" ||
+    pathname === "/prospecting";
 
   return (
     <div className="flex min-h-screen bg-background text-foreground antialiased selection:bg-accent/20">
@@ -31,7 +39,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
       <div className="flex flex-1 flex-col min-w-0">
         <TopBar />
         <main className="min-w-0 flex-1 overflow-x-hidden p-4 sm:p-6 lg:p-8">
-          <div className="mx-auto max-w-7xl">{children}</div>
+          <div className={isWide ? "mx-auto w-full max-w-[1680px]" : "mx-auto max-w-7xl"}>
+            {children}
+          </div>
         </main>
       </div>
 

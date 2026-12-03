@@ -8,6 +8,8 @@ import {
   ListChecks,
   Paperclip,
   PanelLeft,
+  Building2,
+  Bot,
   Search,
   Settings,
   Users,
@@ -18,6 +20,7 @@ import { useUI } from "./ui-context";
 
 const primary = [
   { label: "Painel", to: "/", icon: LayoutDashboard },
+  { label: "Escritório", to: "/office", icon: Building2 },
   { label: "Projetos", to: "/projects", icon: FolderKanban },
   { label: "Portfólio", to: "/portfolio", icon: Globe },
   { label: "Tarefas", to: "/tasks", icon: ListChecks },
@@ -25,6 +28,8 @@ const primary = [
   { label: "Prospecção", to: "/prospecting", icon: Search },
   { label: "Financeiro", to: "/finance", icon: Wallet },
   { label: "Orçamentos", to: "/documents", icon: FileSignature },
+  { label: "Agentes", to: "/agents", icon: Bot },
+  { label: "Editor", to: "/agent-editor", icon: Settings, nested: true },
 ] as const;
 
 const secondary = [
@@ -36,6 +41,7 @@ function NavItem({
   to,
   label,
   icon: Icon,
+  nested,
   expanded,
   active,
   onNavigate,
@@ -43,6 +49,7 @@ function NavItem({
   to: string;
   label: string;
   icon: typeof LayoutDashboard;
+  nested?: boolean;
   expanded: boolean;
   active: boolean;
   onNavigate?: (() => void) | undefined;
@@ -57,10 +64,12 @@ function NavItem({
         active
           ? "bg-ink text-ink-foreground"
           : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+        nested && expanded && "ml-4 h-9 text-[12px]",
+        nested && !expanded && "h-9",
         !expanded && "justify-center px-0",
       )}
     >
-      <Icon className="size-[17px] shrink-0" strokeWidth={1.75} />
+      <Icon className={cn("size-[17px] shrink-0", nested && "size-4")} strokeWidth={1.75} />
       {expanded ? <span className="truncate">{label}</span> : null}
     </Link>
   );
@@ -70,7 +79,9 @@ export function AppSidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { sidebarExpanded, toggleSidebar } = useUI();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const expanded = onNavigate ? true : sidebarExpanded;
-  const isActive = (to: string) => (to === "/" ? pathname === "/" : pathname.startsWith(to));
+  const isActive = (to: string) =>
+    to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(`${to}/`);
+  const editorActive = pathname === "/agent-editor" || pathname === "/agent-creator";
 
   return (
     <aside
@@ -92,7 +103,7 @@ export function AppSidebar({ onNavigate }: { onNavigate?: () => void }) {
         {expanded ? (
           <div className="min-w-0">
             <p className="truncate text-[14px] font-semibold tracking-tight">Nexus</p>
-            <p className="metadata truncate">Sistema de Gerenciamento</p>
+            <p className="metadata truncate">Escritório virtual</p>
           </div>
         ) : null}
       </div>
@@ -100,10 +111,10 @@ export function AppSidebar({ onNavigate }: { onNavigate?: () => void }) {
       <nav className="flex flex-1 flex-col gap-1 px-3">
         {primary.map((i) => (
           <NavItem
-            key={i.to}
+            key={i.label}
             {...i}
             expanded={expanded}
-            active={isActive(i.to)}
+            active={i.to === "/agent-editor" ? editorActive : isActive(i.to)}
             onNavigate={onNavigate}
           />
         ))}

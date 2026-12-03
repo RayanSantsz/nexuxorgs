@@ -11,10 +11,15 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AgendaRouteImport } from './routes/agenda'
+import { Route as AgentCreatorRouteImport } from './routes/agent-creator'
+import { Route as AgentEditorRouteImport } from './routes/agent-editor'
+import { Route as AgentsRouteImport } from './routes/agents'
 import { Route as DocumentsRouteImport } from './routes/documents'
 import { Route as FilesRouteImport } from './routes/files'
 import { Route as FinanceRouteImport } from './routes/finance'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as OfficeRouteImport } from './routes/office'
+import { Route as OverviewRouteImport } from './routes/overview'
 import { Route as PortfolioRouteImport } from './routes/portfolio'
 import { Route as ProspectingRouteImport } from './routes/prospecting'
 import { Route as SettingsRouteImport } from './routes/settings'
@@ -32,6 +37,21 @@ const IndexRoute = IndexRouteImport.update({
 const AgendaRoute = AgendaRouteImport.update({
   id: '/agenda',
   path: '/agenda',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AgentCreatorRoute = AgentCreatorRouteImport.update({
+  id: '/agent-creator',
+  path: '/agent-creator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AgentEditorRoute = AgentEditorRouteImport.update({
+  id: '/agent-editor',
+  path: '/agent-editor',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AgentsRoute = AgentsRouteImport.update({
+  id: '/agents',
+  path: '/agents',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DocumentsRoute = DocumentsRouteImport.update({
@@ -52,6 +72,16 @@ const FinanceRoute = FinanceRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OfficeRoute = OfficeRouteImport.update({
+  id: '/office',
+  path: '/office',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OverviewRoute = OverviewRouteImport.update({
+  id: '/overview',
+  path: '/overview',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PortfolioRoute = PortfolioRouteImport.update({
@@ -98,10 +128,15 @@ const ProjectsIdRoute = ProjectsIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/agenda': typeof AgendaRoute
+  '/agent-creator': typeof AgentCreatorRoute
+  '/agent-editor': typeof AgentEditorRoute
+  '/agents': typeof AgentsRoute
   '/documents': typeof DocumentsRoute
   '/files': typeof FilesRoute
   '/finance': typeof FinanceRoute
   '/login': typeof LoginRoute
+  '/office': typeof OfficeRoute
+  '/overview': typeof OverviewRoute
   '/portfolio': typeof PortfolioRoute
   '/prospecting': typeof ProspectingRoute
   '/settings': typeof SettingsRoute
@@ -114,10 +149,15 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/agenda': typeof AgendaRoute
+  '/agent-creator': typeof AgentCreatorRoute
+  '/agent-editor': typeof AgentEditorRoute
+  '/agents': typeof AgentsRoute
   '/documents': typeof DocumentsRoute
   '/files': typeof FilesRoute
   '/finance': typeof FinanceRoute
   '/login': typeof LoginRoute
+  '/office': typeof OfficeRoute
+  '/overview': typeof OverviewRoute
   '/portfolio': typeof PortfolioRoute
   '/prospecting': typeof ProspectingRoute
   '/settings': typeof SettingsRoute
@@ -131,10 +171,15 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/agenda': typeof AgendaRoute
+  '/agent-creator': typeof AgentCreatorRoute
+  '/agent-editor': typeof AgentEditorRoute
+  '/agents': typeof AgentsRoute
   '/documents': typeof DocumentsRoute
   '/files': typeof FilesRoute
   '/finance': typeof FinanceRoute
   '/login': typeof LoginRoute
+  '/office': typeof OfficeRoute
+  '/overview': typeof OverviewRoute
   '/portfolio': typeof PortfolioRoute
   '/prospecting': typeof ProspectingRoute
   '/settings': typeof SettingsRoute
@@ -149,10 +194,15 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/agenda'
+    | '/agent-creator'
+    | '/agent-editor'
+    | '/agents'
     | '/documents'
     | '/files'
     | '/finance'
     | '/login'
+    | '/office'
+    | '/overview'
     | '/portfolio'
     | '/prospecting'
     | '/settings'
@@ -165,10 +215,15 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/agenda'
+    | '/agent-creator'
+    | '/agent-editor'
+    | '/agents'
     | '/documents'
     | '/files'
     | '/finance'
     | '/login'
+    | '/office'
+    | '/overview'
     | '/portfolio'
     | '/prospecting'
     | '/settings'
@@ -181,10 +236,15 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/agenda'
+    | '/agent-creator'
+    | '/agent-editor'
+    | '/agents'
     | '/documents'
     | '/files'
     | '/finance'
     | '/login'
+    | '/office'
+    | '/overview'
     | '/portfolio'
     | '/prospecting'
     | '/settings'
@@ -198,10 +258,15 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AgendaRoute: typeof AgendaRoute
+  AgentCreatorRoute: typeof AgentCreatorRoute
+  AgentEditorRoute: typeof AgentEditorRoute
+  AgentsRoute: typeof AgentsRoute
   DocumentsRoute: typeof DocumentsRoute
   FilesRoute: typeof FilesRoute
   FinanceRoute: typeof FinanceRoute
   LoginRoute: typeof LoginRoute
+  OfficeRoute: typeof OfficeRoute
+  OverviewRoute: typeof OverviewRoute
   PortfolioRoute: typeof PortfolioRoute
   ProspectingRoute: typeof ProspectingRoute
   SettingsRoute: typeof SettingsRoute
@@ -226,6 +291,27 @@ declare module '@tanstack/react-router' {
       path: '/agenda'
       fullPath: '/agenda'
       preLoaderRoute: typeof AgendaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/agent-creator': {
+      id: '/agent-creator'
+      path: '/agent-creator'
+      fullPath: '/agent-creator'
+      preLoaderRoute: typeof AgentCreatorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/agent-editor': {
+      id: '/agent-editor'
+      path: '/agent-editor'
+      fullPath: '/agent-editor'
+      preLoaderRoute: typeof AgentEditorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/agents': {
+      id: '/agents'
+      path: '/agents'
+      fullPath: '/agents'
+      preLoaderRoute: typeof AgentsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/documents': {
@@ -254,6 +340,20 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/office': {
+      id: '/office'
+      path: '/office'
+      fullPath: '/office'
+      preLoaderRoute: typeof OfficeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/overview': {
+      id: '/overview'
+      path: '/overview'
+      fullPath: '/overview'
+      preLoaderRoute: typeof OverviewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/portfolio': {
@@ -318,10 +418,15 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AgendaRoute: AgendaRoute,
+  AgentCreatorRoute: AgentCreatorRoute,
+  AgentEditorRoute: AgentEditorRoute,
+  AgentsRoute: AgentsRoute,
   DocumentsRoute: DocumentsRoute,
   FilesRoute: FilesRoute,
   FinanceRoute: FinanceRoute,
   LoginRoute: LoginRoute,
+  OfficeRoute: OfficeRoute,
+  OverviewRoute: OverviewRoute,
   PortfolioRoute: PortfolioRoute,
   ProspectingRoute: ProspectingRoute,
   SettingsRoute: SettingsRoute,

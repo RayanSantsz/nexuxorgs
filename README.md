@@ -1,3 +1,57 @@
+# Nexus — escritório virtual
+
+O projeto agora tem o **Painel** como entrada principal em `/`, o **Escritório virtual** em `/office` e a camada funcional de agentes em `/agents`. O painel legado continua em `/overview` como alias. A arquitetura dos agentes está em [`AGENTES.md`](./AGENTES.md) e a especificação da reformulação em [`OPENCODE_REFORMULACAO_NEXUS.md`](./OPENCODE_REFORMULACAO_NEXUS.md).
+
+O editor em `/agent-editor` salva perfis e alterações no workspace. Perfis novos ficam como rascunho até receberem um fluxo de tarefas testado. A edição do prompt não altera o motor determinístico atual. O Escritório usa salas e agentes dos dados reais; não há sprites externos nem estados simulados.
+
+## Novas telas
+
+- `/` — Painel com receita, projetos, tarefas, fluxo de caixa e atenção, preservado e com acesso ao Escritório.
+- `/office` — cena modular de cinco salas (Comando, Prospecção, Estúdio, Qualidade e Pausa), equipe, decisões, plano e atividade ligados ao motor.
+- `/agents` — Equipe em organograma, hierarquia pesquisável e operação diária (fila, aprovações, auditoria e política).
+- `/prospecting?tab=pipeline` — Kanban com fichas laterais de consentimento, próximo passo, serviço sugerido e demonstração.
+- `/agent-editor` — criação, duplicação, edição de ferramentas, limites, sala e instruções, com proteção contra ciclos.
+- `/agent-creator` — criador guiado em quatro passos: Modelo, Aparência, Função e Revisão, com avatar vetorial original e prévia no escritório.
+
+## Como o expediente funciona
+
+1. O proprietário autenticado digita **“podem iniciar”** em `/agents` (ou usa o botão de autorização). O motor confirma a sessão do proprietário, cria o expediente do dia e registra o evento de auditoria.
+2. O Coordenador Geral cria um plano diário a partir de dados reais de clientes, oportunidades, projetos, tarefas, agenda e financeiro. O plano mostra fatos, hipóteses, sugestões, prioridades, bloqueios e limites antes de qualquer ação externa.
+3. O Coordenador delega frentes aos líderes e cada líder delega tarefas pequenas e verificáveis aos especialistas. Toda transferência registra contexto e critérios de aceite.
+4. A fila é processada em segundo plano somente enquanto o expediente está autorizado. Cada tentativa gera uma execução com prompt versionado, ferramentas utilizadas, custo, resultado e evidências.
+5. **“Parem”**, a pausa manual ou o encerramento param novas reservas e ações externas. O histórico de tarefas concluídas é preservado. Uma nova execução exige nova autorização diária.
+6. Primeiro contato, proposta, preço/prazo, produção, entrega, cobrança e custo acima do limite exigem aprovação explícita do proprietário, com ação, destinatário, dados e efeito registrados.
+
+## Hierarquia implementada
+
+| Nível             | Responsabilidade                                    | Entrega                                    |
+| ----------------- | --------------------------------------------------- | ------------------------------------------ |
+| Proprietário      | Objetivos, orçamento, autorização e decisões finais | Comandos e aprovações auditadas            |
+| Coordenador Geral | Planeja, delega, acompanha e encerra                | Plano diário e resumo                      |
+| Prospecção        | Pesquisa, qualificação e relacionamento             | Oportunidades com fonte e consentimento    |
+| Produto e design  | Escopo, briefing e revisão visual                   | Briefing e parecer com evidência           |
+| Tecnologia        | Arquitetura, implementação e automações             | Plano técnico e relatório de implementação |
+| Qualidade         | Segurança e testes independentes                    | Relatório, pendências e pacote de entrega  |
+
+## O que está conectado
+
+- **Google Places:** integração real usada pelo Pesquisador, com deduplicação por `placeId`, telefone, domínio e nome + endereço. O coordenador pode alternar regiões autorizadas e registra a escolha na tarefa. Se a chave não estiver disponível ou a busca falhar, o pipeline aceita cadastro manual com fonte e consentimento separados.
+- **Pipeline:** etapas Novo, Em análise, Qualificado, Contato autorizado, Contato feito, Em conversa, Demonstração, Proposta, Fechado e Sem fit. As etapas antigas são preservadas para não perder histórico.
+- **Ordem de desbloqueio:** pesquisa (Google Places ou cadastro manual) → worker durável → IA real → demos/publicação → Evolution API. A Evolution é a última fase; o endpoint de envio continua fechado.
+- **Evolution API v2 / Baileys:** configuração por `EVOLUTION_API_URL`, `EVOLUTION_API_KEY` e `EVOLUTION_INSTANCE` somente no servidor. O adaptador de envio está preparado, mas o endpoint permanece fechado até existir reserva durável de autorização, consentimento e idempotência, além de checagem de conexão e bloqueios. Credenciais sozinhas não liberam envios. O modo Baileys usa WhatsApp Web e pode sofrer restrições da plataforma. [Projeto](https://github.com/evolution-foundation/evolution-api).
+- **Repositório, preview e runner de testes:** ainda não conectados. Designer, Desenvolvedor, Segurança e Testes bloqueiam em vez de aprovar sem evidência.
+- **Motor de decisão:** regras determinísticas sobre dados reais. Os prompts versionados são registrados em cada execução; não há LLM conectado e nenhum agente inventa clientes, respostas, testes ou entregas.
+
+## Estado atual
+
+A autorização diária, o planejamento real, a delegação, a fila, as aprovações, a pausa/retomada/encerramento, a auditoria, o organograma e o pipeline com ficha lateral estão implementados. A interface `/agents` mostra o que está configurado e o que não está. O envio automático segue fechado até existir reserva atômica no servidor. Guarde credenciais apenas no servidor e registre consentimento no pipeline.
+
+O executor ainda roda no navegador enquanto o app está aberto e visível. Repositório isolado, preview, runner de testes, publicação de demos e worker durável continuam dependendo de serviços externos.
+
+---
+
+## Especificação anterior
+
 # Studio Flow
 
 Crie um sistema web premium de gerenciamento de negócios chamado [NOME DO SISTEMA].

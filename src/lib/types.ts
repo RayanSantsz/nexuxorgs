@@ -8,12 +8,35 @@ export type TxStatus = "paid" | "pending" | "overdue";
 export type FinanceAccountType = "checking" | "savings" | "cash" | "credit_card" | "other";
 export type FinanceFrequency = "weekly" | "monthly" | "yearly";
 export type ProspectStage =
-  "new" | "researching" | "contacted" | "responded" | "qualified" | "proposal" | "won" | "lost";
+  | "new"
+  | "researching"
+  | "qualified"
+  | "contact_authorized"
+  | "contacted"
+  | "responded"
+  | "demo"
+  | "proposal"
+  | "won"
+  | "lost";
+
+export type ProspectSource = "google_places" | "manual" | "import";
 export type BusinessDocumentType = "budget" | "proposal" | "contract";
 export type BudgetUnit = "unit" | "hour" | "day" | "week" | "month";
 export type BudgetCategory = "frontend" | "backend" | "automation" | "design" | "strategy";
 
 import type { GooglePlaceResult } from "./google-places";
+import type {
+  AgentApproval,
+  AgentDefinition,
+  AgentEvent,
+  AgentExecution,
+  AgentMeeting,
+  AgentPlan,
+  AgentPolicy,
+  AgentState,
+  AgentTask,
+  OfficeRunStatus,
+} from "./agents/model";
 
 export interface BudgetPricingRules {
   hourlyRates: Record<BudgetCategory, number>;
@@ -41,6 +64,17 @@ export interface Prospect {
   tags: string[];
   nextActionAt?: string | undefined;
   lastContactedAt?: string | undefined;
+  /** Consent is required before any automated WhatsApp message. */
+  consentStatus?: "unknown" | "granted" | "denied" | undefined;
+  consentRecordedAt?: string | undefined;
+  consentSource?: string | undefined;
+  optOutAt?: string | undefined;
+  /** Public preview reviewed for this opportunity. Never store credentials in it. */
+  demoUrl?: string | undefined;
+  /** Suggested service from the real service catalog; never an invented price. */
+  suggestedServiceId?: ID | undefined;
+  /** Provenance is shown separately from consent. */
+  source?: ProspectSource | undefined;
   createdAt: string;
   updatedAt: string;
 }
@@ -275,6 +309,16 @@ export interface ShowcaseProject {
 }
 
 export interface AppData {
+  officeRuns: OfficeRun[];
+  agentDefinitions: AgentDefinition[];
+  agentPlans: AgentPlan[];
+  agentTasks: AgentTask[];
+  agentExecutions: AgentExecution[];
+  agentApprovals: AgentApproval[];
+  agentEvents: AgentEvent[];
+  agentStates: AgentState[];
+  agentMeetings: AgentMeeting[];
+  agentPolicies: AgentPolicy[];
   clients: Client[];
   prospects: Prospect[];
   messageTemplates: MessageTemplate[];
@@ -296,6 +340,21 @@ export interface AppData {
   activity: ActivityEntry[];
   files: FileItem[];
   showcase: ShowcaseProject[];
+}
+
+/** Daily authorization record. A worker must still verify it before doing work. */
+export interface OfficeRun {
+  id: ID;
+  day: string;
+  startedAt: string;
+  stoppedAt?: string | undefined;
+  pausedAt?: string | undefined;
+  resumedAt?: string | undefined;
+  status: OfficeRunStatus;
+  authorizedByUserId?: string | undefined;
+  authorizedByName?: string | undefined;
+  planId?: string | undefined;
+  stopReason?: string | undefined;
 }
 
 export const DEFAULT_SERVICE_CATALOG: ServicePrice[] = [

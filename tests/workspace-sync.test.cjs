@@ -6,6 +6,7 @@ const vm = require("node:vm");
 const ts = require("typescript");
 
 const empty = () => ({
+  officeRuns: [],
   clients: [],
   prospects: [],
   messageTemplates: [],
@@ -52,6 +53,30 @@ const {
   mergeInitialWorkspace,
   migrationBaseWorkspace,
 } = exported;
+
+test("a autorização diária é sincronizada e pode ser encerrada", () => {
+  const before = empty();
+  const authorized = empty();
+  authorized.officeRuns.push({
+    id: "run-1",
+    day: "2026-12-02",
+    startedAt: "2026-12-02T12:00:00Z",
+    status: "authorized",
+  });
+  const firstChanges = diffWorkspace(before, authorized);
+  assert.equal(
+    JSON.stringify(applyWorkspaceChanges(before, firstChanges).officeRuns),
+    JSON.stringify(authorized.officeRuns),
+  );
+
+  const closed = structuredClone(authorized);
+  closed.officeRuns[0].status = "closed";
+  closed.officeRuns[0].stoppedAt = "2026-12-02T13:00:00Z";
+  assert.equal(
+    JSON.stringify(applyWorkspaceChanges(authorized, diffWorkspace(authorized, closed)).officeRuns),
+    JSON.stringify(closed.officeRuns),
+  );
+});
 
 test("a primeira migração preserva valores locais e registros remotos distintos", () => {
   const local = empty();
@@ -148,7 +173,10 @@ test("uma edição local pendente não recria um registro removido em uma versã
   const remote = empty();
   remote.clients.push({ id: "other", name: "Preservado" });
   const merged = applyWorkspaceChanges(remote, diffWorkspace(before, after));
-  assert.deepEqual(Array.from(merged.clients, (client) => client.id), ["other"]);
+  assert.deepEqual(
+    Array.from(merged.clients, (client) => client.id),
+    ["other"],
+  );
 });
 
 test("a migração importa cache local quando o legado está vazio, mas não recicla snapshot antigo sobre nuvem existente", () => {
@@ -170,10 +198,7 @@ test("edições simultâneas preservam campos diferentes e usam a versão remota
   const base = { id: "client", name: "Ana", email: "ana@old.test", phone: "111" };
   const local = { ...base, name: "Ana Santos", email: "ana@local.test" };
   const remote = { ...base, email: "ana@remote.test", phone: "222" };
-  const changes = diffWorkspace(
-    { ...empty(), clients: [base] },
-    { ...empty(), clients: [local] },
-  );
+  const changes = diffWorkspace({ ...empty(), clients: [base] }, { ...empty(), clients: [local] });
   const merged = applyWorkspaceChanges({ ...empty(), clients: [remote] }, changes).clients[0];
   assert.equal(merged.name, "Ana Santos");
   assert.equal(merged.email, "ana@remote.test");

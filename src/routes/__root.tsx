@@ -85,16 +85,18 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Nexus Sistema de Gerenciamento" },
+      { title: "Nexus — Painel e Escritório de Agentes" },
       {
         name: "description",
-        content: "Sistema de gerenciamento minimalista de gestão para profissionais independentes.",
+        content:
+          "Painel de gestão e escritório virtual de agentes para coordenar prospecção, projetos e entregas.",
       },
       { name: "author", content: "Nexus OS" },
-      { property: "og:title", content: "Nexus Sistema de Gerenciamento" },
+      { property: "og:title", content: "Nexus — Painel e Escritório de Agentes" },
       {
         property: "og:description",
-        content: "Sistema de gerenciamento minimalista de gestão para profissionais independentes.",
+        content:
+          "Painel de gestão e escritório virtual de agentes para coordenar prospecção, projetos e entregas.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -103,7 +105,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
       { name: "apple-mobile-web-app-title", content: "Nexus OS" },
-      { name: "application-name", content: "Nexus Sistema de Gerenciamento" },
+      { name: "application-name", content: "Nexus Escritório Virtual" },
       { name: "msapplication-TileColor", content: "#090d16" },
     ],
     links: [

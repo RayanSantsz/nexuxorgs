@@ -42,9 +42,11 @@ type ImportableClient = Omit<Client, "id" | "createdAt">;
 const stageLabels: Record<Prospect["stage"], string> = {
   new: "Novo",
   researching: "Em análise",
+  qualified: "Qualificado",
+  contact_authorized: "Contato autorizado",
   contacted: "Contato feito",
   responded: "Respondeu",
-  qualified: "Qualificado",
+  demo: "Demonstração",
   proposal: "Proposta",
   won: "Fechado",
   lost: "Sem fit",
@@ -406,9 +408,12 @@ function ClientsPage() {
       !window.confirm(
         `Apagar os ${count} clientes da base? Projetos, tarefas e lançamentos financeiros serão preservados sem o vínculo ativo com o cliente.`,
       )
-    ) return;
+    )
+      return;
     deleteAllClients();
-    toast.success(`${count} ${count === 1 ? "cliente removido" : "clientes removidos"}. O histórico foi preservado.`);
+    toast.success(
+      `${count} ${count === 1 ? "cliente removido" : "clientes removidos"}. O histórico foi preservado.`,
+    );
   };
 
   return (

@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState, type DragEvent, type FormEvent } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   ArrowUpRight,
+  Ban,
   BriefcaseBusiness,
+  CalendarDays,
   Check,
+  CheckCircle2,
   ChevronRight,
   CircleAlert,
   Clock3,
@@ -24,10 +27,12 @@ import {
   Star,
   Trash2,
   Users,
+  X,
   SlidersHorizontal,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Pill } from "@/components/kit";
 import {
   Dialog,
   DialogClose,
@@ -50,10 +55,14 @@ import {
   type GooglePlaceResult,
 } from "@/lib/google-places";
 import { useStore } from "@/lib/store";
-import type { Client, MessageTemplate, Prospect, ProspectStage } from "@/lib/types";
+import type { Client, MessageTemplate, Prospect, ProspectStage, ServicePrice } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/prospecting")({
+  validateSearch: (search: Record<string, unknown>): { tab?: WorkspaceTab } => {
+    const tab = search["tab"];
+    return tab === "pipeline" || tab === "templates" ? { tab } : {};
+  },
   component: ProspectingPage,
 });
 
@@ -70,11 +79,18 @@ const MIN_RADIUS_KM = 0.1;
 const MAX_RADIUS_KM = 50;
 
 const STAGES: Array<{ id: ProspectStage; label: string; short: string; tone: string }> = [
-  { id: "new", label: "Novos", short: "Novos", tone: "bg-slate-500" },
+  { id: "new", label: "Novo", short: "Novo", tone: "bg-slate-500" },
   { id: "researching", label: "Em análise", short: "Análise", tone: "bg-blue-500" },
-  { id: "contacted", label: "Contato feito", short: "Contato", tone: "bg-violet-500" },
-  { id: "responded", label: "Respondeu", short: "Respondeu", tone: "bg-amber-500" },
   { id: "qualified", label: "Qualificado", short: "Qualificado", tone: "bg-cyan-500" },
+  {
+    id: "contact_authorized",
+    label: "Contato autorizado",
+    short: "Autorizado",
+    tone: "bg-sky-500",
+  },
+  { id: "contacted", label: "Contato feito", short: "Contato", tone: "bg-violet-500" },
+  { id: "responded", label: "Em conversa", short: "Conversa", tone: "bg-amber-500" },
+  { id: "demo", label: "Demonstração", short: "Demo", tone: "bg-fuchsia-500" },
   { id: "proposal", label: "Proposta", short: "Proposta", tone: "bg-orange-500" },
   { id: "won", label: "Fechado", short: "Fechado", tone: "bg-emerald-500" },
   { id: "lost", label: "Sem fit", short: "Sem fit", tone: "bg-rose-500" },
@@ -142,6 +158,12 @@ function prospectWebsiteKind(
   const place = places.get(prospect.placeId);
   if (place) return placeWebsiteKind(place);
   return prospect.tags.includes("tem site") ? "business" : "none";
+}
+
+function prospectSourceLabel(prospect: Prospect): string {
+  if (prospect.source === "manual") return "Cadastro manual";
+  if (prospect.source === "import") return "Importação interna";
+  return "Google Places";
 }
 
 function PlaceMeta({ place }: { place: GooglePlaceResult }) {
@@ -453,6 +475,7 @@ function ProspectEditorDialog({
   prospect,
   place,
   client,
+  services,
   open,
   onOpenChange,
   onSave,
@@ -464,6 +487,7 @@ function ProspectEditorDialog({
   prospect: Prospect | null;
   place: GooglePlaceResult | undefined;
   client: Client | undefined;
+  services: ServicePrice[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSave: (patch: Partial<Prospect>) => void;
@@ -477,6 +501,11 @@ function ProspectEditorDialog({
   const [tags, setTags] = useState("");
   const [nextActionAt, setNextActionAt] = useState("");
   const [email, setEmail] = useState("");
+  const [consentStatus, setConsentStatus] =
+    useState<NonNullable<Prospect["consentStatus"]>>("unknown");
+  const [consentSource, setConsentSource] = useState("");
+  const [demoUrl, setDemoUrl] = useState("");
+  const [suggestedServiceId, setSuggestedServiceId] = useState("");
 
   useEffect(() => {
     if (!prospect) return;
@@ -485,12 +514,29 @@ function ProspectEditorDialog({
     setTags(prospect.tags.join(", "));
     setNextActionAt(prospect.nextActionAt?.slice(0, 10) || "");
     setEmail(client?.email || "");
+    setConsentStatus(prospect.consentStatus || "unknown");
+    setConsentSource(prospect.consentSource || "");
+    setDemoUrl(prospect.demoUrl || "");
+    setSuggestedServiceId(prospect.suggestedServiceId || "");
   }, [client, prospect, open]);
 
   if (!prospect) return null;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (consentStatus === "granted" && !consentSource.trim()) {
+      toast.error("Informe como o cliente autorizou o contato antes de habilitar a automação.");
+      return;
+    }
+    if (demoUrl.trim()) {
+      try {
+        if (new URL(demoUrl.trim()).protocol !== "https:") throw new Error("invalid_protocol");
+      } catch {
+        toast.error("Informe uma URL HTTPS válida para a demonstração.");
+        return;
+      }
+    }
+    const now = new Date().toISOString();
     if (client) onUpdateClient(client.id, { email: email.trim() });
     onSave({
       stage,
@@ -501,6 +547,17 @@ function ProspectEditorDialog({
         .filter(Boolean)
         .slice(0, 8),
       nextActionAt: nextActionAt ? new Date(`${nextActionAt}T09:00:00`).toISOString() : undefined,
+      consentStatus,
+      consentSource: consentStatus === "granted" ? consentSource.trim() : undefined,
+      consentRecordedAt:
+        consentStatus === "granted"
+          ? prospect.consentStatus === "granted" && prospect.consentSource === consentSource.trim()
+            ? prospect.consentRecordedAt || now
+            : now
+          : undefined,
+      optOutAt: consentStatus === "denied" ? prospect.optOutAt || now : undefined,
+      demoUrl: demoUrl.trim() || undefined,
+      suggestedServiceId: suggestedServiceId || undefined,
     });
   };
 
@@ -597,6 +654,69 @@ function ProspectEditorDialog({
             />
           </div>
           <div className="space-y-1.5">
+            <Label htmlFor="prospect-service">Serviço sugerido</Label>
+            <select
+              id="prospect-service"
+              value={suggestedServiceId}
+              onChange={(event) => setSuggestedServiceId(event.target.value)}
+              className="flex h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+            >
+              <option value="">Não definido</option>
+              {services.map((service) => (
+                <option key={service.id} value={service.id}>
+                  {service.name}
+                </option>
+              ))}
+            </select>
+            <p className="text-[10px] text-muted-foreground">
+              A sugestão não é uma proposta comercial. Valores e prazos exigem aprovação.
+            </p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="prospect-consent">Contato automatizado</Label>
+              <select
+                id="prospect-consent"
+                value={consentStatus}
+                onChange={(event) =>
+                  setConsentStatus(event.target.value as NonNullable<Prospect["consentStatus"]>)
+                }
+                className="flex h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+              >
+                <option value="unknown">Autorização não verificada</option>
+                <option value="granted">Autorizado pelo cliente</option>
+                <option value="denied">Não contatar</option>
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="prospect-consent-source">Origem da autorização</Label>
+              <Input
+                id="prospect-consent-source"
+                value={consentSource}
+                onChange={(event) => setConsentSource(event.target.value)}
+                disabled={consentStatus !== "granted"}
+                placeholder="Ex.: formulário do site, conversa"
+              />
+            </div>
+          </div>
+          <p className="text-[10px] text-muted-foreground">
+            Um número encontrado no Google não autoriza contato automatizado. Registre a origem
+            antes de incluir o cliente na fila.
+          </p>
+          <div className="space-y-1.5">
+            <Label htmlFor="prospect-demo-url">Link da demonstração</Label>
+            <Input
+              id="prospect-demo-url"
+              type="url"
+              value={demoUrl}
+              onChange={(event) => setDemoUrl(event.target.value)}
+              placeholder="https://preview.exemplo.com"
+            />
+            <p className="text-[10px] text-muted-foreground">
+              Registre apenas uma prévia revisada, com dados fictícios e sem segredos do cliente.
+            </p>
+          </div>
+          <div className="space-y-1.5">
             <Label htmlFor="prospect-tags">Etiquetas</Label>
             <Input
               id="prospect-tags"
@@ -656,6 +776,8 @@ function ProspectCard({
   prospect,
   place,
   client,
+  serviceName,
+  selected = false,
   draggable = true,
   onView,
   onMove,
@@ -665,6 +787,8 @@ function ProspectCard({
   prospect: Prospect;
   place: GooglePlaceResult | undefined;
   client: Client | undefined;
+  serviceName?: string | undefined;
+  selected?: boolean;
   draggable?: boolean;
   onView: () => void;
   onMove: (stage: ProspectStage) => void;
@@ -677,7 +801,10 @@ function ProspectCard({
       onDragStart={
         draggable ? (event) => event.dataTransfer.setData("text/plain", prospect.id) : undefined
       }
-      className="group rounded-2xl border border-border bg-card p-3.5 shadow-sm transition-colors hover:border-accent/40"
+      className={cn(
+        "group rounded-2xl border border-border bg-card p-3.5 shadow-sm transition-colors hover:border-accent/40",
+        selected && "border-accent ring-1 ring-accent/40",
+      )}
     >
       <div className="flex items-start gap-2">
         <GripVertical className="mt-0.5 hidden size-4 shrink-0 cursor-grab text-muted-foreground/50 md:block" />
@@ -724,6 +851,22 @@ function ProspectCard({
         </button>
       </div>
       <div className="mt-3 flex flex-wrap gap-1.5">
+        <span
+          className={cn(
+            "rounded-full px-2 py-0.5 text-[9px] font-semibold",
+            prospect.consentStatus === "granted" && !prospect.optOutAt
+              ? "bg-success/10 text-success"
+              : prospect.consentStatus === "denied" || prospect.optOutAt
+                ? "bg-danger-soft text-danger"
+                : "bg-secondary text-muted-foreground",
+          )}
+        >
+          {prospect.consentStatus === "granted" && !prospect.optOutAt
+            ? "Contato autorizado"
+            : prospect.consentStatus === "denied" || prospect.optOutAt
+              ? "Não contatar"
+              : "Sem autorização"}
+        </span>
         {prospect.tags.map((tag) => (
           <span
             key={tag}
@@ -737,6 +880,22 @@ function ProspectCard({
             {websiteLabel(place)}
           </span>
         ) : null}
+        {serviceName ? (
+          <span className="rounded-full bg-surface-muted px-2 py-0.5 text-[9px] font-semibold text-muted-foreground">
+            {serviceName}
+          </span>
+        ) : null}
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[9px] text-muted-foreground">
+        <span className="inline-flex items-center gap-1">
+          <CalendarDays className="size-3" />
+          {prospect.nextActionAt
+            ? `Até ${new Date(prospect.nextActionAt).toLocaleDateString("pt-BR")}`
+            : "Sem próximo passo"}
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <Search className="size-3" /> {prospectSourceLabel(prospect)}
+        </span>
       </div>
       {place && placeWebsiteKind(place) !== "none" ? (
         <a
@@ -748,6 +907,18 @@ function ProspectCard({
         >
           <Globe2 className="size-3 shrink-0" />
           <span className="truncate">{place.website}</span>
+        </a>
+      ) : null}
+      {prospect.demoUrl ? (
+        <a
+          href={prospect.demoUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(event) => event.stopPropagation()}
+          className="mt-2 flex min-w-0 items-center gap-1.5 truncate text-[10px] text-accent hover:underline"
+        >
+          <Globe2 className="size-3 shrink-0" />
+          <span className="truncate">Ver demonstração</span>
         </a>
       ) : null}
       {prospect.notes ? (
@@ -780,6 +951,219 @@ function ProspectCard({
         ) : null}
       </div>
     </article>
+  );
+}
+
+function PipelineDetailPanel({
+  prospect,
+  place,
+  client,
+  service,
+  onClose,
+  onEdit,
+  onMove,
+  onWhatsApp,
+  onDelete,
+}: {
+  prospect: Prospect;
+  place: GooglePlaceResult | undefined;
+  client: Client | undefined;
+  service: ServicePrice | undefined;
+  onClose: () => void;
+  onEdit: () => void;
+  onMove: (stage: ProspectStage) => void;
+  onWhatsApp: () => void;
+  onDelete: () => void;
+}) {
+  const websiteKind = place
+    ? placeWebsiteKind(place)
+    : prospect.tags.includes("tem site")
+      ? "business"
+      : "none";
+  const consentLabel =
+    prospect.consentStatus === "granted"
+      ? "Autorizado"
+      : prospect.consentStatus === "denied" || prospect.optOutAt
+        ? "Não contatar"
+        : "Não verificado";
+  const consentTone =
+    prospect.consentStatus === "granted"
+      ? "success"
+      : prospect.consentStatus === "denied" || prospect.optOutAt
+        ? "danger"
+        : "warning";
+  const stageLabel = STAGES.find((item) => item.id === prospect.stage)?.label || prospect.stage;
+  const responsible =
+    prospect.stage === "new" || prospect.stage === "researching"
+      ? "Pesquisador de Oportunidades"
+      : prospect.stage === "qualified" || prospect.stage === "contact_authorized"
+        ? "Líder de Prospecção"
+        : prospect.stage === "contacted" || prospect.stage === "responded"
+          ? "Agente de Relacionamento"
+          : prospect.stage === "demo"
+            ? "Estúdio + Qualidade"
+            : prospect.stage === "proposal"
+              ? "Analista de Soluções"
+              : "Coordenação Geral";
+  return (
+    <aside className="pipeline-detail" aria-label="Ficha da oportunidade selecionada">
+      <div className="pipeline-detail-head">
+        <div className="pipeline-detail-icon">
+          <BriefcaseBusiness className="size-4" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-base font-bold text-foreground">
+            {place?.name || "Estabelecimento importado"}
+          </p>
+          <p className="truncate text-[10px] text-muted-foreground">
+            {displayCategory(place?.category || "Oportunidade")} · {stageLabel}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Fechar ficha da oportunidade"
+          className="rounded-lg p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground"
+        >
+          <X className="size-3.5" />
+        </button>
+      </div>
+
+      <div className="pipeline-detail-section">
+        <p className="pipeline-detail-label">Sobre a empresa</p>
+        <div className="pipeline-detail-facts">
+          <span>
+            <MapPin className="size-3.5" />
+            {place?.address ? shortAddress(place.address) : "Endereço não informado"}
+          </span>
+          <span>
+            <Phone className="size-3.5" />
+            {place?.phone || client?.phone || "Telefone não informado"}
+          </span>
+          <span>
+            <Globe2 className="size-3.5" />
+            {websiteKind === "business"
+              ? "Site próprio"
+              : websiteKind === "social"
+                ? "Rede social"
+                : "Sem site"}
+          </span>
+          <span>
+            <Search className="size-3.5" />
+            {prospectSourceLabel(prospect)} · {prospect.placeId.slice(0, 18)}…
+          </span>
+        </div>
+      </div>
+
+      <div className="pipeline-detail-section">
+        <div className="flex items-center justify-between gap-2">
+          <p className="pipeline-detail-label">Consentimento de contato</p>
+          <Pill tone={consentTone}>{consentLabel}</Pill>
+        </div>
+        <p className="mt-1.5 text-[10px] leading-4 text-muted-foreground">
+          {prospect.consentStatus === "granted"
+            ? `Fonte: ${prospect.consentSource || "não informada"} · ${
+                prospect.consentRecordedAt
+                  ? new Date(prospect.consentRecordedAt).toLocaleDateString("pt-BR")
+                  : "data não informada"
+              }`
+            : "Um telefone público não é consentimento. Registre a autorização na ficha antes do contato automatizado."}
+        </p>
+      </div>
+
+      <div className="pipeline-detail-section">
+        <p className="pipeline-detail-label">Próximo passo</p>
+        <div className="mt-1.5 grid gap-2">
+          <select
+            value={prospect.stage}
+            onChange={(event) => onMove(event.target.value as ProspectStage)}
+            aria-label="Mover etapa da oportunidade"
+            className="h-9 rounded-xl border border-border bg-background px-3 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+          >
+            {STAGES.map((stage) => (
+              <option key={stage.id} value={stage.id}>
+                {stage.label}
+              </option>
+            ))}
+          </select>
+          <div className="pipeline-detail-facts">
+            <span>
+              <CalendarDays className="size-3.5" />
+              Próxima ação:{" "}
+              {prospect.nextActionAt
+                ? new Date(prospect.nextActionAt).toLocaleDateString("pt-BR")
+                : "não agendada"}
+            </span>
+            <span>
+              <Clock3 className="size-3.5" />
+              Última interação:{" "}
+              {prospect.lastContactedAt
+                ? new Date(prospect.lastContactedAt).toLocaleDateString("pt-BR")
+                : "sem registro"}
+            </span>
+            <span>
+              <Users className="size-3.5" />
+              Responsável: {responsible}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div className="pipeline-detail-section">
+        <p className="pipeline-detail-label">Demonstração e serviço</p>
+        <div className="mt-1.5 space-y-2">
+          <p className="text-[10px] text-muted-foreground">
+            Serviço sugerido:{" "}
+            <strong className="text-foreground">{service?.name || "não definido"}</strong>
+          </p>
+          {prospect.demoUrl ? (
+            <a
+              href={prospect.demoUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-center gap-1.5 truncate text-[10px] font-semibold text-accent hover:underline"
+            >
+              <ExternalLink className="size-3.5" /> {prospect.demoUrl}
+            </a>
+          ) : (
+            <p className="text-[10px] text-muted-foreground">Nenhuma demo revisada registrada.</p>
+          )}
+        </div>
+      </div>
+
+      {prospect.notes ? (
+        <div className="pipeline-detail-section">
+          <p className="pipeline-detail-label">Histórico da conversa</p>
+          <p className="mt-1.5 text-[10px] leading-5 text-muted-foreground">{prospect.notes}</p>
+        </div>
+      ) : null}
+
+      <div className="pipeline-detail-actions">
+        <Button type="button" size="sm" className="rounded-full text-xs" onClick={onEdit}>
+          <Pencil className="mr-1.5 size-3.5" /> Editar ficha
+        </Button>
+        {place?.phone ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="rounded-full text-xs"
+            onClick={onWhatsApp}
+          >
+            <MessageCircle className="mr-1.5 size-3.5" /> WhatsApp manual
+          </Button>
+        ) : null}
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="rounded-full border-danger/30 text-xs text-danger hover:bg-danger-soft"
+          onClick={onDelete}
+        >
+          <Trash2 className="size-3.5" />
+        </Button>
+      </div>
+    </aside>
   );
 }
 
@@ -843,6 +1227,180 @@ function TemplateEditorDialog({
             </DialogClose>
             <Button type="submit" className="bg-ink text-ink-foreground hover:opacity-90">
               Salvar modelo
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ManualProspectDialog({
+  open,
+  onOpenChange,
+  onSave,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSave: (input: {
+    name: string;
+    category: string;
+    address: string;
+    phone: string;
+    website: string;
+    notes: string;
+    consentStatus: NonNullable<Prospect["consentStatus"]>;
+    consentSource: string;
+  }) => void;
+}) {
+  const [name, setName] = useState("");
+  const [category, setCategory] = useState("");
+  const [address, setAddress] = useState("");
+  const [phone, setPhone] = useState("");
+  const [website, setWebsite] = useState("");
+  const [notes, setNotes] = useState("");
+  const [consentStatus, setConsentStatus] =
+    useState<NonNullable<Prospect["consentStatus"]>>("unknown");
+  const [consentSource, setConsentSource] = useState("");
+
+  useEffect(() => {
+    if (!open) return;
+    setName("");
+    setCategory("");
+    setAddress("");
+    setPhone("");
+    setWebsite("");
+    setNotes("");
+    setConsentStatus("unknown");
+    setConsentSource("");
+  }, [open]);
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (name.trim().length < 2) {
+      toast.error("Informe o nome do estabelecimento.");
+      return;
+    }
+    if (consentStatus === "granted" && !consentSource.trim()) {
+      toast.error("Informe como o contato foi autorizado.");
+      return;
+    }
+    onSave({
+      name: name.trim(),
+      category: category.trim(),
+      address: address.trim(),
+      phone: phone.trim(),
+      website: website.trim(),
+      notes: notes.trim(),
+      consentStatus,
+      consentSource: consentSource.trim(),
+    });
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-xl">
+        <DialogHeader>
+          <DialogTitle>Cadastro manual de oportunidade</DialogTitle>
+          <DialogDescription>
+            Use quando a pesquisa automática não puder rodar. A fonte fica separada do
+            consentimento; um telefone público não autoriza contato.
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="manual-name">Estabelecimento *</Label>
+              <Input
+                id="manual-name"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                placeholder="Nome do negócio"
+                required
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="manual-category">Segmento</Label>
+              <Input
+                id="manual-category"
+                value={category}
+                onChange={(event) => setCategory(event.target.value)}
+                placeholder="Ex.: clínica, restaurante"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="manual-phone">Telefone público</Label>
+              <Input
+                id="manual-phone"
+                value={phone}
+                onChange={(event) => setPhone(event.target.value)}
+                placeholder="+55 11 99999-1111"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="manual-website">Site ou rede social</Label>
+              <Input
+                id="manual-website"
+                value={website}
+                onChange={(event) => setWebsite(event.target.value)}
+                placeholder="https://…"
+              />
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="manual-address">Endereço</Label>
+            <Input
+              id="manual-address"
+              value={address}
+              onChange={(event) => setAddress(event.target.value)}
+              placeholder="Rua, número, bairro, cidade"
+            />
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="manual-consent">Contato automatizado</Label>
+              <select
+                id="manual-consent"
+                value={consentStatus}
+                onChange={(event) =>
+                  setConsentStatus(event.target.value as NonNullable<Prospect["consentStatus"]>)
+                }
+                className="flex h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground"
+              >
+                <option value="unknown">Autorização não verificada</option>
+                <option value="granted">Autorizado pelo cliente</option>
+                <option value="denied">Não contatar</option>
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="manual-consent-source">Origem da autorização</Label>
+              <Input
+                id="manual-consent-source"
+                value={consentSource}
+                onChange={(event) => setConsentSource(event.target.value)}
+                disabled={consentStatus !== "granted"}
+                placeholder="Ex.: formulário, conversa"
+              />
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="manual-notes">Contexto e próximo passo</Label>
+            <Textarea
+              id="manual-notes"
+              value={notes}
+              onChange={(event) => setNotes(event.target.value)}
+              placeholder="Registre apenas fatos observados e o próximo passo."
+              className="min-h-24 text-xs"
+            />
+          </div>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button type="button" variant="outline">
+                Cancelar
+              </Button>
+            </DialogClose>
+            <Button type="submit" className="bg-ink text-ink-foreground hover:opacity-90">
+              <Plus className="mr-1.5 size-3.5" /> Adicionar oportunidade
             </Button>
           </DialogFooter>
         </form>
@@ -1128,6 +1686,8 @@ function PipelineBoard({
   prospects,
   placeDetails,
   clients,
+  services,
+  selectedId,
   onView,
   onMove,
   onWhatsApp,
@@ -1136,6 +1696,8 @@ function PipelineBoard({
   prospects: Prospect[];
   placeDetails: Map<string, GooglePlaceResult>;
   clients: Map<string, Client>;
+  services: Map<string, ServicePrice>;
+  selectedId: string | null;
   onView: (prospect: Prospect) => void;
   onMove: (id: string, stage: ProspectStage) => void;
   onWhatsApp: (prospect: Prospect) => void;
@@ -1191,6 +1753,12 @@ function PipelineBoard({
                       prospect={prospect}
                       place={placeDetails.get(prospect.placeId)}
                       client={prospect.clientId ? clients.get(prospect.clientId) : undefined}
+                      serviceName={
+                        prospect.suggestedServiceId
+                          ? services.get(prospect.suggestedServiceId)?.name
+                          : undefined
+                      }
+                      selected={selectedId === prospect.id}
                       onView={() => onView(prospect)}
                       onMove={(next) => onMove(prospect.id, next)}
                       onWhatsApp={() => onWhatsApp(prospect)}
@@ -1211,6 +1779,8 @@ function MobilePipeline({
   prospects,
   placeDetails,
   clients,
+  services,
+  selectedId,
   onView,
   onMove,
   onWhatsApp,
@@ -1219,6 +1789,8 @@ function MobilePipeline({
   prospects: Prospect[];
   placeDetails: Map<string, GooglePlaceResult>;
   clients: Map<string, Client>;
+  services: Map<string, ServicePrice>;
+  selectedId: string | null;
   onView: (prospect: Prospect) => void;
   onMove: (id: string, stage: ProspectStage) => void;
   onWhatsApp: (prospect: Prospect) => void;
@@ -1257,6 +1829,12 @@ function MobilePipeline({
               prospect={prospect}
               place={placeDetails.get(prospect.placeId)}
               client={prospect.clientId ? clients.get(prospect.clientId) : undefined}
+              serviceName={
+                prospect.suggestedServiceId
+                  ? services.get(prospect.suggestedServiceId)?.name
+                  : undefined
+              }
+              selected={selectedId === prospect.id}
               draggable={false}
               onView={() => onView(prospect)}
               onMove={(next) => onMove(prospect.id, next)}
@@ -1369,10 +1947,14 @@ function TemplatesPanel({
 }
 
 function ProspectingPage() {
+  const { tab } = Route.useSearch();
+  const activeTab = tab || "search";
+  const navigate = useNavigate();
   const { session, user } = useAuth();
   const {
     data,
     importProspects,
+    addProspect,
     updateClient,
     updateProspect,
     moveProspect,
@@ -1381,7 +1963,6 @@ function ProspectingPage() {
     updateMessageTemplate,
     deleteMessageTemplate,
   } = useStore();
-  const [activeTab, setActiveTab] = useState<WorkspaceTab>("search");
   const [results, setResults] = useState<GooglePlaceResult[]>([]);
   const [nextPageToken, setNextPageToken] = useState<string | null>(null);
   const [pagesLoaded, setPagesLoaded] = useState(0);
@@ -1400,6 +1981,8 @@ function ProspectingPage() {
   const [searchNotice, setSearchNotice] = useState<string | null>(null);
   const [selectedPlace, setSelectedPlace] = useState<GooglePlaceResult | null>(null);
   const [selectedProspect, setSelectedProspect] = useState<Prospect | null>(null);
+  const [editingProspect, setEditingProspect] = useState<Prospect | null>(null);
+  const [manualOpen, setManualOpen] = useState(false);
   const [templateDialogOpen, setTemplateDialogOpen] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState<Partial<MessageTemplate> | null>(null);
   const [pipelineSearch, setPipelineSearch] = useState("");
@@ -1441,6 +2024,10 @@ function ProspectingPage() {
     () => new Map(data.clients.map((client) => [client.id, client])),
     [data.clients],
   );
+  const serviceMap = useMemo(
+    () => new Map(data.serviceCatalog.map((service) => [service.id, service])),
+    [data.serviceCatalog],
+  );
   const activeProspect = selectedProspect
     ? data.prospects.find((prospect) => prospect.id === selectedProspect.id) || selectedProspect
     : null;
@@ -1465,6 +2052,21 @@ function ProspectingPage() {
       );
     });
   }, [data.prospects, pipelineSearch, pipelineWebsiteFilter, knownPlaces]);
+  const contactSummary = useMemo(
+    () => ({
+      authorized: filteredProspects.filter(
+        (prospect) => prospect.consentStatus === "granted" && !prospect.optOutAt,
+      ).length,
+      blocked: filteredProspects.filter(
+        (prospect) => prospect.consentStatus === "denied" || prospect.optOutAt,
+      ).length,
+      unverified: filteredProspects.filter(
+        (prospect) =>
+          !prospect.optOutAt && (!prospect.consentStatus || prospect.consentStatus === "unknown"),
+      ).length,
+    }),
+    [filteredProspects],
+  );
 
   useEffect(() => {
     const token = session?.access_token;
@@ -1582,12 +2184,21 @@ function ProspectingPage() {
   };
 
   const handleWhatsApp = (prospect: Prospect) => {
+    if (prospect.consentStatus === "denied" || prospect.optOutAt) {
+      toast.error("Este cliente está marcado como não contatar.");
+      return;
+    }
     const place = knownPlaces.get(prospect.placeId);
     const template = data.messageTemplates[0];
     const url = place && whatsAppUrl(place.phone, templateMessage(template, place));
     if (!url) {
       toast.error("Este estabelecimento não possui telefone disponível.");
       return;
+    }
+    if (prospect.consentStatus !== "granted") {
+      toast.info(
+        "Não há autorização registrada. Confirme a permissão antes de enviar uma mensagem.",
+      );
     }
     window.open(url, "_blank", "noopener,noreferrer");
   };
@@ -1596,6 +2207,53 @@ function ProspectingPage() {
     moveProspect(prospect.id, "contacted");
     setSelectedProspect(null);
     toast.success("Oportunidade marcada como contatada.");
+  };
+
+  const handleManualSave = (input: {
+    name: string;
+    category: string;
+    address: string;
+    phone: string;
+    website: string;
+    notes: string;
+    consentStatus: NonNullable<Prospect["consentStatus"]>;
+    consentSource: string;
+  }) => {
+    const placeId = `manual-${crypto.randomUUID()}`;
+    const websiteKind = classifyWebsiteUrl(input.website);
+    const now = new Date().toISOString();
+    addProspect({
+      placeId,
+      place: {
+        id: placeId,
+        name: input.name,
+        address: input.address || "Endereço não informado",
+        phone: input.phone,
+        website: input.website,
+        websiteKind,
+        mapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+          `${input.name} ${input.address}`,
+        )}`,
+        rating: null,
+        reviewCount: null,
+        category: input.category || "Oportunidade manual",
+        types: [],
+        latitude: null,
+        longitude: null,
+        openingHours: [],
+      },
+      stage: "new",
+      notes: input.notes,
+      tags: ["manual", websiteKind === "business" ? "tem site" : "sem site"],
+      source: "manual",
+      consentStatus: input.consentStatus,
+      consentSource:
+        input.consentStatus === "granted" ? input.consentSource || "Cadastro manual" : undefined,
+      consentRecordedAt: input.consentStatus === "granted" ? now : undefined,
+      optOutAt: input.consentStatus === "denied" ? now : undefined,
+    });
+    setManualOpen(false);
+    toast.success("Oportunidade manual adicionada ao pipeline.");
   };
 
   const handleDeleteProspect = (prospect: Prospect) => {
@@ -1625,6 +2283,22 @@ function ProspectingPage() {
     setTemplateDialogOpen(true);
   };
 
+  const pipelineQualified = data.prospects.filter((prospect) =>
+    [
+      "qualified",
+      "contact_authorized",
+      "contacted",
+      "responded",
+      "demo",
+      "proposal",
+      "won",
+    ].includes(prospect.stage),
+  ).length;
+  const pipelineConversations = data.prospects.filter(
+    (prospect) => prospect.stage === "contacted" || prospect.stage === "responded",
+  ).length;
+  const pipelineDemos = data.prospects.filter((prospect) => prospect.stage === "demo").length;
+
   return (
     <div className="space-y-6 pb-12 animate-in fade-in-50 duration-300">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -1633,18 +2307,43 @@ function ProspectingPage() {
             <Users className="size-3.5" /> Prospecção
           </p>
           <h1 className="mt-1 text-2xl font-black tracking-tight text-foreground sm:text-3xl">
-            Descubra. Conecte. Converta.
+            {activeTab === "pipeline" ? "Pipeline de clientes" : "Descubra. Conecte. Converta."}
           </h1>
           <p className="mt-1 max-w-2xl text-xs leading-5 text-muted-foreground sm:text-sm">
-            Uma central para encontrar negócios no Google Maps e conduzir cada oportunidade até o
-            próximo contato.
+            {activeTab === "pipeline"
+              ? "Acompanhe e conduza as oportunidades comerciais até a demonstração, com consentimento e próximo passo no mesmo lugar."
+              : "Uma central para encontrar negócios no Google Maps e conduzir cada oportunidade até o próximo contato."}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="flex items-center gap-2 rounded-full border border-border bg-card px-3 py-2 text-[10px] font-semibold text-muted-foreground">
-            <span className="size-1.5 rounded-full bg-success" /> {noWebsiteProspects.length}{" "}
-            oportunidades sem site
-          </span>
+          {activeTab === "pipeline" ? (
+            <>
+              <span className="flex items-center gap-2 rounded-full border border-border bg-card px-3 py-2 text-[10px] font-semibold text-muted-foreground">
+                <Users className="size-3.5 text-accent" /> {pipelineQualified} qualificado(s)
+              </span>
+              <span className="flex items-center gap-2 rounded-full border border-border bg-card px-3 py-2 text-[10px] font-semibold text-muted-foreground">
+                <MessageCircle className="size-3.5 text-success" /> {pipelineConversations}{" "}
+                conversa(s)
+              </span>
+              <span className="flex items-center gap-2 rounded-full border border-border bg-card px-3 py-2 text-[10px] font-semibold text-muted-foreground">
+                <Globe2 className="size-3.5 text-warning" /> {pipelineDemos} demo(s)
+              </span>
+            </>
+          ) : (
+            <span className="flex items-center gap-2 rounded-full border border-border bg-card px-3 py-2 text-[10px] font-semibold text-muted-foreground">
+              <span className="size-1.5 rounded-full bg-success" /> {noWebsiteProspects.length}{" "}
+              oportunidades sem site
+            </span>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="rounded-full text-[10px]"
+            onClick={() => setManualOpen(true)}
+          >
+            <Plus className="mr-1 size-3.5" /> Cadastro manual
+          </Button>
           <Link
             to="/clients"
             className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3 py-2 text-[10px] font-bold text-ink-foreground transition-opacity hover:opacity-90"
@@ -1666,7 +2365,7 @@ function ProspectingPage() {
             <button
               key={tabItem.id}
               type="button"
-              onClick={() => setActiveTab(tabItem.id)}
+              onClick={() => void navigate({ to: "/prospecting", search: { tab: tabItem.id } })}
               className={cn(
                 "flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-xl px-1 text-center text-[10px] font-semibold leading-tight transition-colors sm:h-9 sm:min-h-0 sm:gap-2 sm:px-3 sm:text-xs",
                 activeTab === tabItem.id
@@ -1699,11 +2398,36 @@ function ProspectingPage() {
       ) : null}
       {activeTab === "pipeline" ? (
         <div className="space-y-5">
+          <div
+            className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card px-4 py-3 text-[10px] text-muted-foreground"
+            aria-label="Situação de autorização dos contatos"
+          >
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-success-soft px-2.5 py-1 font-semibold text-success">
+              <CheckCircle2 className="size-3.5" /> {contactSummary.authorized} autorizado(s)
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-warning-soft px-2.5 py-1 font-semibold text-warning">
+              <CircleAlert className="size-3.5" /> {contactSummary.unverified} não verificado(s)
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-danger-soft px-2.5 py-1 font-semibold text-danger">
+              <Ban className="size-3.5" /> {contactSummary.blocked} não contatar
+            </span>
+            <span className="ml-auto">
+              WhatsApp Web abre a conversa para revisão manual. Envio automático continua bloqueado
+              até existir validação durável no servidor.
+            </span>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            O WhatsApp Web abre a conversa para revisão e envio manual. Envio automático ainda não
+            está conectado e exigirá autorização registrada, limites da conta e respeito aos pedidos
+            para interromper contato. O link de cada demonstração pode ser salvo na ficha do
+            cliente.
+          </p>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-xs font-bold text-foreground">Oportunidades importadas</p>
+              <p className="text-xs font-bold text-foreground">Pipeline de clientes</p>
               <p className="mt-1 text-xs text-muted-foreground">
-                Organize todos os estabelecimentos importados por etapa comercial.
+                Acompanhe cada oportunidade até a demonstração. A ficha lateral mantém o histórico e
+                as autorizações no mesmo lugar.
               </p>
             </div>
             <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
@@ -1729,24 +2453,62 @@ function ProspectingPage() {
               </select>
             </div>
           </div>
-          <PipelineBoard
-            prospects={filteredProspects}
-            placeDetails={knownPlaces}
-            clients={clientMap}
-            onView={handleViewProspect}
-            onMove={(id, stage) => moveProspect(id, stage)}
-            onWhatsApp={handleWhatsApp}
-            onDelete={handleDeleteProspect}
-          />
-          <MobilePipeline
-            prospects={filteredProspects}
-            placeDetails={knownPlaces}
-            clients={clientMap}
-            onView={handleViewProspect}
-            onMove={(id, stage) => moveProspect(id, stage)}
-            onWhatsApp={handleWhatsApp}
-            onDelete={handleDeleteProspect}
-          />
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_330px]">
+            <div className="min-w-0">
+              <PipelineBoard
+                prospects={filteredProspects}
+                placeDetails={knownPlaces}
+                clients={clientMap}
+                services={serviceMap}
+                selectedId={activeProspect?.id || null}
+                onView={handleViewProspect}
+                onMove={(id, stage) => moveProspect(id, stage)}
+                onWhatsApp={handleWhatsApp}
+                onDelete={handleDeleteProspect}
+              />
+              <MobilePipeline
+                prospects={filteredProspects}
+                placeDetails={knownPlaces}
+                clients={clientMap}
+                services={serviceMap}
+                selectedId={activeProspect?.id || null}
+                onView={handleViewProspect}
+                onMove={(id, stage) => moveProspect(id, stage)}
+                onWhatsApp={handleWhatsApp}
+                onDelete={handleDeleteProspect}
+              />
+            </div>
+            {activeProspect ? (
+              <PipelineDetailPanel
+                prospect={activeProspect}
+                place={knownPlaces.get(activeProspect.placeId)}
+                client={
+                  activeProspect.clientId ? clientMap.get(activeProspect.clientId) : undefined
+                }
+                service={
+                  activeProspect.suggestedServiceId
+                    ? serviceMap.get(activeProspect.suggestedServiceId)
+                    : undefined
+                }
+                onClose={() => setSelectedProspect(null)}
+                onEdit={() => setEditingProspect(activeProspect)}
+                onMove={(stage) => moveProspect(activeProspect.id, stage)}
+                onWhatsApp={() => handleWhatsApp(activeProspect)}
+                onDelete={() => handleDeleteProspect(activeProspect)}
+              />
+            ) : (
+              <aside className="pipeline-detail pipeline-detail-empty">
+                <div className="pipeline-detail-icon">
+                  <Users className="size-4" />
+                </div>
+                <p className="text-sm font-bold text-foreground">Selecione uma oportunidade</p>
+                <p className="mt-1 text-[11px] leading-5 text-muted-foreground">
+                  A ficha lateral mostra consentimento, próximo passo, serviço sugerido e link da
+                  demonstração. Nenhum dado é inventado.
+                </p>
+              </aside>
+            )}
+          </div>
         </div>
       ) : null}
       {activeTab === "templates" ? (
@@ -1760,6 +2522,11 @@ function ProspectingPage() {
           }}
         />
       ) : null}
+      <ManualProspectDialog
+        open={manualOpen}
+        onOpenChange={setManualOpen}
+        onSave={handleManualSave}
+      />
       <PlaceDetailsDialog
         place={selectedPlace}
         open={Boolean(selectedPlace)}
@@ -1776,29 +2543,31 @@ function ProspectingPage() {
         templates={data.messageTemplates}
       />
       <ProspectEditorDialog
-        prospect={activeProspect}
-        place={activeProspect ? knownPlaces.get(activeProspect.placeId) : undefined}
-        client={activeProspect?.clientId ? clientMap.get(activeProspect.clientId) : undefined}
-        open={Boolean(activeProspect)}
+        prospect={editingProspect}
+        place={editingProspect ? knownPlaces.get(editingProspect.placeId) : undefined}
+        client={editingProspect?.clientId ? clientMap.get(editingProspect.clientId) : undefined}
+        services={data.serviceCatalog}
+        open={Boolean(editingProspect)}
         onOpenChange={(open) => {
-          if (!open) setSelectedProspect(null);
+          if (!open) setEditingProspect(null);
         }}
         onSave={(patch) => {
-          if (!selectedProspect) return;
-          updateProspect(selectedProspect.id, patch);
-          setSelectedProspect(null);
+          if (!editingProspect) return;
+          updateProspect(editingProspect.id, patch);
+          setEditingProspect(null);
           toast.success("Prospect atualizado.");
         }}
         onUpdateClient={updateClient}
         onDelete={() => {
-          if (!selectedProspect) return;
-          handleDeleteProspect(selectedProspect);
+          if (!editingProspect) return;
+          handleDeleteProspect(editingProspect);
+          setEditingProspect(null);
         }}
         onWhatsApp={() => {
-          if (selectedProspect) handleWhatsApp(selectedProspect);
+          if (editingProspect) handleWhatsApp(editingProspect);
         }}
         onMarkContacted={() => {
-          if (selectedProspect) handleMarkContacted(selectedProspect);
+          if (editingProspect) handleMarkContacted(editingProspect);
         }}
       />
       <TemplateEditorDialog

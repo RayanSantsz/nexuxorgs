@@ -65,6 +65,7 @@ function withSecurityHeaders(response: Response, request: Request): Response {
       "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://accounts.google.com",
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob: https:",
+      "media-src 'self' data: blob:",
       "font-src 'self' data: https:",
       "connect-src 'self' https://*.supabase.co https://prod.spline.design https://places.googleapis.com https://www.googleapis.com https://oauth2.googleapis.com",
       "frame-src 'self' https://accounts.google.com https://prod.spline.design",
