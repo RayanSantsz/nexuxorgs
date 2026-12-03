@@ -72,6 +72,22 @@ publicada. A validação funcional foi feita no código local e no build. A chav
 na especificação como existente em Production não foi inspecionada nem validada por uma busca real
 autenticada.
 
+## Publicação e acesso
+
+- O commit normal `7d45767` foi enviado ao `main` do GitHub sem force push, rebase, amend ou squash.
+- O deploy público `https://nexuxorgs.vercel.app` foi aberto e analisado. A sessão do proprietário já
+  estava ativa em AAL2. Após o push, a página ainda servia a versão antiga; não há confirmação de
+  deployment automático no Vercel e não há token/CLI configurado neste ambiente para forçar o deploy.
+- `https://nexuxorgs.lovable.app` abriu apenas a moldura “Your app will live here”, sem aplicação
+  publicada.
+- A senha informada não foi gravada em arquivo, log ou commit.
+
+Sobre remover o Google Authenticator: a sessão atual do navegador está em AAL2 e a política
+`nexus_workspaces` do Supabase exige `aal2`. Desativar apenas o fator ou o check do cliente faria o
+login entrar em AAL1, mas o workspace seria recusado pela RLS. A remoção segura exige também uma
+migração de política no Supabase e acesso administrativo; nada foi alterado no banco. O MFA foi
+mantido para não bloquear o acesso aos dados.
+
 ## Testado
 
 - `tsc --noEmit`: sem erros.
